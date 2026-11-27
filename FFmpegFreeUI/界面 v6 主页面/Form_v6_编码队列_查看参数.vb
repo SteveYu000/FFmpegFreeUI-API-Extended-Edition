@@ -1,6 +1,9 @@
 Imports LakeUI
 
 Public Class Form_v6_编码队列_查看参数
+    Private Shared ReadOnly 任务窗口 As New 编码队列任务窗口组_v6(Of Form_v6_编码队列_查看参数)(
+        Function(task) New Form_v6_编码队列_查看参数(task))
+
     Private ReadOnly 参数总览快照 As String
     Private ReadOnly 实际命令行快照 As String
     Private ReadOnly 任务显示名称 As String
@@ -27,6 +30,10 @@ Public Class Form_v6_编码队列_查看参数
         实际命令行快照 = 编码队列_v6.获取任务执行命令行文本(task)
         MTB_命令行模板.Text = 实际命令行快照
         Text = If(任务显示名称 = "", "查看任务参数", "查看任务参数 - " & 任务显示名称)
+    End Sub
+
+    Friend Shared Sub 打开或激活(owner As Form, tasks As IEnumerable(Of 编码任务_v6))
+        任务窗口.打开或激活(owner, tasks)
     End Sub
 
     Private Shared Function 获取任务显示名称(task As 编码任务_v6) As String
@@ -58,6 +65,4 @@ Public Class Form_v6_编码队列_查看参数
         If 实际命令行快照 <> "" Then Clipboard.SetText(实际命令行快照)
         ExFloatingTip(MB_复制命令行模板, "已复制实际命令行", 1200)
     End Sub
-
-
 End Class
