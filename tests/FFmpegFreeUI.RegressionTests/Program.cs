@@ -87,6 +87,7 @@ internal static partial class Program
                 await TestRealEncoding(directory, args[1]);
                 Console.WriteLine("PASS: real FFmpeg encoding and FFprobe preset workflow");
             }
+            TestOfficialQueueLogCompatibility();
             BenchmarkPresetCopies();
             Console.WriteLine($"PASS: {checks} checks");
             return 0;
@@ -401,9 +402,13 @@ internal static partial class Program
             try
             {
                 var result = await ((Task<int>)Invoke(task, "运行步骤Async", step)!).WaitAsync(TimeSpan.FromSeconds(10));
-                Check(result == 0 && step.输出缓存.Contains("123.456") && step.输出缓存.Contains("stderr-tail"),
+                var output = task.获取日志文本(编码任务日志显示模式_v6.最新输出不含进度)
+                    .Split("\r\n")
+                    .Where(line => !line.StartsWith("[3FUI] ", StringComparison.Ordinal))
+                    .ToArray();
+                Check(result == 0 && output.Contains("123.456") && output.Contains("stderr-tail"),
                     "Short process must drain the tail of both streams");
-                Check(step.输出缓存.Count == 402, "Concurrent stdout/stderr must not lose entries");
+                Check(output.Length == 402, "Concurrent stdout/stderr must not lose entries");
                 Check(task.当前进程ID == 0, "Step completion must release its process");
             }
             finally
@@ -436,7 +441,8 @@ internal static partial class Program
         var probeStep = new 编码步骤_v6 { 阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长 };
         Invoke(probe, "处理输出", probeStep, "999", false);
         Invoke(probe, "处理输出", probeStep, "123.456", true);
-        Check(probeStep.输出缓存.SequenceEqual(["123.456"]), "FFprobe duration input must exclude stderr");
+        var duration = typeof(编码步骤_v6).GetProperty("FFprobe时长", PrivateInstance)!.GetValue(probeStep);
+        Check((string?)duration == "123.456", "FFprobe duration input must exclude stderr");
     }
 
     private static async Task WaitUntil(Func<bool> predicate, string message)
@@ -526,8 +532,9 @@ internal static partial class Program
             命令行 = $"-v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 \"{output}\""
         };
         var exitCode = await (Task<int>)Invoke(probe, "运行步骤Async", step)!;
-        Check(exitCode == 0 && step.输出缓存.Count == 1, "Real FFprobe must retain its final duration line");
-        var duration = double.Parse(step.输出缓存.Single(), System.Globalization.CultureInfo.InvariantCulture);
+        var durationText = (string?)typeof(编码步骤_v6).GetProperty("FFprobe时长", PrivateInstance)!.GetValue(step);
+        Check(exitCode == 0 && !string.IsNullOrEmpty(durationText), "Real FFprobe must retain its final duration");
+        var duration = double.Parse(durationText!, System.Globalization.CultureInfo.InvariantCulture);
         Check(duration > 0 && duration < 1, "Preset output must be shorter than the original media");
         编码队列_v6.移除任务([generate.ID, encode.ID]);
     }

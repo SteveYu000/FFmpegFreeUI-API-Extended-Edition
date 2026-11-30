@@ -43,9 +43,9 @@ Partial Class Form_v6_编码队列_任务日志
         Panel2.SuspendLayout()
         Panel1.SuspendLayout()
         SuspendLayout()
-        ' 
+        '
         ' ModernPanel1
-        ' 
+        '
         ModernPanel1.BorderSize = 0
         ModernPanel1.Controls.Add(ModernTextBox1)
         ModernPanel1.Controls.Add(Panel3)
@@ -57,9 +57,9 @@ Partial Class Form_v6_编码队列_任务日志
         ModernPanel1.Padding = New Padding(10)
         ModernPanel1.Size = New Size(634, 461)
         ModernPanel1.TabIndex = 0
-        ' 
+        '
         ' ModernTextBox1
-        ' 
+        '
         ModernTextBox1.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.BorderColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.BorderColorFocus = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
@@ -103,7 +103,7 @@ Partial Class Form_v6_编码队列_任务日志
         MB_插件结果.Text = ""
         ' 
         ' Panel2
-        ' 
+        '
         Panel2.Controls.Add(MB_任务性能计数器)
         Panel2.Dock = DockStyle.Bottom
         Panel2.Location = New Point(10, 409)
@@ -111,9 +111,9 @@ Partial Class Form_v6_编码队列_任务日志
         Panel2.Padding = New Padding(0, 10, 0, 0)
         Panel2.Size = New Size(614, 42)
         Panel2.TabIndex = 4
-        ' 
+        '
         ' MB_任务性能计数器
-        ' 
+        '
         MB_任务性能计数器.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MB_任务性能计数器.BorderRadius = 10
         MB_任务性能计数器.BorderSize = 0
@@ -124,9 +124,9 @@ Partial Class Form_v6_编码队列_任务日志
         MB_任务性能计数器.Size = New Size(614, 32)
         MB_任务性能计数器.TabIndex = 4
         MB_任务性能计数器.Text = ""
-        ' 
+        '
         ' Panel1
-        ' 
+        '
         Panel1.Controls.Add(ModernCheckBox1)
         Panel1.Controls.Add(MB_复制当前视图)
         Panel1.Controls.Add(MCB_显示模式)
@@ -136,9 +136,9 @@ Partial Class Form_v6_编码队列_任务日志
         Panel1.Padding = New Padding(0, 0, 0, 10)
         Panel1.Size = New Size(614, 42)
         Panel1.TabIndex = 0
-        ' 
+        '
         ' ModernCheckBox1
-        ' 
+        '
         ModernCheckBox1.AutoSize = True
         ModernCheckBox1.BoxBorderRadius = 5
         ModernCheckBox1.BoxBorderSize = 0
@@ -154,9 +154,9 @@ Partial Class Form_v6_编码队列_任务日志
         ModernCheckBox1.Size = New Size(294, 32)
         ModernCheckBox1.TabIndex = 13
         ModernCheckBox1.Text = "自动滚动到底部"
-        ' 
+        '
         ' MB_复制当前视图
-        ' 
+        '
         MB_复制当前视图.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MB_复制当前视图.BorderRadius = 10
         MB_复制当前视图.BorderSize = 0
@@ -169,9 +169,9 @@ Partial Class Form_v6_编码队列_任务日志
         MB_复制当前视图.Size = New Size(130, 32)
         MB_复制当前视图.TabIndex = 3
         MB_复制当前视图.Text = "复制当前视图"
-        ' 
+        '
         ' MCB_显示模式
-        ' 
+        '
         MCB_显示模式.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MCB_显示模式.BorderRadius = 10
         MCB_显示模式.BorderSize = 0
@@ -189,6 +189,7 @@ Partial Class Form_v6_编码队列_任务日志
         MCB_显示模式.Items.Add("最新输出（不含进度）")
         MCB_显示模式.Items.Add("仅错误信息")
         MCB_显示模式.Items.Add("当前阶段输出")
+        MCB_显示模式.Items.Add("进度日志")
         MCB_显示模式.Location = New Point(424, 0)
         MCB_显示模式.Margin = New Padding(2, 2, 2, 2)
         MCB_显示模式.Name = "MCB_显示模式"
@@ -200,9 +201,9 @@ Partial Class Form_v6_编码队列_任务日志
         MCB_显示模式.ToolTipMaxWidth = 350
         MCB_显示模式.ToolTipPadding = New Padding(15)
         MCB_显示模式.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
-        ' 
+        '
         ' Form_v6_编码队列_任务日志
-        ' 
+        '
         AutoScaleDimensions = New SizeF(96F, 96F)
         AutoScaleMode = AutoScaleMode.Dpi
         BackColor = Color.FromArgb(CByte(24), CByte(24), CByte(24))

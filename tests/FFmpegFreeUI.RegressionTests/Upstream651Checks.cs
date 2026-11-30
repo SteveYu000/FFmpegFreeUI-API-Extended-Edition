@@ -11,6 +11,7 @@ internal static partial class Program
         {
             状态 = 编码任务状态_v6.正在处理,
             恢复进程ID = current.Id,
+            恢复进程仍在运行 = true,
             进程启动时间Utc = started
         };
         Check((bool)Invoke(matching, "检查恢复进程")! && matching.恢复进程仍在运行,
@@ -26,7 +27,7 @@ internal static partial class Program
         Check(!(bool)Invoke(matching, "检查恢复进程")! && matching.恢复进程ID == 0 &&
               !matching.恢复进程仍在运行 && matching.状态 == 编码任务状态_v6.已停止,
             "A stale process identity is marked stopped and detached");
-        var unknown = new 编码任务_v6 { 恢复进程ID = current.Id };
+        var unknown = new 编码任务_v6 { 恢复进程ID = current.Id, 恢复进程仍在运行 = true };
         Check(!(bool)Invoke(unknown, "检查恢复进程")!,
             "A snapshot without a process start time must not attach by PID alone");
     }

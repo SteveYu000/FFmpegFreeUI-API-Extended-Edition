@@ -155,11 +155,12 @@ Public Class 旧版兼容编码队列展示策略_v6
         End If
         If 设置_v6.实例对象.编码队列显示最新日志行 <> 0 Then Exit Sub
         If Not 应显示底部日志(task.状态) Then Exit Sub
-        If String.IsNullOrWhiteSpace(task.最新底部日志文本) Then Exit Sub
+        Dim log = task.读取底部日志()
+        If String.IsNullOrWhiteSpace(log.文本) Then Exit Sub
 
-        Dim text = task.最新底部日志文本.Replace(vbCr, " ").Replace(vbLf, " ").Trim()
+        Dim text = log.文本.Replace(vbCr, " ").Replace(vbLf, " ").Trim()
         If text = "" Then Exit Sub
-        Dim color As Color = If(task.最新底部日志是否错误,
+        Dim color As Color = If(log.是否错误,
                                 状态颜色(编码任务状态_v6.错误),
                                 If(界面主题_v6.当前为浅色模式, Color.Black, Color.FromArgb(150, 220, 220, 220)))
         item.BottomLines.Add(New UltraDetailListView.TextLine(text, Nothing, color))

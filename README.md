@@ -2,7 +2,7 @@
 
 仓库标识：`FFmpegFreeUI-API-Extended-Edition`
 
-当前版本：`v6.6.0-ext.1+v2.5`（官方基线 `v6.6.0`、扩展修订 `ext.1`、Ext API `v2.5`）
+当前版本：`v6.6.3-ext.1+v2.5`（官方基线 `v6.6.3`、扩展修订 `ext.1`、Ext API `v2.5`）
 
 版本规则：`v{官方版本号}-ext.{扩展修订号}+v{Ext API 主版本.次版本}`。
 
@@ -28,6 +28,8 @@ Ext Plugin API v2 补充官方插件 API 尚未提供的能力，主要包括：
 插件应优先使用官方 `Entry` / `SetHost_*` 接口完成官方已经支持的功能，例如普通追加独立页面、调用官方入队和订阅官方事件；只有在需要指定页面入口的相对位置、插入编码队列工具栏、嵌入原生参数页、参与扩展处理链或取得任务取消令牌等官方接口无法提供的能力时，才使用 Ext Plugin API v2。
 
 同一个 `*.3fui.dll` 可以同时提供官方 `Entry` 和 `IExtFFmpegFreeUIPlugin`。宿主会先注入官方回调，再初始化 Ext 入口，最后执行官方 `Entry()`，因此插件可以同时使用两套接口。
+
+扩展版的官方队列回调继续提供当前任务的非进度日志历史，供已有插件读取 `task.nonProgressOutput`。新版插件可直接用 `log.text` 处理每次输出。
 
 ### 运行时组件
 
@@ -432,11 +434,11 @@ private static void OnQueueEvent(string eventName, string json)
 | `task.stopped` | 任务被停止 |
 | `task.completed` | 所有编码阶段成功完成 |
 | `task.failed` | 编码阶段退出码非零或发生异常 |
-| `task.log` | 新增一条非进度日志 |
-| `task.progress` | 新增一条进度日志（宿主按约 1 秒节流） |
+| `task.log` | 收到一条实时普通输出、系统消息或错误 |
+| `task.progress` | 收到一条实时进度输出（宿主按约 1 秒节流） |
 | `task.removed` | 任务从队列移除 |
 
-事件 JSON 的主要字段为 `eventName`、`timestamp`、`task` 和 `log`。`task` 包含 `id`、`name`、`inputPath`、`outputPath`、`status`、`statusCode`、`progress`、`progressText`、`currentStage`、`realtimeOutput` 和 `nonProgressOutput`；`task.log`/`task.progress` 额外提供 `log.sequence`、`log.time`、`log.text`、`log.category`、`log.categoryCode`、`log.isError` 与 `log.stage`。进度日志经过宿主节流，普通日志不会触发 `task.progress`，因此可以按需选择低频的 `task.log` 或完整的 `task.progress`。
+事件 JSON 的主要字段为 `eventName`、`timestamp`、`task` 和 `log`。`task` 包含 `id`、`name`、`inputPath`、`outputPath`、`status`、`statusCode`、`progress`、`progressText`、`currentStage`、`realtimeOutput` 和 `nonProgressOutput`；`task.log`/`task.progress` 额外提供 `log.sequence`、`log.time`、`log.text`、`log.category`、`log.categoryCode`、`log.isError` 与 `log.stage`。宿主只实时派发输出。`realtimeOutput` 在输出事件中为本次事件的文本，`nonProgressOutput` 始终为空数组。
 
 ### 媒体流选择器
 

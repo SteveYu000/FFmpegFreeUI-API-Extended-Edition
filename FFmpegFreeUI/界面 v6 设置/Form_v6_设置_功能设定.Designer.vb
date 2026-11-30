@@ -31,12 +31,6 @@ Partial Class Form_v6_设置_功能设定
         Panel8.BorderSize = 0
         HtmlColorLabel8 = New LakeUI.HtmlColorLabel()
         MCB_任务失败删除文件 = New LakeUI.ModernComboBox()
-        Panel10 = New LakeUI.ModernPanel()
-        Panel10.BackColor = Color.Transparent
-        Panel10.BackColor1 = Color.Transparent
-        Panel10.BorderSize = 0
-        HtmlColorLabel10 = New LakeUI.HtmlColorLabel()
-        MCB_任务日志保留行数 = New LakeUI.ModernComboBox()
         Panel11 = New LakeUI.ModernPanel()
         Panel11.BackColor = Color.Transparent
         Panel11.BackColor1 = Color.Transparent
@@ -49,6 +43,12 @@ Partial Class Form_v6_设置_功能设定
         Panel9.BorderSize = 0
         HtmlColorLabel9 = New LakeUI.HtmlColorLabel()
         MCB_编码队列显示最新日志行 = New LakeUI.ModernComboBox()
+        Panel10 = New LakeUI.ModernPanel()
+        Panel10.BackColor = Color.Transparent
+        Panel10.BackColor1 = Color.Transparent
+        Panel10.BorderSize = 0
+        HtmlColorLabel10 = New LakeUI.HtmlColorLabel()
+        MCB_进度日志保留等级 = New LakeUI.ModernComboBox()
         Panel7 = New LakeUI.ModernPanel()
         Panel7.BackColor = Color.Transparent
         Panel7.BackColor1 = Color.Transparent
@@ -96,9 +96,9 @@ Partial Class Form_v6_设置_功能设定
         HtmlColorLabel1 = New LakeUI.HtmlColorLabel()
         ModernPanel1.SuspendLayout()
         Panel8.SuspendLayout()
-        Panel10.SuspendLayout()
         Panel11.SuspendLayout()
         Panel9.SuspendLayout()
+        Panel10.SuspendLayout()
         Panel7.SuspendLayout()
         Panel6.SuspendLayout()
         Panel5.SuspendLayout()
@@ -187,62 +187,6 @@ Partial Class Form_v6_设置_功能设定
         MCB_任务失败删除文件.ToolTipPadding = New Padding(15)
         MCB_任务失败删除文件.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
         '
-        ' Panel10
-        '
-        Panel10.Controls.Add(HtmlColorLabel10)
-        Panel10.Controls.Add(MCB_任务日志保留行数)
-        Panel10.Dock = DockStyle.Top
-        Panel10.Location = New Point(20, 429)
-        Panel10.Name = "Panel10"
-        Panel10.Padding = New Padding(0, 10, 0, 0)
-        Panel10.Size = New Size(702, 42)
-        Panel10.TabIndex = 31
-        '
-        ' HtmlColorLabel10
-        '
-        HtmlColorLabel10.AutoSize = True
-        HtmlColorLabel10.AutoSizeMode = AutoSizeMode.GrowAndShrink
-        HtmlColorLabel10.Dock = DockStyle.Fill
-        HtmlColorLabel10.Location = New Point(200, 10)
-        HtmlColorLabel10.Margin = New Padding(2)
-        HtmlColorLabel10.Name = "HtmlColorLabel10"
-        HtmlColorLabel10.Padding = New Padding(10, 0, 0, 0)
-        HtmlColorLabel10.Size = New Size(502, 32)
-        HtmlColorLabel10.TabIndex = 31
-        HtmlColorLabel10.Text = "编码队列任务日志保留行数"
-        HtmlColorLabel10.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.MiddleLeft
-        '
-        ' MCB_任务日志保留行数
-        '
-        MCB_任务日志保留行数.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
-        MCB_任务日志保留行数.BorderRadius = 10
-        MCB_任务日志保留行数.BorderSize = 0
-        MCB_任务日志保留行数.Dock = DockStyle.Left
-        MCB_任务日志保留行数.DropDownBackdropBlurPasses = 2
-        MCB_任务日志保留行数.DropDownBackdropBlurRadius = 30
-        MCB_任务日志保留行数.DropDownBackdropMode = LakeUI.PopupBackdropMode.Auto
-        MCB_任务日志保留行数.DropDownHoverColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
-        MCB_任务日志保留行数.DropDownMode = LakeUI.ModernComboBox.DropDownDisplayMode.Overlay
-        MCB_任务日志保留行数.DropDownPadding = New Padding(10)
-        MCB_任务日志保留行数.DropDownSelectedColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
-        MCB_任务日志保留行数.DropDownSelectedForeColor = Color.White
-        MCB_任务日志保留行数.HoverBackColor1 = Color.FromArgb(CByte(60), CByte(220), CByte(220), CByte(220))
-        MCB_任务日志保留行数.Items.Add("保留 100 行")
-        MCB_任务日志保留行数.Items.Add("保留 500 行")
-        MCB_任务日志保留行数.Items.Add("保留 1000 行")
-        MCB_任务日志保留行数.Items.Add("不限制")
-        MCB_任务日志保留行数.Location = New Point(0, 10)
-        MCB_任务日志保留行数.Margin = New Padding(2, 2, 2, 2)
-        MCB_任务日志保留行数.Name = "MCB_任务日志保留行数"
-        MCB_任务日志保留行数.Padding = New Padding(10, 0, 10, 0)
-        MCB_任务日志保留行数.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
-        MCB_任务日志保留行数.Size = New Size(200, 32)
-        MCB_任务日志保留行数.TabIndex = 0
-        MCB_任务日志保留行数.ToolTipGap = -1
-        MCB_任务日志保留行数.ToolTipMaxWidth = 350
-        MCB_任务日志保留行数.ToolTipPadding = New Padding(15)
-        MCB_任务日志保留行数.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
-        '
         ' Panel11
         '
         Panel11.Controls.Add(HtmlColorLabel11)
@@ -265,7 +209,7 @@ Partial Class Form_v6_设置_功能设定
         HtmlColorLabel11.Padding = New Padding(10, 0, 0, 0)
         HtmlColorLabel11.Size = New Size(502, 32)
         HtmlColorLabel11.TabIndex = 33
-        HtmlColorLabel11.Text = "编码队列任务日志窗口底部显示当前任务性能计数器"
+        HtmlColorLabel11.Text = "编码队列任务状态窗口显示当前任务性能计数器"
         HtmlColorLabel11.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.MiddleLeft
         '
         ' MCB_任务日志性能计数器
@@ -350,6 +294,62 @@ Partial Class Form_v6_设置_功能设定
         MCB_编码队列显示最新日志行.ToolTipMaxWidth = 350
         MCB_编码队列显示最新日志行.ToolTipPadding = New Padding(15)
         MCB_编码队列显示最新日志行.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
+        '
+        ' Panel10
+        '
+        Panel10.Controls.Add(HtmlColorLabel10)
+        Panel10.Controls.Add(MCB_进度日志保留等级)
+        Panel10.Dock = DockStyle.Top
+        Panel10.Location = New Point(20, 429)
+        Panel10.Name = "Panel10"
+        Panel10.Padding = New Padding(0, 10, 0, 0)
+        Panel10.Size = New Size(702, 42)
+        Panel10.TabIndex = 33
+        '
+        ' HtmlColorLabel10
+        '
+        HtmlColorLabel10.AutoSize = True
+        HtmlColorLabel10.AutoSizeMode = AutoSizeMode.GrowAndShrink
+        HtmlColorLabel10.Dock = DockStyle.Fill
+        HtmlColorLabel10.Location = New Point(200, 10)
+        HtmlColorLabel10.Margin = New Padding(2)
+        HtmlColorLabel10.Name = "HtmlColorLabel10"
+        HtmlColorLabel10.Padding = New Padding(10, 0, 0, 0)
+        HtmlColorLabel10.Size = New Size(502, 32)
+        HtmlColorLabel10.TabIndex = 33
+        HtmlColorLabel10.Text = "每个编码任务的进度日志保留条数"
+        HtmlColorLabel10.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.MiddleLeft
+        '
+        ' MCB_进度日志保留等级
+        '
+        MCB_进度日志保留等级.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MCB_进度日志保留等级.BorderRadius = 10
+        MCB_进度日志保留等级.BorderSize = 0
+        MCB_进度日志保留等级.Dock = DockStyle.Left
+        MCB_进度日志保留等级.DropDownBackdropBlurPasses = 2
+        MCB_进度日志保留等级.DropDownBackdropBlurRadius = 30
+        MCB_进度日志保留等级.DropDownBackdropMode = LakeUI.PopupBackdropMode.Auto
+        MCB_进度日志保留等级.DropDownHoverColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
+        MCB_进度日志保留等级.DropDownMode = LakeUI.ModernComboBox.DropDownDisplayMode.Overlay
+        MCB_进度日志保留等级.DropDownPadding = New Padding(10)
+        MCB_进度日志保留等级.DropDownSelectedColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MCB_进度日志保留等级.DropDownSelectedForeColor = Color.White
+        MCB_进度日志保留等级.HoverBackColor1 = Color.FromArgb(CByte(60), CByte(220), CByte(220), CByte(220))
+        MCB_进度日志保留等级.Items.Add("关闭")
+        MCB_进度日志保留等级.Items.Add("100条")
+        MCB_进度日志保留等级.Items.Add("200条")
+        MCB_进度日志保留等级.Items.Add("300条")
+        MCB_进度日志保留等级.Location = New Point(0, 10)
+        MCB_进度日志保留等级.Margin = New Padding(2, 2, 2, 2)
+        MCB_进度日志保留等级.Name = "MCB_进度日志保留等级"
+        MCB_进度日志保留等级.Padding = New Padding(10, 0, 10, 0)
+        MCB_进度日志保留等级.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MCB_进度日志保留等级.Size = New Size(200, 32)
+        MCB_进度日志保留等级.TabIndex = 0
+        MCB_进度日志保留等级.ToolTipGap = -1
+        MCB_进度日志保留等级.ToolTipMaxWidth = 350
+        MCB_进度日志保留等级.ToolTipPadding = New Padding(15)
+        MCB_进度日志保留等级.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
         '
         ' Panel7
         '
@@ -764,12 +764,12 @@ Partial Class Form_v6_设置_功能设定
         ModernPanel1.PerformLayout()
         Panel8.ResumeLayout(False)
         Panel8.PerformLayout()
-        Panel10.ResumeLayout(False)
-        Panel10.PerformLayout()
         Panel11.ResumeLayout(False)
         Panel11.PerformLayout()
         Panel9.ResumeLayout(False)
         Panel9.PerformLayout()
+        Panel10.ResumeLayout(False)
+        Panel10.PerformLayout()
         Panel7.ResumeLayout(False)
         Panel7.PerformLayout()
         Panel6.ResumeLayout(False)
@@ -802,16 +802,16 @@ Partial Class Form_v6_设置_功能设定
     Friend WithEvents MCB_是否自动开始任务 As LakeUI.ModernComboBox
     Friend WithEvents Panel8 As LakeUI.ModernPanel
     Friend WithEvents MCB_任务失败删除文件 As LakeUI.ModernComboBox
-    Friend WithEvents Panel10 As LakeUI.ModernPanel
-    Friend WithEvents MCB_任务日志保留行数 As LakeUI.ModernComboBox
     Friend WithEvents Panel11 As LakeUI.ModernPanel
-    Friend WithEvents MCB_任务日志性能计数器 As LakeUI.ModernComboBox
     Friend WithEvents Panel9 As LakeUI.ModernPanel
     Friend WithEvents MCB_编码队列显示最新日志行 As LakeUI.ModernComboBox
-    Friend WithEvents HtmlColorLabel1 As LakeUI.HtmlColorLabel
-    Friend WithEvents HtmlColorLabel10 As LakeUI.HtmlColorLabel
-    Friend WithEvents HtmlColorLabel11 As LakeUI.HtmlColorLabel
     Friend WithEvents HtmlColorLabel9 As LakeUI.HtmlColorLabel
+    Friend WithEvents Panel10 As LakeUI.ModernPanel
+    Friend WithEvents MCB_任务日志性能计数器 As LakeUI.ModernComboBox
+    Friend WithEvents MCB_进度日志保留等级 As LakeUI.ModernComboBox
+    Friend WithEvents HtmlColorLabel1 As LakeUI.HtmlColorLabel
+    Friend WithEvents HtmlColorLabel11 As LakeUI.HtmlColorLabel
+    Friend WithEvents HtmlColorLabel10 As LakeUI.HtmlColorLabel
     Friend WithEvents HtmlColorLabel8 As LakeUI.HtmlColorLabel
     Friend WithEvents HtmlColorLabel7 As LakeUI.HtmlColorLabel
     Friend WithEvents HtmlColorLabel6 As LakeUI.HtmlColorLabel

@@ -457,17 +457,15 @@ Friend Module Ext插件扩展桥接_v2
 
     Private Sub 报告任务插件进度(task As 编码任务_v6, stageId As String, message As String, fraction As Double?)
         If task Is Nothing Then Exit Sub
-        If fraction.HasValue Then
-            task.进度.百分比 = Math.Min(Math.Max(fraction.Value, 0), 1)
-            task.进度.进度文本 = $"{task.进度.百分比:P0}"
-        End If
+        Dim 阶段 As String
         If String.Equals(stageId, Ext插件处理阶段_v2.任务成功之后, StringComparison.Ordinal) Then
-            task.进度.当前阶段 = "插件后处理"
+            阶段 = "插件后处理"
         ElseIf stageId.StartsWith("ext.task.", StringComparison.Ordinal) Then
-            task.进度.当前阶段 = "插件任务处理"
+            阶段 = "插件任务处理"
         Else
-            task.进度.当前阶段 = "插件处理"
+            阶段 = "插件处理"
         End If
+        task.更新插件进度(阶段, fraction)
         If Not String.IsNullOrWhiteSpace(message) Then
             task.追加日志("[插件] " & message, 编码任务日志类别_v6.系统)
         Else

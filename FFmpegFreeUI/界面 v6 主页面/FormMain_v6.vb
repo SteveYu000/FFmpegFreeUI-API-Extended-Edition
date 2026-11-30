@@ -6,6 +6,8 @@ Imports System.Text
 Imports LakeUI
 
 Public Class FormMain_v6
+    Private 数量刷新已投递 As Integer
+    Private 队列恢复错误 As String
     Private ReadOnly 插件选项卡页 As New Dictionary(Of String, ModernTabListControl.ModernTabPage)(StringComparer.CurrentCultureIgnoreCase)
     Private 插件主导航目标已注册 As Boolean
     Private 退出确认已完成 As Boolean = False
@@ -32,11 +34,18 @@ Public Class FormMain_v6
         绑定主页面选项卡()
         Form_v6_参数面板.初始化默认参数()
         AddHandler 编码队列_v6.队列已变化, AddressOf 请求刷新任务数量选项卡
-        AddHandler 编码队列_v6.任务已更新, AddressOf 编码任务已更新
+        AddHandler 编码队列_v6.任务需立即刷新, AddressOf 请求刷新任务数量选项卡
         AddHandler Form_v6_Agent.正在推理任务数量已变化, AddressOf 请求刷新任务数量选项卡
         刷新任务数量选项卡()
         应用窗口样式()
         窗口布局_v6.恢复主窗口(Me)
+
+        ' 先恢复旧任务，再允许插件和远程接口添加新任务。
+        Try
+            编码队列_v6.恢复持久化队列()
+        Catch 异常 As Exception
+            队列恢复错误 = 异常.Message
+        End Try
         ModernTabListControl1.SelectedIndex = 0
         ModernTextBox1.Parent = ModernTabListControl1
         确保注册插件主导航目标()
@@ -53,7 +62,7 @@ Public Class FormMain_v6
         窗口布局_v6.记录主窗口(Me, 最近非最小化窗口状态)
         设置_v6.退出时保存设置()
         RemoveHandler 编码队列_v6.队列已变化, AddressOf 请求刷新任务数量选项卡
-        RemoveHandler 编码队列_v6.任务已更新, AddressOf 编码任务已更新
+        RemoveHandler 编码队列_v6.任务需立即刷新, AddressOf 请求刷新任务数量选项卡
         RemoveHandler Form_v6_Agent.正在推理任务数量已变化, AddressOf 请求刷新任务数量选项卡
     End Sub
 
@@ -67,12 +76,9 @@ Public Class FormMain_v6
         If IsDisposed OrElse Not Visible Then Return
         Form_v6_设置_LakeUI性能选项.同步DX版本()
         ModernTabListControl1.Focus()
-        ' 启动参数可能添加任务并触发保存，先读取上次的队列快照。
-        Try
-            编码队列_v6.恢复持久化队列()
-        Catch 异常 As Exception
-            ExOverlayMsgBox(Me, "恢复编码队列失败：" & 异常.Message, MsgBoxStyle.Critical, "恢复失败")
-        End Try
+        If 队列恢复错误 IsNot Nothing Then
+            ExOverlayMsgBox(Me, "恢复编码队列失败：" & 队列恢复错误, MsgBoxStyle.Critical, "恢复失败")
+        End If
         启动参数响应_v6.处理首次启动参数()
 
         网络功能_v6_自动更新.检查上次更新结果()
@@ -86,8 +92,17 @@ Public Class FormMain_v6
 
         用户使用统计_v6.启动时后台检查(Me)
 
-        If 设置_v6.实例对象.不再提示列表.Contains("LakeUI.DX12Available") Then Return
-        If ExOverlayMsgBox(Me, $"{vbCrLf}如需切换至 DX12 渲染模式，可前往 LakeUI 性能选项中切换{vbCrLf}默认继续使用 DX11", {"稍后再说", "不再提示"}, "LakeUI DirectX 12 现已可用",, 1) = 1 Then 设置_v6.保存不再提示选择("LakeUI.DX12Available")
+        If Not 设置_v6.实例对象.不再提示列表.Contains("LakeUI.DX12Available") Then
+            If ExOverlayMsgBox(Me, $"{vbCrLf}如需切换至 DX12 渲染模式，可前往 LakeUI 性能选项中切换{vbCrLf}默认继续使用 DX11", {"稍后再说", "不再提示"}, "LakeUI DirectX 12 现已可用",, 1) = 1 Then
+                设置_v6.保存不再提示选择("LakeUI.DX12Available")
+            End If
+        End If
+
+        If Not 设置_v6.实例对象.不再提示列表.Contains("编码队列自恢复机制已优化1") Then
+            If ExOverlayMsgBox(Me, $"{vbCrLf}编码队列会按变更保存任务，并在需要时整理存档。{vbCrLf}启动时会尝试恢复上次保存的队列。", {"稍后再说", "不再提示"}, "编码队列自恢复机制已优化",, 1) = 1 Then
+                设置_v6.保存不再提示选择("编码队列自恢复机制已优化1")
+            End If
+        End If
     End Sub
 
     Sub 绑定选项卡(选项卡的根面板容器 As ModernPanel)
@@ -284,20 +299,17 @@ Public Class FormMain_v6
         Me.ThisIsYourWindow1.TitleTextPrivateProtocol = t1
     End Sub
 
-    Private Sub 编码任务已更新(任务 As 编码任务_v6)
-        请求刷新任务数量选项卡()
-    End Sub
-
     Private Sub 请求刷新任务数量选项卡()
         If IsDisposed OrElse Disposing OrElse Not IsHandleCreated Then Return
-        If InvokeRequired Then
-            Try
-                BeginInvoke(Sub() 刷新任务数量选项卡())
-            Catch ex As InvalidOperationException
-            End Try
-            Return
-        End If
-        刷新任务数量选项卡()
+        If Threading.Interlocked.Exchange(数量刷新已投递, 1) <> 0 Then Return
+        Try
+            BeginInvoke(Sub()
+                            Threading.Interlocked.Exchange(数量刷新已投递, 0)
+                            刷新任务数量选项卡()
+                        End Sub)
+        Catch ex As InvalidOperationException
+            Threading.Interlocked.Exchange(数量刷新已投递, 0)
+        End Try
     End Sub
 
     Private Sub 刷新任务数量选项卡()

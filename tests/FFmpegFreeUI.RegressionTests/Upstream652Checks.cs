@@ -35,14 +35,24 @@ internal static partial class Program
                 "Tool tasks stay manual when automatic start is enabled");
 
             编码队列_v6.立即保存队列();
-            using (var snapshot = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "QueueTasks.json"))))
+            var journal = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "QueueTasks.json"));
+            Check(journal[0] == "3FUI Queue Journal v1", "The queue writes the incremental journal format");
+            JsonElement saved = default;
+            foreach (var line in journal.Skip(2))
             {
-                var saved = snapshot.RootElement.GetProperty("任务").EnumerateArray()
-                    .Single(task => task.GetProperty("ID").GetString() == utility.ID);
-                Check(!saved.GetProperty("允许自动启动").GetBoolean() &&
-                      !saved.GetProperty("完成后自动调度队列").GetBoolean(),
-                    "The queue snapshot preserves the utility task's manual scheduling policy");
+                using var record = JsonDocument.Parse(line);
+                var data = record.RootElement;
+                if (data.TryGetProperty("ID", out var id) && id.GetString() == utility.ID) saved = data.Clone();
+                if (!data.TryGetProperty("更新", out var updates)) continue;
+                foreach (var task in updates.EnumerateArray())
+                {
+                    if (task.GetProperty("ID").GetString() == utility.ID) saved = task.Clone();
+                }
             }
+            Check(saved.ValueKind == JsonValueKind.Object &&
+                  !saved.GetProperty("允许自动启动").GetBoolean() &&
+                  !saved.GetProperty("完成后自动调度队列").GetBoolean(),
+                "The queue journal preserves the utility task's manual scheduling policy");
 
             编码队列_v6.开始任务([utility.ID]);
             await WaitUntil(() => utility.状态 == 编码任务状态_v6.已完成 && !utility.正在执行,

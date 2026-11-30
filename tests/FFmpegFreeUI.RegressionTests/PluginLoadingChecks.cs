@@ -5,6 +5,31 @@ using FFmpegFreeUI;
 
 internal static partial class Program
 {
+    private static void TestOfficialQueueLogCompatibility()
+    {
+        var task = new 编码任务_v6();
+        var register = typeof(插件管理).GetMethod("注册编码队列事件", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var observed = new List<string>();
+        Action<string, string> first = (_, json) =>
+        {
+            using var document = JsonDocument.Parse(json);
+            var payload = document.RootElement.GetProperty("task");
+            var history = payload.GetProperty("nonProgressOutput").EnumerateArray().Select(line => line.GetString());
+            if (history.SequenceEqual(["legacy output"]) && payload.GetProperty("realtimeOutput").GetString() == "current progress")
+                observed.Add("first");
+        };
+        Action<string, string> second = (_, _) => observed.Add("second");
+        register.Invoke(null, ["legacy-fixture", "task.completed", first]);
+        register.Invoke(null, ["legacy-fixture", "task.completed", second]);
+
+        task.追加日志("legacy output");
+        task.追加日志("current progress", 编码任务日志类别_v6.进度);
+        Check(observed.Count == 0, "Output events must respect the official subscription filter");
+        var dispatch = typeof(编码队列_v6).GetMethod("触发插件事件", BindingFlags.Static | BindingFlags.NonPublic)!;
+        dispatch.Invoke(null, ["task.completed", task, null]);
+        Check(observed.SequenceEqual(["first", "second"]), "Official completion callbacks keep log history and registration order");
+    }
+
     // Each process has its own base directory and assembly resolver state. Loaded SDKs
     // from another case must not make a missing-dependency test pass accidentally.
     private static async Task TestPluginLoading(string directory)

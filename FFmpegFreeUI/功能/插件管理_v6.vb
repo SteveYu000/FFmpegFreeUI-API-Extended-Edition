@@ -108,7 +108,7 @@ Public Class 插件管理
     Private Shared 启动加载已执行 As Boolean
     Private Shared 配置错误 As String = ""
 
-    Private Shared ReadOnly 编码队列事件订阅列表 As New List(Of 编码队列事件订阅)
+    Private Shared 编码队列事件订阅列表 As 编码队列事件订阅() = {}
     Private Shared ReadOnly 编码队列事件锁 As New Object
     Private Shared 编码队列事件注册序号 As Long
     Private Shared ReadOnly 编码队列事件序列化选项 As New JsonSerializerOptions With {
@@ -146,11 +146,6 @@ Public Class 插件管理
             If 启动加载已执行 Then Exit Sub
             启动加载已执行 = True
         End SyncLock
-
-        If Not 编码队列事件已连接 Then
-            AddHandler 编码队列_v6.插件事件已触发, AddressOf 编码队列事件处理
-            编码队列事件已连接 = True
-        End If
 
         Dim 待安装错误 = 应用待安装插件()
         扫描插件目录(作为启动扫描:=True)
@@ -799,19 +794,32 @@ Public Class 插件管理
         If action Is Nothing Then Exit Sub
         SyncLock 编码队列事件锁
             编码队列事件注册序号 += 1
-            编码队列事件订阅列表.Add(New 编码队列事件订阅 With {
+            编码队列事件订阅列表 = 编码队列事件订阅列表.Append(New 编码队列事件订阅 With {
                 .插件键 = 插件键,
                 .筛选事件 = If(事件名称, "").Trim(),
                 .注册序号 = 编码队列事件注册序号,
                 .回调 = action
-            })
+            }).ToArray()
+            If Not 编码队列事件已连接 Then
+                AddHandler 编码队列_v6.插件事件已触发, AddressOf 编码队列事件处理
+                编码队列事件已连接 = True
+            End If
         End SyncLock
     End Sub
 
     <CodeAnalysis.SuppressMessage("Style", "IDE0037:使用推断的成员名称", Justification:="<挂起>")>
     Private Shared Sub 编码队列事件处理(事件名称 As String, task As 编码任务_v6, log As 编码任务日志条目_v6)
+        Dim subscriptions As 编码队列事件订阅()
+        SyncLock 编码队列事件锁
+            subscriptions = 编码队列事件订阅列表
+        End SyncLock
+        Dim callbacks = subscriptions.Where(Function(item) item.筛选事件 = "" OrElse item.筛选事件 = "*" OrElse
+                                             String.Equals(item.筛选事件, 事件名称, StringComparison.OrdinalIgnoreCase)).ToArray()
+        If callbacks.Length = 0 Then Return
+
         Dim data As String
         Try
+            Dim output = task.读取插件输出快照(log)
             data = JsonSerializer.Serialize(New With {
                 .eventName = 事件名称,
                 .timestamp = DateTime.Now,
@@ -819,7 +827,7 @@ Public Class 插件管理
                     .id = task.ID, .name = task.任务名称, .inputPath = task.输入文件, .outputPath = task.输出文件,
                     .status = task.状态.ToString(), .statusCode = CInt(task.状态), .progress = task.进度?.百分比,
                     .progressText = task.进度?.进度文本, .currentStage = task.当前步骤?.显示名称,
-                    .realtimeOutput = task.实时输出, .nonProgressOutput = task.非进度输出列表?.ToArray()
+                    .realtimeOutput = output.实时输出, .nonProgressOutput = output.非进度输出
                 },
                 .log = If(log Is Nothing, Nothing, New With {
                     .sequence = log.序号, .time = log.时间, .text = log.文本, .category = log.类别.ToString(),
@@ -830,12 +838,7 @@ Public Class 插件管理
             Exit Sub
         End Try
 
-        Dim callbacks As List(Of 编码队列事件订阅)
-        SyncLock 编码队列事件锁
-            callbacks = 编码队列事件订阅列表.OrderBy(Function(item) 获取文件处理顺序(item.插件键)).ThenBy(Function(item) item.注册序号).ToList()
-        End SyncLock
-        For Each registration In callbacks
-            If registration.筛选事件 <> "" AndAlso registration.筛选事件 <> "*" AndAlso Not String.Equals(registration.筛选事件, 事件名称, StringComparison.OrdinalIgnoreCase) Then Continue For
+        For Each registration In callbacks.OrderBy(Function(item) 获取文件处理顺序(item.插件键)).ThenBy(Function(item) item.注册序号)
             Try
                 registration.回调.Invoke(事件名称, data)
             Catch
