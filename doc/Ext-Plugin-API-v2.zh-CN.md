@@ -1,6 +1,6 @@
-﻿# FFmpegFreeUI Ext Plugin API v2.5 插件开发指南
+﻿# FFmpegFreeUI Ext Plugin API v2.6 插件开发指南
 
-本文面向希望扩展 FFmpegFreeUI 界面、原生参数和任务处理链的插件开发者，对应 Ext Plugin API `2.5.0`。
+本文面向希望扩展 FFmpegFreeUI 界面、原生参数和任务处理链的插件开发者，对应 Ext Plugin API `2.6.0`。
 
 > **这篇指南不需要从头看到尾。** 先看下面的接口选择表，确定插件要做什么；然后只阅读“基础必读 + 对应能力 + 构建部署”三部分。通常只需引用 `FFmpegFreeUI.Ext.PluginSdk`；只有插件明确使用 LakeUI 控件时才增加 LakeUI 编译引用。不要引用宿主内部程序集或通过反射访问私有控件。
 
@@ -14,6 +14,7 @@
 - [2. 开发环境与示例](#development-environment)
 - [3. 从零创建插件项目](#create-project)
 - [4. 实现插件入口与选择官方 API](#plugin-entry)
+    - [插件详情元数据](#plugin-metadata)
 - [5. 宿主总入口 `IExtFFmpegFreeUIHost`](#host-interface)
 - [7.2 插件管理、启用状态与全局顺序](#plugin-manager-order)
 
@@ -21,6 +22,7 @@
 
 - [6. UI：修改原生参数与增加控件](#ui-extension)
     - [页面入口与编码队列工具栏](#page-entry-and-toolbar)
+    - [编码队列列表右键菜单](#encoding-queue-context-menu)
     - [插件管理内设置页](#plugin-settings-page)
     - [预设总览行提供器](#preset-overview)
 - [7. 命令与任务：处理链和声明式命令](#pipeline-and-commands)
@@ -49,14 +51,15 @@
 | 接口 | 主要成员 | 用途 | 详细说明 |
 |---|---|---|---|
 | `IExtFFmpegFreeUIPlugin` | `Id`、`DisplayName`、`Initialize(host)` | 插件递给 FFmpegFreeUI 的入口。宿主发现插件后调用 `Initialize`，插件在这里注册所需能力。 | [第 4 节](#plugin-entry) |
-| `IExtFFmpegFreeUIHost` | `ApiVersion`、`HostVersion`、`PageEntries`、`EncodingQueueToolbar`、`PluginSettings`、`PresetOverview`、`Ui`、`ParameterPanel`、`Commands`、`Pipeline`、`Behaviors`、`Resources`、`Log` | FFmpegFreeUI 递给插件的功能入口。先检查 `ApiVersion`，再使用需要的注册表。 | [第 5 节](#host-interface) |
+| `IExtFFmpegFreeUIHost` | `ApiVersion`、`HostVersion`、`PageEntries`、`EncodingQueueToolbar`、`ContextMenus`、`PluginSettings`、`PresetOverview`、`Ui`、`ParameterPanel`、`Commands`、`Pipeline`、`Behaviors`、`Resources`、`Log` | FFmpegFreeUI 递给插件的功能入口。先检查 `ApiVersion`，再使用需要的注册表。 | [第 5 节](#host-interface) |
 
-### 0.2 十类能力与接口对应表
+### 0.2 能力与接口对应表
 
 | 能力 | 从 `host` 进入 | 主要接口、成员和类型 | 用途 | 详细说明 |
 |---|---|---|---|---|
 | 插件页面入口 | `host.PageEntries` | `AvailableTargets`、`RegisterPage`；页面目标、扩展和上下文 | 在左侧主导航或参数面板一级导航的任意原生选项卡上方/下方插入页面。 | [页面入口](#page-entries) |
 | 编码队列工具栏 | `host.EncodingQueueToolbar` | `AvailableTargets`、`RegisterControl`；工具栏目标、控件扩展和上下文 | 在编码队列任意原生按钮左侧/右侧插入自定义控件。 | [编码队列工具栏](#encoding-queue-toolbar) |
+| 编码队列列表右键菜单 | `host.ContextMenus` | `AvailableTargets`、`RegisterItem`、`ReplaceItem` | 插入插件菜单项，或修改原生项的文字和点击操作。 | [右键菜单](#encoding-queue-context-menu) |
 | 插件设置页 | `host.PluginSettings` | `RegisterPage`；设置页扩展和上下文 | 在插件管理器中提供可选设置入口，不占用主导航。每个 Ext 插件最多注册一个。 | [插件管理内设置页](#plugin-settings-page) |
 | 预设总览行 | `host.PresetOverview` | `RegisterRowProvider`；总览提供器、上下文、总览行和级别 | 根据宿主当前正在查看的完整预设显示插件私有参数；参数面板、预设管理和其他宿主总览使用同一结果。 | [预设总览行提供器](#preset-overview) |
 | 参数面板目录 | `host.ParameterPanel` | `IExtPluginParameterPanelCatalog.AvailablePages`、`AvailableControls`；页面/控件描述符；`ExtPluginControlAccess.TryGetValue`、`TrySetValue`、`TryGetProperty`、`TrySetProperty` | 找到原有参数页和控件，知道控件的稳定锚点、资源 ID 和默认值属性；取得真实控件后读取或修改公开属性。 | [参数面板目录与全部控件](#parameter-panel-catalog) |
@@ -76,6 +79,8 @@
 | 在最左侧任意原生选项卡上方/下方插入一个或多个页面 | `host.PageEntries.RegisterPage` | [页面入口](#page-entries) |
 | 在参数面板一级选项卡任意位置插入一个或多个页面 | `host.PageEntries.RegisterPage` | [页面入口](#page-entries) |
 | 在编码队列顶部任意按钮左侧/右侧插入控件 | `host.EncodingQueueToolbar.RegisterControl` | [编码队列工具栏](#encoding-queue-toolbar) |
+| 在编码队列列表右键菜单中增加操作或替换原生操作 | `host.ContextMenus` | [右键菜单](#encoding-queue-context-menu) |
+| 在插件管理中显示描述、作者、下载和反馈链接 | 嵌入 `plugin-metadata.json` | [插件详情元数据](#plugin-metadata) |
 | 插件只需要一个设置页，不希望占用最左侧导航 | `host.PluginSettings.RegisterPage` | [插件管理内设置页](#plugin-settings-page) |
 | 在参数面板和预设管理的参数总览中显示插件私有参数 | `host.PresetOverview.RegisterRowProvider` | [预设总览行提供器](#preset-overview) |
 | 在原有参数页顶部或底部增加输入框、按钮或整块面板 | `host.ParameterPanel` + `host.Ui.Register` | [任意参数页增加控件](#insert-controls-on-page) |
@@ -165,8 +170,8 @@ Plugin\
 - 根目录缺少 `FFmpegFreeUI.Ext.PluginSdk.dll` 或 `FFmpegFreeUI.Ext.PluginHost.dll` 时，Ext Plugin API v2 会安全禁用；组件版本不兼容或初始化失败时同样禁用。
 - Ext 不可用时，插件按官方逻辑加载：精确查找 `{AssemblyName}.Entry`，注入可用的 `SetHost_*` 回调，再调用静态 `Entry()`。
 - 降级是否成功取决于插件本身是否做兼容性处理。没有官方入口的纯 Ext 插件，或官方入口确实用到缺失依赖的插件，会在插件管理页显示加载错误；其他插件和 FFmpegFreeUI 本体继续运行。
-- 当前桥接层接受 `2.2.0` 或更高的 `2.x` 组件，并要求 SDK 与 PluginHost 的主、次版本一致；当前发行包应使用 `2.5.x` SDK 搭配 `2.5.x` Host。
-- 新主程序若误配成完整的旧版 SDK/Host 组合，只会保留该旧版合同本身提供的能力；v2.3 参数目录/声明式命令、v2.4 布局能力和 v2.5 预设总览能力会按实际版本安全降级。这只用于容错，发布时不要混装版本。
+- 当前桥接层接受 `2.2.0` 或更高的 `2.x` 组件，并要求 SDK 与 PluginHost 的主、次版本一致；v2.6 构建使用 `2.6.x` SDK 搭配 `2.6.x` Host。
+- 新主程序若误配成完整的旧版 SDK/Host 组合，只会保留该旧版合同本身提供的能力；参数目录、声明式命令、布局扩展、预设总览和右键菜单会按实际版本降级。这只用于容错，发布时不要混装版本。
 - 只提供 `Entry` / `SetHost_*` 的插件仍走官方兼容逻辑；需要补充能力时，可以在同一程序集内再实现 `IExtFFmpegFreeUIPlugin`，无需放弃官方接口。
 
 ### 为什么同时需要 PluginSdk 和 PluginHost
@@ -178,10 +183,11 @@ Plugin\
 - SDK 核心合同：[`FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs)
 - 页面入口合同：[`FFmpegFreeUI.Ext.PluginSdk/ExtPluginPageEntryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginPageEntryContracts.cs)
 - 编码队列工具栏合同：[`FFmpegFreeUI.Ext.PluginSdk/ExtPluginEncodingQueueToolbarContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginEncodingQueueToolbarContracts.cs)
+- 编码队列右键菜单合同：[`ExtPluginContextMenuContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginContextMenuContracts.cs)
 - 插件设置页合同：[`FFmpegFreeUI.Ext.PluginSdk/ExtPluginSettingsContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginSettingsContracts.cs)
 - 预设总览合同：[`FFmpegFreeUI.Ext.PluginSdk/ExtPluginPresetOverviewContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginPresetOverviewContracts.cs)
-- 可选桥接：[`FFmpegFreeUI/功能/Ext插件扩展桥接_v2.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接_v2.vb)
-- 宿主实现：[`FFmpegFreeUI/功能/Ext插件扩展宿主_v2.vb`](../FFmpegFreeUI/功能/Ext插件扩展宿主_v2.vb)
+- 可选桥接。[`Ext插件扩展桥接.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接.vb)
+- 宿主实现。[`Ext插件扩展宿主.vb`](../FFmpegFreeUI/功能/Ext插件扩展宿主.vb)
 - PluginHost 项目：[`FFmpegFreeUI.Ext.PluginHost/FFmpegFreeUI.Ext.PluginHost.vbproj`](../FFmpegFreeUI.Ext.PluginHost/FFmpegFreeUI.Ext.PluginHost.vbproj)
 
 <a id="development-environment"></a>
@@ -241,10 +247,10 @@ FFmpegFreeUI.Ext.PluginSdk.Deploy.targets
 
 仓库提供两套可直接编译的示例：
 
-- [C# v2.5 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample)：预设总览行、导航页面、队列工具栏控件、动态参数控件、声明式参数/步骤和 SHA-256 后处理。
+- [C# v2.6 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample)覆盖右键菜单、插件详情元数据、预设总览、导航页面、队列工具栏、动态参数、声明式命令和 SHA-256 后处理。
 - [VB.NET v2.2 兼容基线示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample)：传统锚点、命令/进程处理和 VMAF 后处理。
 
-C# 示例覆盖 v2.5 预设总览能力、v2.4 布局能力、v2.3 参数/命令能力，以及 6 个传统 UI 锚点、1 个安全下拉框锚点、1 个行为点和 14 个处理阶段；VB.NET 示例用于证明只使用 v2.2 合同的插件仍可在 v2.5 宿主运行。遇到文档与行为不一致时，以当前 SDK 公共合同和可编译示例为准。
+C# 示例覆盖 v2.6 右键菜单和 v2.5 预设总览能力、v2.4 布局能力、v2.3 参数/命令能力，以及 6 个传统 UI 锚点、1 个安全下拉框锚点、1 个行为点和 14 个处理阶段；VB.NET 示例用于证明只使用 v2.2 合同的插件仍可在 v2.6 宿主运行。遇到文档与行为不一致时，以当前 SDK 公共合同和可编译示例为准。
 
 <a id="create-project"></a>
 
@@ -503,6 +509,113 @@ End Class
 
 注册方法返回 `IDisposable`。宿主会跟踪这些句柄，并在插件作用域释放时按相反顺序注销；插件也可保存句柄以便主动提前注销。当前版本没有插件热重载，修改 DLL 后应完全退出并重新启动 FFmpegFreeUI。“插件管理”中的启用/禁用开关也会提示重启，不会在任务进行中强行卸载程序集。
 
+<a id="plugin-metadata"></a>
+
+### 4.4 插件详情元数据
+
+官方 API 插件和 Ext 插件都可以把 `plugin-metadata.json` 嵌入 `*.3fui.dll`。把 UTF-8 JSON 放在插件项目目录，并在项目文件中加入这个资源项。
+
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="plugin-metadata.json" LogicalName="plugin-metadata.json" />
+</ItemGroup>
+```
+
+`plugin-metadata.json` 的根值必须是 JSON 对象，编码为 UTF-8，资源大小上限为 64 KiB。根对象中的所有字段均为可选字段，`{}` 也是有效内容。FFmpegFreeUI 在扫描 DLL 时读取该资源，因此停用的插件也可以显示这些资料。
+
+#### 根对象字段
+
+| 字段 | 类型 | 详情卡片中的显示 |
+|---|---|---|
+| `description` | 字符串 | 插件描述。支持纯文本换行，可在 JSON 字符串中写 `\n`。 |
+| `authors` | 人员条目数组 | 作者，按数组顺序显示。 |
+| `contributors` | 人员条目数组 | 贡献者，按数组顺序显示。 |
+| `license` | 字符串或字符串数组 | 许可证。可以填一个标识，例如 `"MIT"`，或填多个标识组成的数组。 |
+| `contact` | 联系对象 | 项目信息的可点击链接。 |
+
+#### 人员条目
+
+`authors` 和 `contributors` 的数组元素可混用以下两种形式。
+
+| 形式 | 字段 | 说明 |
+|---|---|---|
+| 字符串 | — | 直接填写名称，例如 `"Alice"`。 |
+| 对象 | `name` | 必填的非空名称字符串。 |
+| 对象 | `contact` | 可选的联系对象，使用下表的字段。个人链接的标签带上该人员的名称。 |
+
+#### 联系对象字段
+
+根对象的 `contact`、作者的 `contact` 和贡献者的 `contact` 共用以下结构。每个字段的值都是字符串，每个字段均可省略。
+
+| 字段 | 值的格式 | 详情卡片中的显示 |
+|---|---|---|
+| `email` | 电子邮件地址，例如 `alice@example.org` | 「联系邮箱」，点击打开默认邮件应用。 |
+| `homepage` | HTTP 或 HTTPS 网址 | 「项目主页」。 |
+| `download` | HTTP 或 HTTPS 网址 | 「下载 / 更新」，共用一个入口，适合指向插件发布页。 |
+| `issues` | HTTP 或 HTTPS 网址 | 「问题反馈」。 |
+| `sources` | HTTP 或 HTTPS 网址 | 「源码」。 |
+| `discord` | HTTP 或 HTTPS 网址 | 「Discord」。 |
+| 自定义字段名，例如 `Forum` | HTTP 或 HTTPS 网址 | 以字段名显示。 |
+
+网址须为带协议的绝对地址。旧 `update` 字段会被忽略，发布地址统一填在 `download` 中。根对象和人员对象使用表中的小写键名，联系对象的内置键名识别时忽略大小写。
+
+宿主会去掉字符串首尾的空白。未知的根字段、类型不匹配的字段、缺少有效名称的人员条目和无效链接会被忽略。JSON 语法错误、根值类型错误或资源超过大小上限时，详情卡片会显示元数据错误。
+
+#### 完整示例
+
+```json
+{
+  "description": "为编码队列增加导出任务信息的操作。\n支持批量导出。",
+  "authors": [
+    "Example Team",
+    {
+      "name": "Alice",
+      "contact": {
+        "email": "alice@example.org",
+        "homepage": "https://example.org/alice"
+      }
+    }
+  ],
+  "contributors": [
+    "Bob",
+    {
+      "name": "Chris",
+      "contact": {
+        "sources": "https://example.org/chris"
+      }
+    }
+  ],
+  "license": ["MIT"],
+  "contact": {
+    "email": "support@example.org",
+    "homepage": "https://example.org/plugin",
+    "download": "https://example.org/plugin/releases",
+    "issues": "https://example.org/plugin/issues",
+    "sources": "https://example.org/plugin/source",
+    "discord": "https://example.org/community",
+    "Forum": "https://example.org/plugin/forum"
+  }
+}
+```
+
+从试用版迁移时，将文件名和 `LogicalName` 都改为 `plugin-metadata.json`，把发布地址填入 `contact.download`，然后重新编译插件。
+
+#### 与项目文件的对应规则
+
+同一信息可以同时写入 `.vbproj`／`.csproj` 和 JSON。插件管理页以 JSON 中的可选资料为准，缺少的资料从卡片省略。NuGet 包的作者、描述、许可证及项目链接则由项目文件中的打包属性提供。两处都填写时，建议让它们指向相同的作者、授权和项目。 [NuGet 打包属性](https://learn.microsoft.com/en-us/nuget/reference/msbuild-targets#pack-target)
+
+| 信息 | 插件管理页来源 | 项目文件中对应的 NuGet 属性 |
+|---|---|---|
+| 作者 | `authors` | `<Authors>` |
+| 描述 | `description` | `<PackageDescription>`，默认采用 `<Description>` |
+| 许可证 | `license` | `<PackageLicenseExpression>` 或 `<PackageLicenseFile>` |
+| 项目主页 | `contact.homepage` | `<PackageProjectUrl>` |
+| 源码链接 | `contact.sources` | `<RepositoryUrl>` |
+
+插件名称优先使用 Ext 入口提供的 `DisplayName`，再取 DLL 的产品名称，最后使用文件名。可通过项目文件的 `<Product>` 设置产品名称。插件版本依次读取 DLL 的产品版本、文件版本和程序集版本，通常用 `<Version>` 设置。这些程序集信息随 DLL 交付。 [.NET 程序集属性](https://learn.microsoft.com/en-us/dotnet/standard/assembly/set-attributes-project-file)
+
+管理页还显示处理顺序、启用和加载状态、接口类型、文件名和路径、程序集版本及错误。Ext 插件的详情还显示 SDK 程序集引用版本、推断的最低 API 版本和入口登记的 `Id`。
+
 <a id="host-interface"></a>
 
 ## 5. 宿主总入口 `IExtFFmpegFreeUIHost`
@@ -513,6 +626,7 @@ End Class
 | `HostVersion` | FFmpegFreeUI 主程序集版本字符串，可用于诊断，不建议依赖字符串比较实现功能开关。 |
 | `PageEntries` | v2.4 主导航和参数面板一级导航中的插件页面入口注册表。 |
 | `EncodingQueueToolbar` | v2.4 编码队列顶部工具栏的插件控件注册表。 |
+| `ContextMenus` | v2.6 编码队列列表右键菜单注册表。 |
 | `PluginSettings` | v2.4 插件管理页面中的可选插件设置页注册表。 |
 | `PresetOverview` | v2.5 基于完整预设快照生成插件私有参数总览行的注册表。 |
 | `Ui` | UI 扩展注册表。 |
@@ -523,7 +637,7 @@ End Class
 | `Commands` | v2.3 声明式 FFmpeg 参数和外部命令步骤注册表。 |
 | `Log(level, message, exception)` | 写插件诊断信息；当前实现输出到调试器，不等同于任务日志。 |
 
-v2.3～v2.5 都直接把新能力加入基础宿主接口，插件不需要转换成其他版本接口。使用相应成员前应检查宿主能力版本：
+v2.3～v2.6 都直接把新能力加入基础宿主接口，插件不需要转换成其他版本接口。使用相应成员前应检查宿主能力版本：
 
 ```csharp
 if (host.ApiVersion < new Version(2, 4, 0))
@@ -546,7 +660,7 @@ if (host.ApiVersion < new Version(2, 5, 0))
 var overview = host.PresetOverview;
 ```
 
-已编译的 v2.2、v2.3、v2.4 插件只消费旧成员，仍可直接运行；使用新成员的插件通过 `ApiVersion` 声明最低能力要求。SDK 程序集版本继续保持 `2.0.0.0`，让旧插件的程序集引用可以绑定到新 SDK；NuGet/FileVersion `2.5.0` 表示实际提供的能力版本。第三方不应自行实现宿主接口，测试替身重新编译时需要补充新增成员。
+已编译的 v2.2 至 v2.5 插件可以继续在 v2.6 宿主运行。SDK 程序集版本维持 `2.0.0.0`，新菜单接口使用 `2.6.0` 契约。使用新成员前先检查 `ApiVersion`，或者把最低宿主版本写在插件发布说明中。
 
 `ExtPluginLogLevel` 包含：
 
@@ -1099,6 +1213,45 @@ _registrations.Add(host.PresetOverview.RegisterRowProvider(
 - 某个提供器抛出异常时，宿主会跳过它的正常输出、记录调试信息，并追加一条错误级别总览行；其他插件的总览仍会继续生成。
 
 旧插件仍可继续装饰总览控件，但正式的私有参数展示应迁移到该提供器。这样插件只实现一次解析逻辑，就不会再出现“当前参数面板能显示，预设管理器中的已保存预设却不显示”的差异。
+
+<a id="encoding-queue-context-menu"></a>
+
+### 6.12 v2.6 编码队列列表右键菜单
+
+在 `Initialize(host)` 中使用 `host.ContextMenus`。`RegisterItem` 新增一项，指定 `TargetId` 可插在原生项上方或下方，省略目标则追加到末尾。`ReplaceItem` 可以修改文字、替换点击回调，或同时替换两者。只提供 `Text` 会继续执行原操作。
+
+```csharp
+if (host.ApiVersion >= new Version(2, 6, 0) && host.ContextMenus is { } menus)
+{
+    var target = ExtFFmpegFreeUIEncodingQueueMenuTargets.CopyCommandLine;
+    var added = menus.RegisterItem(new ExtPluginContextMenuItem(
+        "copy-input-paths", "复制输入文件路径",
+        context => Clipboard.SetText(string.Join(Environment.NewLine,
+            context.SelectedTasks.Select(task => task.InputPath))))
+    {
+        TargetId = target,
+        Position = ExtPluginRelativePosition.Before,
+        IsVisible = context => context.SelectedTasks.Any(task => task.InputPath.Length > 0)
+    });
+    var renamed = menus.ReplaceItem(target,
+        new ExtPluginContextMenuReplacement { Text = "复制任务命令行" });
+
+    // 需要主动注销时，保存 added 和 renamed 并调用 Dispose()。
+}
+```
+
+| 原生菜单项 | `ExtFFmpegFreeUIEncodingQueueMenuTargets` 成员 |
+|---|---|
+| 打开任务日志 | `OpenTaskLog` |
+| 定位输出 | `LocateOutput` |
+| 复制命令行 | `CopyCommandLine` |
+| 查看任务参数 | `ViewTaskParameters` |
+
+- `AvailableTargets` 列出当前支持的稳定 ID。同一插件可注册多个菜单项，各自使用唯一的 `Id`。一个插件对同一个原生目标注册一次替换。
+- 每次右键打开菜单时重新评估 `IsVisible` 和 `When`。`ClickedTask` 是鼠标下方的任务，点在空白处时为 `null`。`SelectedTasks` 是宿主处理本次右键选中行为后的任务快照。点击操作收到同一份快照。
+- 多个插件替换同一项时，按插件管理页从上到下选择第一个 `When` 满足的替换。同一目标同一侧的新增项也使用该顺序。同一插件的新增项按注册顺序显示。
+- 条件与点击操作均在 UI 线程执行，适合短操作。替换回调接管该次点击。释放注册句柄后，下次打开菜单时即移除该注册。
+- 同一个 DLL 若还要在 v2.5 或更早的 SDK 上运行，把访问新菜单类型的代码放入单独的非内联方法，在检查 `host.ApiVersion` 后调用。使用编译期合同项目引用或本地包即可练习本节示例。
 
 <a id="pipeline-and-commands"></a>
 <a id="pipeline-registration"></a>
@@ -1979,6 +2132,8 @@ dotnet build .\Samples\FFmpegFreeUI.Ext.PluginApi.Sample\FFmpegFreeUI.Ext.Plugin
 | 编码队列工具栏 | `ExtPluginToolbarControlExtension` / `IExtPluginToolbarContext` | 在原生按钮左侧或右侧插入自定义控件。 | [编码队列工具栏](#encoding-queue-toolbar) |
 | 编码队列工具栏 | `ExtPluginToolbarTargetDescriptor` / `ExtFFmpegFreeUIToolbarTargets` | 当前宿主公开的顶栏目标及全部稳定目标 ID。 | [编码队列工具栏](#encoding-queue-toolbar) |
 | 页面入口与工具栏 | `ExtPluginRelativePosition` | 页面中表示上/下，横向工具栏中表示左/右。 | [第 6.9 节](#page-entry-and-toolbar) |
+| 队列列表右键菜单 | `IExtPluginContextMenuRegistry`、`ExtPluginContextMenuItem`、`ExtPluginContextMenuReplacement` | 增加菜单项或替换原生项。 | [右键菜单](#encoding-queue-context-menu) |
+| 队列选区快照 | `ExtPluginEncodingQueueMenuContext`、`ExtPluginEncodingQueueMenuTask`、`ExtFFmpegFreeUIEncodingQueueMenuTargets` | 读取打开菜单时的选区、单个任务和原生项 ID。 | [右键菜单](#encoding-queue-context-menu) |
 | 插件设置页 | `IExtPluginSettingsRegistry` | 在插件管理器中注册当前插件唯一的可选设置页。 | [插件管理内设置页](#plugin-settings-page) |
 | 插件设置页 | `ExtPluginSettingsPageExtension` / `IExtPluginSettingsPageContext` | 定义设置页工厂、清理逻辑，并提供当前插件和页面实例。 | [插件管理内设置页](#plugin-settings-page) |
 | 预设总览 | `IExtPluginPresetOverviewRegistry` | 注册基于完整预设快照的插件总览行提供器。 | [预设总览行提供器](#preset-overview) |

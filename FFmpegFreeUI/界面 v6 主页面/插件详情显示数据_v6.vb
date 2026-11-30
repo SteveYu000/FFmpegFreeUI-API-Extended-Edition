@@ -7,6 +7,7 @@ Friend NotInheritable Class 插件详情显示数据_v6
     Public Property 状态颜色 As Color = Color.FromArgb(150, 175, 195)
     Public Property 名称 As String = "请选择一个插件"
     Public Property 文件名 As String = "-"
+    Public Property 扩展元数据 As Ext插件元数据_v2
     Public Property 信息行 As IReadOnlyList(Of KeyValuePair(Of String, String)) = Array.Empty(Of KeyValuePair(Of String, String))()
     Public Property 文件路径 As String = "-"
     Public Property 消息标题 As String = "使用提示"

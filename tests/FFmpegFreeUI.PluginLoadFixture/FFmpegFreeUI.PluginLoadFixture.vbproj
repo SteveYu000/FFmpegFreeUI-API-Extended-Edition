@@ -4,9 +4,12 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>FFmpegFreeUI.PluginLoadFixture</RootNamespace>
     <AssemblyName>FFmpegFreeUI.PluginLoadFixture</AssemblyName>
+    <Authors>Package Fixture Authors</Authors>
+    <Description>Assembly description from the project file</Description>
     <OptionStrict>On</OptionStrict>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="plugin-metadata.json" LogicalName="plugin-metadata.json" />
     <ProjectReference Include="../../FFmpegFreeUI.Ext.PluginSdk/FFmpegFreeUI.Ext.PluginSdk.csproj" />
   </ItemGroup>
 </Project>

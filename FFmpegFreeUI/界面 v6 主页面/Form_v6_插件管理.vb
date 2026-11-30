@@ -336,6 +336,7 @@ Public Class Form_v6_插件管理
             .状态颜色 = If(plugin.等待重启, Color.FromArgb(235, 180, 105), If(plugin.已启用, Color.FromArgb(130, 210, 155), Color.FromArgb(165, 175, 185))),
             .名称 = 空值替代(plugin.显示名称),
             .文件名 = 空值替代(plugin.文件名),
+            .扩展元数据 = plugin.扩展元数据,
             .信息行 = 创建详情信息行(
                 接口类型文本(plugin.接口类型),
                 空值替代(plugin.插件版本),
@@ -362,6 +363,14 @@ Public Class Form_v6_插件管理
             设置详情消息(pluginData, "运行状态", "未发现加载错误。处理顺序的调整会立即用于下一次插件事件。", False)
         End If
         详情视图.显示详情(pluginData)
+    End Sub
+
+    Private Sub 详情视图_链接点击(address As Uri) Handles 详情视图.链接点击
+        Try
+            Process.Start(New ProcessStartInfo(address.AbsoluteUri) With {.UseShellExecute = True})
+        Catch ex As Exception
+            ExOverlayMsgBox(FormMain_v6, $"打开插件链接失败：{ex.Message}", MsgBoxStyle.Critical, "插件管理")
+        End Try
     End Sub
 
     Private Sub 详情视图_设置入口点击(sender As Object, e As EventArgs) Handles 详情视图.设置入口点击

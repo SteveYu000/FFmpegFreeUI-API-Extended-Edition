@@ -16,6 +16,15 @@ Public Class Form_v6_编码队列
     Private 正在刷新列表 As Boolean = False
     Private 插件工具栏目标已注册 As Boolean
     Private 正在定位输出 As Boolean
+    Private 原生右键菜单项 As ModernContextMenu.ModernMenuItem()
+    Private 右键菜单已应用插件内容 As Boolean
+    ' ID 与 Ext SDK 的 ExtFFmpegFreeUIEncodingQueueMenuTargets 定义对应。
+    Private ReadOnly 原生右键菜单目标 As (Id As String, Execute As Action)() = {
+        ("ext.context-menu.encoding-queue.open-task-log", New Action(AddressOf 打开任务日志)),
+        ("ext.context-menu.encoding-queue.locate-output", New Action(AddressOf 定位输出)),
+        ("ext.context-menu.encoding-queue.copy-command-line", New Action(AddressOf 复制选中任务命令行)),
+        ("ext.context-menu.encoding-queue.view-task-parameters", New Action(AddressOf 查看任务参数))
+    }
     Private ReadOnly 刷新锁 As New Object
     Private ReadOnly 待刷新任务 As New Dictionary(Of String, 编码任务_v6)(StringComparer.Ordinal)
     Private 待刷新整表 As Boolean
@@ -252,11 +261,68 @@ Public Class Form_v6_编码队列
         AddHandler 任务菜单.Items(8).Click, Sub() 编码队列_v6.上移任务(获取选中任务ID())
         AddHandler 任务菜单.Items(9).Click, Sub() 编码队列_v6.下移任务(获取选中任务ID())
 
-        AddHandler 右键菜单.Items(0).Click, AddressOf 打开任务日志
-        AddHandler 右键菜单.Items(1).Click, AddressOf 定位输出
-        AddHandler 右键菜单.Items(2).Click, AddressOf 复制选中任务命令行
-        AddHandler 右键菜单.Items(3).Click, AddressOf 查看任务参数
+        原生右键菜单项 = 右键菜单.Items.ToArray()
+        For index = 0 To 原生右键菜单目标.Length - 1
+            Dim execute = 原生右键菜单目标(index).Execute
+            AddHandler 原生右键菜单项(index).Click, Sub() execute.Invoke()
+        Next
     End Sub
+
+    Private Sub 应用右键菜单扩展(extensions As List(Of Ext插件编码队列菜单项_v2))
+        Dim hasExtensions = extensions IsNot Nothing AndAlso extensions.Count > 0
+        If Not hasExtensions AndAlso Not 右键菜单已应用插件内容 Then Return
+
+        ' LakeUI 的弹窗在关闭动画期间仍读取 Items。先关闭旧弹窗，再换这一轮的菜单项。
+        Dim animation = 右键菜单.AnimationDuration
+        Try
+            右键菜单.AnimationDuration = 0
+            右键菜单.Close()
+        Finally
+            右键菜单.AnimationDuration = animation
+        End Try
+
+        Dim items = 右键菜单.Items
+        items.Clear()
+        右键菜单已应用插件内容 = hasExtensions
+        If Not hasExtensions Then
+            items.AddRange(原生右键菜单项)
+            Return
+        End If
+
+        Dim groups = extensions.ToLookup(Function(value) value.TargetId, StringComparer.OrdinalIgnoreCase)
+        For index = 0 To 原生右键菜单项.Length - 1
+            Dim original = 原生右键菜单项(index)
+            If index >= 原生右键菜单目标.Length Then
+                items.Add(original)
+                Continue For
+            End If
+
+            Dim target = 原生右键菜单目标(index)
+            Dim group = groups(target.Id)
+            items.AddRange(group.Where(Function(value) value.Position = Ext插件编码队列菜单位置_v2.上方).
+                Select(Function(value) 创建插件右键菜单项(value)))
+            Dim replacement = group.FirstOrDefault(Function(value) value.Position = Ext插件编码队列菜单位置_v2.替换)
+            items.Add(If(replacement Is Nothing, original, 创建插件右键菜单项(replacement, original, target.Execute)))
+            items.AddRange(group.Where(Function(value) value.Position = Ext插件编码队列菜单位置_v2.下方).
+                Select(Function(value) 创建插件右键菜单项(value)))
+        Next
+        items.AddRange(groups("").Select(Function(value) 创建插件右键菜单项(value)))
+    End Sub
+
+    Private Shared Function 创建插件右键菜单项(extension As Ext插件编码队列菜单项_v2,
+                                              Optional original As ModernContextMenu.ModernMenuItem = Nothing,
+                                              Optional nativeAction As Action = Nothing) As ModernContextMenu.ModernMenuItem
+        Dim item As New ModernContextMenu.ModernMenuItem With {
+            .Text = If(extension.Text, original?.Text),
+            .Font = original?.Font,
+            .ForeColor = If(original?.ForeColor, Color.Empty),
+            .Icon = original?.Icon,
+            .CloseOnClick = If(original?.CloseOnClick, True)
+        }
+        Dim execute = If(extension.Execute, nativeAction)
+        AddHandler item.Click, Sub() execute?.Invoke()
+        Return item
+    End Function
 
     Private Sub 添加文件到队列()
         Using d As New OpenFileDialog With {.Multiselect = True, .Filter = "所有文件|*.*"}
@@ -494,6 +560,11 @@ Public Class Form_v6_编码队列
         Dim item = UltraDetailListView1.GetItemAt(e.X, e.Y)
         If item IsNot Nothing AndAlso Not item.Selected Then
             UltraDetailListView1.SelectedIndex = UltraDetailListView1.HitTest(e.X, e.Y)
+        End If
+        If Ext插件扩展桥接_v2.可用 Then
+            Dim clickedId = TryCast(item?.Tag, String)
+            Dim clickedTask = If(String.IsNullOrWhiteSpace(clickedId), Nothing, 编码队列_v6.根据ID获取任务(clickedId))
+            应用右键菜单扩展(Ext插件扩展桥接_v2.获取插件编码队列右键菜单项(获取选中任务(), clickedTask))
         End If
         右键菜单.Show(UltraDetailListView1, e.X, e.Y)
     End Sub

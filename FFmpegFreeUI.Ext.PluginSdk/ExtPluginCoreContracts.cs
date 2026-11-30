@@ -28,6 +28,8 @@ public interface IExtFFmpegFreeUIHost
     IExtPluginSettingsRegistry PluginSettings { get; }
     /// <summary>v2.5：从任意完整预设快照生成插件私有参数总览行。</summary>
     IExtPluginPresetOverviewRegistry PresetOverview { get; }
+    /// <summary>v2.6：编码队列列表的右键菜单。宿主不提供此能力时为 null。</summary>
+    IExtPluginContextMenuRegistry? ContextMenus => null;
     IExtPluginPipelineRegistry Pipeline { get; }
     IExtPluginBehaviorRegistry Behaviors { get; }
     IExtPluginResourceRegistry Resources { get; }
@@ -772,7 +774,7 @@ public enum ExtPluginTaskStatus
 /// <summary>稳定的 API 与发现机制常量。</summary>
 public static class ExtFFmpegFreeUIPluginApi
 {
-    public static Version Version { get; } = new(2, 5, 0);
+    public static Version Version { get; } = new(2, 6, 0);
 }
 
 /// <summary>宿主当前提供的 UI 锚点 ID。</summary>

@@ -9,15 +9,15 @@
     <OptionStrict>On</OptionStrict>
     <RootNamespace>FFmpegFreeUI</RootNamespace>
     <AssemblyName>FFmpegFreeUI.Ext.PluginHost</AssemblyName>
-    <Version>2.5.0</Version>
-    <AssemblyVersion>2.5.0.0</AssemblyVersion>
-    <FileVersion>2.5.0.0</FileVersion>
-    <InformationalVersion>v2.5</InformationalVersion>
+    <Version>2.6.0</Version>
+    <AssemblyVersion>2.6.0.0</AssemblyVersion>
+    <FileVersion>2.6.0.0</FileVersion>
+    <InformationalVersion>v2.6</InformationalVersion>
     <Product>FFmpegFreeUI API Extended Edition Ext Plugin Host</Product>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\FFmpegFreeUI\功能\Ext插件扩展宿主_v2.vb" Link="Ext插件扩展宿主_v2.vb" />
+    <Compile Include="..\FFmpegFreeUI\功能\Ext插件扩展宿主.vb" Link="Ext插件扩展宿主.vb" />
   </ItemGroup>
 
   <ItemGroup>

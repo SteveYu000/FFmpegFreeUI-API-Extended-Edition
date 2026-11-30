@@ -1,0 +1,15 @@
+{
+  "description": "Fixture description",
+  "authors": ["Fixture Team", { "name": "Maintainer", "contact": { "email": "maintainer@example.org" } }],
+  "contributors": ["Contributor"],
+  "license": ["MIT", "Apache-2.0"],
+  "contact": {
+    "homepage": "https://example.org/fixture",
+    "download": "https://example.org/fixture/releases",
+    "update": "https://example.org/fixture/update",
+    "issues": "https://example.org/fixture/issues",
+    "sources": "https://example.org/fixture/source",
+    "Forum": "https://example.org/forum",
+    "Invalid": "file:///C:/not-a-project-link"
+  }
+}

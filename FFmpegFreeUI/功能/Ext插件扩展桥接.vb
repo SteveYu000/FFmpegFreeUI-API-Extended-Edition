@@ -111,6 +111,30 @@ Public NotInheritable Class Ext插件预设总览行_v2
     Public Property Level As Ext插件预设总览行级别_v2
 End Class
 
+''' <summary>核心与可选插件宿主之间传递的右键菜单任务快照。</summary>
+Public NotInheritable Class Ext插件编码队列菜单任务_v2
+    Public Property TaskId As String
+    Public Property DisplayName As String
+    Public Property InputPath As String
+    Public Property OutputPath As String
+    Public Property Status As String
+End Class
+
+Public Enum Ext插件编码队列菜单位置_v2
+    末尾
+    上方
+    下方
+    替换
+End Enum
+
+''' <summary>可选插件宿主为当次菜单解析出的显示内容和操作。</summary>
+Public NotInheritable Class Ext插件编码队列菜单项_v2
+    Public Property TargetId As String = ""
+    Public Property Position As Ext插件编码队列菜单位置_v2
+    Public Property Text As String
+    Public Property Execute As Action
+End Class
+
 ''' <summary>核心内部使用的稳定 UI 锚点 ID。</summary>
 Friend Module Ext插件界面锚点_v2
     Friend Const 视频质量控制方式 As String = "ext.parameters.video.quality.mode"
@@ -383,6 +407,25 @@ Friend Module Ext插件扩展桥接_v2
         }
         Return If(TryCast(调用可选宿主(NameOf(解析插件预设总览行), context), List(Of Ext插件预设总览行_v2)),
                   New List(Of Ext插件预设总览行_v2))
+    End Function
+
+    Friend Function 获取插件编码队列右键菜单项(selectedTasks As List(Of 编码任务_v6),
+                                              clickedTask As 编码任务_v6) As List(Of Ext插件编码队列菜单项_v2)
+        If Not 可用 Then Return Nothing
+        Return TryCast(调用可选宿主(NameOf(获取插件编码队列右键菜单项),
+                                  selectedTasks.Select(AddressOf 创建菜单任务快照).ToArray(),
+                                  创建菜单任务快照(clickedTask)), List(Of Ext插件编码队列菜单项_v2))
+    End Function
+
+    Private Function 创建菜单任务快照(task As 编码任务_v6) As Ext插件编码队列菜单任务_v2
+        If task Is Nothing Then Return Nothing
+        Return New Ext插件编码队列菜单任务_v2 With {
+            .TaskId = If(task.ID, ""),
+            .DisplayName = If(task.任务名称, ""),
+            .InputPath = If(task.输入文件, ""),
+            .OutputPath = If(task.输出文件, ""),
+            .Status = 获取任务状态(task)
+        }
     End Function
 
     Friend Function 创建预设管线上下文(stageId As String,

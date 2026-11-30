@@ -42,7 +42,7 @@ internal static partial class Program
     private static async Task TestPluginLoading(string directory)
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, "PluginLoadFixture");
-        foreach (var mode in new[] { "none", "sdk-only", "host-only", "complete", "required-sdk-missing", "ext-initialize-fails" })
+        foreach (var mode in new[] { "none", "sdk-only", "host-only", "complete", "required-sdk-missing", "ext-initialize-fails", "invalid-metadata" })
         {
             var isolated = Path.Combine(directory, "plugin-loader-" + mode);
             Directory.CreateDirectory(isolated);
@@ -61,6 +61,15 @@ internal static partial class Program
             var plugin = Path.Combine(isolated, "Plugin", "LoaderFixture.3fui.dll");
             Directory.CreateDirectory(Path.GetDirectoryName(plugin)!);
             File.Copy(Path.Combine(fixtures, "FFmpegFreeUI.PluginLoadFixture.dll"), plugin);
+            if (mode == "invalid-metadata")
+            {
+                var bytes = File.ReadAllBytes(plugin);
+                var key = "\"description\":"u8;
+                var offset = bytes.AsSpan().IndexOf(key);
+                Check(offset >= 0, "Fixture contains an embedded description");
+                bytes[offset + key.Length - 1] = (byte)'=';
+                File.WriteAllBytes(plugin, bytes);
+            }
             var start = new ProcessStartInfo(Path.Combine(isolated, "FFmpegFreeUI.RegressionTests.exe"))
             {
                 UseShellExecute = false, CreateNoWindow = true,
@@ -70,6 +79,7 @@ internal static partial class Program
             start.Environment["FFUI_LOADER_REQUIRE_SDK"] = mode == "required-sdk-missing" ? "1" : "0";
             start.Environment["FFUI_LOADER_FAIL_EXT"] = mode == "ext-initialize-fails" ? "1" : "0";
             start.Environment["FFUI_LOADER_SHOW_PAGE"] = "0";
+            start.Environment["FFUI_LOADER_MENUS"] = mode is "complete" or "ext-initialize-fails" ? "1" : "0";
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             var errors = process.StandardError.ReadToEndAsync();
@@ -80,6 +90,11 @@ internal static partial class Program
             Console.WriteLine("PASS: plugin loader " + mode + ": " + result.Trim());
             using var json = JsonDocument.Parse(result);
             var data = json.RootElement;
+            checks += data.GetProperty("FeatureChecks").GetInt32();
+            Check(!data.GetProperty("LoadedDuringScan").GetBoolean(), "Metadata scan must not load the plugin assembly");
+            Check((data.GetProperty("MetadataError").GetString()?.Length > 0) == (mode == "invalid-metadata"),
+                "Only the corrupt manifest should report an error: " + mode);
+            Check(data.GetProperty("MinimumApi").GetString() == "v2.6（推断）", "Infer menu capability from SDK type references");
             Check(data.GetProperty("PluginType").GetString() == "官方与Ext", "Fixture must retain a real SDK reference and official Entry");
             var events = data.GetProperty("Events").EnumerateArray().Select(x => x.GetString()!).ToArray();
             Check(events.Count(x => x.StartsWith("callback:", StringComparison.Ordinal)) == 6, "All official callbacks are injected: " + mode);
@@ -111,6 +126,8 @@ internal static partial class Program
         var flags = BindingFlags.Static | BindingFlags.NonPublic;
         var manager = typeof(插件管理);
         var info = (插件信息_v6)manager.GetMethod("读取插件元数据", flags)!.Invoke(null, [pluginPath])!;
+        var loadedDuringScan = AppDomain.CurrentDomain.GetAssemblies().Any(x => x.GetName().Name == "FFmpegFreeUI.PluginLoadFixture");
+        TestEmbeddedPluginMetadata(info);
         object? result = null;
         Exception? error = null;
         try { result = manager.GetMethod("加载单个插件", flags)!.Invoke(null, [info]); }
@@ -121,12 +138,19 @@ internal static partial class Program
         }
         var assembly = AppDomain.CurrentDomain.GetAssemblies().SingleOrDefault(x => x.GetName().Name == "FFmpegFreeUI.PluginLoadFixture");
         var events = assembly?.GetType("FFmpegFreeUI.PluginLoadFixture.Entry")?.GetField("Events")?.GetValue(null) as List<string>;
+        var entryEvents = events?.ToArray() ?? [];
+        TestQueueContextMenu(pluginPath, assembly, events, entryEvents.Contains("entry:ext"));
+
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             PluginType = info.接口类型.ToString(),
+            FeatureChecks = checks,
+            MinimumApi = info.ExtAPI最低版本,
+            MetadataError = info.元数据错误,
+            LoadedDuringScan = loadedDuringScan,
             Loaded = result?.GetType().GetProperty("已加载")?.GetValue(result) as bool? ?? false,
             Status = result?.GetType().GetProperty("状态")?.GetValue(result) as string,
-            Events = events?.ToArray() ?? [], ErrorType = error?.GetType().Name, Error = error?.Message,
+            Events = entryEvents, ErrorType = error?.GetType().Name, Error = error?.Message,
             SdkLoaded = AppDomain.CurrentDomain.GetAssemblies().Any(x => x.GetName().Name == "FFmpegFreeUI.Ext.PluginSdk")
         }));
         return 0;

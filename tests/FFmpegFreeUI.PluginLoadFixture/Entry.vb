@@ -63,6 +63,7 @@ Public NotInheritable Class ExtPlugin
     End Property
     Public Sub Initialize(host As IExtFFmpegFreeUIHost) Implements IExtFFmpegFreeUIPlugin.Initialize
         If Entry.Events.Count <> 6 Then Throw New InvalidOperationException("Official callbacks were not injected first")
+        If Environment.GetEnvironmentVariable("FFUI_LOADER_MENUS") = "1" Then MenuFixture.Register(host)
         If Environment.GetEnvironmentVariable("FFUI_LOADER_FAIL_EXT") = "1" Then Throw New InvalidOperationException("Ext fixture initialization failure")
         Entry.ExtActive = True
         Entry.Events.Add("ext.initialize:" & host.ApiVersion.ToString())

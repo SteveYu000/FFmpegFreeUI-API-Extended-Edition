@@ -1,0 +1,10 @@
+{
+  "description": "演示 Ext SDK 的常用能力。选中编码任务后，可用右键菜单复制输入文件路径。此示例还提供参数扩展、预设总览与编码后校验。",
+  "authors": ["FFmpegFreeUI API Extended Edition Contributors"],
+  "contact": {
+    "homepage": "https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition",
+    "download": "https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/releases",
+    "issues": "https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/issues",
+    "sources": "https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/tree/main/Samples/FFmpegFreeUI.Ext.PluginApi.Sample"
+  }
+}

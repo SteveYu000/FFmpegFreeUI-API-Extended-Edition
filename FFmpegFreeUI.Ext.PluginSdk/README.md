@@ -2,10 +2,10 @@
 
 这是 FFmpegFreeUI API Extended Edition 的 Ext Plugin API 编译期合同包。插件只需引用本 SDK，不要引用 `FFmpegFreeUI.exe` 或 `FFmpegFreeUI.Ext.PluginHost.dll`。
 
-SDK 已发布到 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk)。在插件项目目录执行：
+SDK 包通过 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk) 分发。可在插件项目指定与宿主匹配的已发布版本。
 
 ```powershell
-dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.5.0
+dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.6.0
 ```
 
 然后确认插件项目至少包含：
@@ -19,7 +19,7 @@ dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.5.0
 
 <ItemGroup>
   <PackageReference Include="FFmpegFreeUI.Ext.PluginSdk"
-                    Version="2.5.0"
+                    Version="2.6.0"
                     PrivateAssets="all"
                     ExcludeAssets="runtime" />
 </ItemGroup>
@@ -27,7 +27,7 @@ dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.5.0
 
 `PrivateAssets="all"` 避免 SDK 成为传递依赖，`ExcludeAssets="runtime"` 避免把 SDK 私有副本复制进插件输出。包内同时包含 XML API 文档和通过 `buildTransitive` 自动导入的一键部署目标。
 
-v2.5 新增 `host.PresetOverview.RegisterRowProvider(...)`：插件可以根据宿主当前正在生成总览的完整 `PresetJson` 和隔离后的 `PluginStateJson` 返回私有参数行，使参数面板、预设管理和其他预设总览保持一致。v2.4 的页面入口、编码队列工具栏控件和插件管理内设置页继续兼容。具体合同和示例见完整开发指南。
+v2.6 的 `host.ContextMenus` 可以在编码队列列表的右键菜单中插入操作，或替换原生项的文字和点击行为。嵌入 `plugin-metadata.json` 可为插件详情提供描述、人员和联系链接。源码联调可以直接引用 SDK 项目或打本地包。 [完整开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.zh-CN.md)
 
 可以为当前 PowerShell 会话配置 FFmpegFreeUI 根目录：
 

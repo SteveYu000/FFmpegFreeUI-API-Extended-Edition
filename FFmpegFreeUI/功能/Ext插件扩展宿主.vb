@@ -13,7 +13,7 @@ Imports LakeUI
 ''' </summary>
 Friend Module Ext插件扩展宿主_v2
 
-    Private ReadOnly 支持API版本 As New Version(2, 5, 0)
+    Private ReadOnly 支持API版本 As New Version(2, 6, 0)
     Private ReadOnly 同步锁 As New Object
     Private ReadOnly 界面扩展列表 As New List(Of 已注册界面扩展)
     Private ReadOnly 安全下拉项列表 As New List(Of 已注册安全下拉项)
@@ -74,6 +74,11 @@ Friend Module Ext插件扩展宿主_v2
                 $"读取插件类型失败：{String.Join("；", loaderMessages)}",
                 ex)
         End Try
+    End Function
+
+    Friend Function 获取插件编码队列右键菜单项(selectedTasks As Ext插件编码队列菜单任务_v2(),
+                                              clickedTask As Ext插件编码队列菜单任务_v2) As List(Of Ext插件编码队列菜单项_v2)
+        Return Ext编码队列右键菜单宿主_v2.解析菜单项(selectedTasks, clickedTask)
     End Function
 
     Friend Function 创建插件作用域(pluginId As String, displayName As String) As IExtFFmpegFreeUIHost
@@ -1739,6 +1744,7 @@ Friend Module Ext插件扩展宿主_v2
         Private ReadOnly _ui As IExtPluginUiRegistry
         Private ReadOnly _pageEntries As IExtPluginPageEntryRegistry
         Private ReadOnly _encodingQueueToolbar As IExtPluginEncodingQueueToolbarRegistry
+        Private ReadOnly _contextMenus As IExtPluginContextMenuRegistry
         Private ReadOnly _pluginSettings As IExtPluginSettingsRegistry
         Private ReadOnly _presetOverview As IExtPluginPresetOverviewRegistry
         Private ReadOnly _pipeline As IExtPluginPipelineRegistry
@@ -1756,6 +1762,7 @@ Friend Module Ext插件扩展宿主_v2
             _ui = New 插件界面注册表(pluginId, AddressOf 跟踪注册)
             _pageEntries = New Ext插件页面入口注册表_v2(pluginId, AddressOf 跟踪注册)
             _encodingQueueToolbar = New Ext编码队列工具栏注册表_v2(pluginId, AddressOf 跟踪注册)
+            _contextMenus = New Ext编码队列右键菜单宿主_v2.注册表(pluginId, AddressOf 跟踪注册)
             _pluginSettings = New 插件设置注册表(pluginId, AddressOf 跟踪注册)
             _presetOverview = New 插件预设总览注册表(pluginId, AddressOf 跟踪注册)
             _pipeline = New 插件处理注册表(pluginId, AddressOf 跟踪注册)
@@ -1793,6 +1800,12 @@ Friend Module Ext插件扩展宿主_v2
         Public ReadOnly Property EncodingQueueToolbar As IExtPluginEncodingQueueToolbarRegistry Implements IExtFFmpegFreeUIHost.EncodingQueueToolbar
             Get
                 Return _encodingQueueToolbar
+            End Get
+        End Property
+
+        Public ReadOnly Property ContextMenus As IExtPluginContextMenuRegistry Implements IExtFFmpegFreeUIHost.ContextMenus
+            Get
+                Return _contextMenus
             End Get
         End Property
 

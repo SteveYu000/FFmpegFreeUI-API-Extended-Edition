@@ -34,6 +34,7 @@ Public NotInheritable Class 插件信息_v6
     Public Property 加载状态 As String = "未加载"
     Public Property 加载错误 As String = ""
     Public Property 元数据错误 As String = ""
+    Friend Property 扩展元数据 As Ext插件元数据_v2
     Public Property 有待安装更新 As Boolean
 
     Public ReadOnly Property 等待重启 As Boolean
@@ -63,6 +64,7 @@ Public NotInheritable Class 插件信息_v6
             .加载状态 = 加载状态,
             .加载错误 = 加载错误,
             .元数据错误 = 元数据错误,
+            .扩展元数据 = 扩展元数据,
             .有待安装更新 = 有待安装更新
         }
     End Function
@@ -359,17 +361,22 @@ Public Class 插件管理
     End Sub
 
     Public Shared Function 获取插件处理顺序(pluginId As String) As Integer
+        Return 获取插件排序键(pluginId).Order
+    End Function
+
+    Public Shared Function 获取插件排序键(pluginId As String) As (Order As Integer, FileName As String)
         Dim id = If(pluginId, "").Trim()
         SyncLock 插件状态锁
             Dim key As String = Nothing
-            If id <> "" AndAlso Ext插件标识到文件键.TryGetValue(id, key) AndAlso 插件目录.ContainsKey(key) Then
-                Return 插件目录(key).处理顺序
+            Dim matched As 插件信息_v6 = Nothing
+            If id <> "" AndAlso Ext插件标识到文件键.TryGetValue(id, key) AndAlso 插件目录.TryGetValue(key, matched) Then
+                Return (matched.处理顺序, matched.文件名)
             End If
-            Dim matched = 插件目录.Values.FirstOrDefault(
+            matched = 插件目录.Values.FirstOrDefault(
                 Function(item) item.Ext插件标识.Any(Function(value) String.Equals(value, id, StringComparison.OrdinalIgnoreCase)))
-            If matched IsNot Nothing Then Return matched.处理顺序
+            If matched IsNot Nothing Then Return (matched.处理顺序, matched.文件名)
         End SyncLock
-        Return Integer.MaxValue \ 2
+        Return (Integer.MaxValue \ 2, "")
     End Function
 
     Public Shared Sub 注册Ext插件信息(pluginId As String, displayName As String, assemblyPath As String)
@@ -652,6 +659,7 @@ Public Class 插件管理
                     Dim requiresV23 As Boolean
                     Dim requiresV24 As Boolean
                     Dim requiresV25 As Boolean
+                    Dim requiresV26 As Boolean
                     For Each handle In metadata.AssemblyReferences
                         Dim reference = metadata.GetAssemblyReference(handle)
                         If String.Equals(metadata.GetString(reference.Name), "FFmpegFreeUI.Ext.PluginSdk", StringComparison.OrdinalIgnoreCase) Then
@@ -679,12 +687,18 @@ Public Class 插件管理
                         "ExtPluginPresetOverviewContext", "ExtPluginPresetOverviewRow",
                         "ExtPluginPresetOverviewRowLevel"
                     }
+                    Dim v26Types = New HashSet(Of String)(StringComparer.Ordinal) From {
+                        "IExtPluginContextMenuRegistry", "ExtPluginContextMenuItem", "ExtPluginContextMenuReplacement",
+                        "ExtPluginEncodingQueueMenuContext", "ExtPluginEncodingQueueMenuTask", "ExtFFmpegFreeUIEncodingQueueMenuTargets"
+                    }
                     For Each handle In metadata.TypeReferences
                         Dim reference = metadata.GetTypeReference(handle)
                         Dim typeName = metadata.GetString(reference.Name)
                         If v23Types.Contains(typeName) Then requiresV23 = True
                         If v24Types.Contains(typeName) Then requiresV24 = True
                         If v25Types.Contains(typeName) Then requiresV25 = True
+                        If v26Types.Contains(typeName) AndAlso
+                            metadata.StringComparer.Equals(reference.Namespace, "FFmpegFreeUI.Ext.PluginSdk") Then requiresV26 = True
                     Next
                     If Not requiresV25 OrElse Not requiresV24 OrElse Not requiresV23 Then
                         For Each handle In metadata.MemberReferences
@@ -708,11 +722,8 @@ Public Class 插件管理
                     End If
 
                     If hasExtReference Then
-                        info.ExtAPI最低版本 = If(requiresV25,
-                                                  "v2.5（推断）",
-                                                  If(requiresV24,
-                                                     "v2.4（推断）",
-                                                     If(requiresV23, "v2.3（推断）", "v2.2（推断）")))
+                        Dim minor = If(requiresV26, 6, If(requiresV25, 5, If(requiresV24, 4, If(requiresV23, 3, 2))))
+                        info.ExtAPI最低版本 = $"v2.{minor}（推断）"
                     End If
                     If hasOfficialEntry AndAlso hasExtReference Then
                         info.接口类型 = 插件接口类型_v6.官方与Ext
@@ -723,6 +734,12 @@ Public Class 插件管理
                     Else
                         info.接口类型 = 插件接口类型_v6.未识别
                     End If
+
+                    Try
+                        info.扩展元数据 = Ext插件元数据_v2.读取(reader, metadata)
+                    Catch ex As Exception
+                        info.元数据错误 = $"{Ext插件元数据_v2.资源名称} 读取失败：{ex.Message}"
+                    End Try
                 End Using
             End Using
         Catch ex As Exception
