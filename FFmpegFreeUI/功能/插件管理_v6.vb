@@ -819,7 +819,6 @@ Public Class 插件管理
 
         Dim data As String
         Try
-            Dim output = task.读取插件输出快照(log)
             data = JsonSerializer.Serialize(New With {
                 .eventName = 事件名称,
                 .timestamp = DateTime.Now,
@@ -827,7 +826,8 @@ Public Class 插件管理
                     .id = task.ID, .name = task.任务名称, .inputPath = task.输入文件, .outputPath = task.输出文件,
                     .status = task.状态.ToString(), .statusCode = CInt(task.状态), .progress = task.进度?.百分比,
                     .progressText = task.进度?.进度文本, .currentStage = task.当前步骤?.显示名称,
-                    .realtimeOutput = output.实时输出, .nonProgressOutput = output.非进度输出
+                    .realtimeOutput = If(log?.文本, ""),
+                    .nonProgressOutput = Array.Empty(Of String)()
                 },
                 .log = If(log Is Nothing, Nothing, New With {
                     .sequence = log.序号, .time = log.时间, .text = log.文本, .category = log.类别.ToString(),

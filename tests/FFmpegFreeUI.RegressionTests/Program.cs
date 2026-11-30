@@ -87,7 +87,7 @@ internal static partial class Program
                 await TestRealEncoding(directory, args[1]);
                 Console.WriteLine("PASS: real FFmpeg encoding and FFprobe preset workflow");
             }
-            TestOfficialQueueLogCompatibility();
+            TestOfficialQueueEventOutput();
             BenchmarkPresetCopies();
             Console.WriteLine($"PASS: {checks} checks");
             return 0;

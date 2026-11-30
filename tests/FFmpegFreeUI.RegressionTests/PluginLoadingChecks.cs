@@ -5,29 +5,36 @@ using FFmpegFreeUI;
 
 internal static partial class Program
 {
-    private static void TestOfficialQueueLogCompatibility()
+    private static void TestOfficialQueueEventOutput()
     {
         var task = new 编码任务_v6();
         var register = typeof(插件管理).GetMethod("注册编码队列事件", BindingFlags.Static | BindingFlags.NonPublic)!;
-        var observed = new List<string>();
-        Action<string, string> first = (_, json) =>
-        {
-            using var document = JsonDocument.Parse(json);
-            var payload = document.RootElement.GetProperty("task");
-            var history = payload.GetProperty("nonProgressOutput").EnumerateArray().Select(line => line.GetString());
-            if (history.SequenceEqual(["legacy output"]) && payload.GetProperty("realtimeOutput").GetString() == "current progress")
-                observed.Add("first");
-        };
-        Action<string, string> second = (_, _) => observed.Add("second");
-        register.Invoke(null, ["legacy-fixture", "task.completed", first]);
-        register.Invoke(null, ["legacy-fixture", "task.completed", second]);
+        var events = new List<(string Handler, string Name, string Json)>();
+        Action<string, string> first = (name, json) => events.Add(("first", name, json));
+        Action<string, string> second = (name, json) => events.Add(("second", name, json));
+        register.Invoke(null, ["official-fixture", "*", first]);
+        register.Invoke(null, ["official-fixture", "task.completed", second]);
 
-        task.追加日志("legacy output");
+        task.追加日志("ordinary output");
         task.追加日志("current progress", 编码任务日志类别_v6.进度);
-        Check(observed.Count == 0, "Output events must respect the official subscription filter");
         var dispatch = typeof(编码队列_v6).GetMethod("触发插件事件", BindingFlags.Static | BindingFlags.NonPublic)!;
         dispatch.Invoke(null, ["task.completed", task, null]);
-        Check(observed.SequenceEqual(["first", "second"]), "Official completion callbacks keep log history and registration order");
+
+        Check(events.Select(item => (item.Handler, item.Name)).SequenceEqual([
+            ("first", "task.log"), ("first", "task.progress"), ("first", "task.completed"), ("second", "task.completed")
+        ]), "Official queue callbacks retain subscription filtering and registration order");
+
+        string[] expectedOutput = ["ordinary output", "current progress", "", ""];
+        for (var i = 0; i < events.Count; i++)
+        {
+            var queueEvent = events[i];
+            using var document = JsonDocument.Parse(queueEvent.Json);
+            var payload = document.RootElement.GetProperty("task");
+            Check(payload.GetProperty("nonProgressOutput").GetArrayLength() == 0,
+                $"Official {queueEvent.Name} must carry an empty nonProgressOutput array");
+            Check(payload.GetProperty("realtimeOutput").GetString() == expectedOutput[i],
+                $"Official {queueEvent.Name} must carry only its own realtimeOutput");
+        }
     }
 
     // Each process has its own base directory and assembly resolver state. Loaded SDKs

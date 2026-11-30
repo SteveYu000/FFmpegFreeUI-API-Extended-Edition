@@ -386,14 +386,6 @@ Public Class 编码任务_v6
         编码队列_v6.请求保存任务(Me)
     End Sub
 
-    Friend Function 读取插件输出快照(日志 As 编码任务日志条目_v6) As (实时输出 As String, 非进度输出 As String())
-        SyncLock 进度锁
-            Dim latest = If(日志?.文本, If(最新底部日志.文本, ""))
-            Dim history = If(非进度日志 Is Nothing, Array.Empty(Of String)(), 非进度日志.Select(Function(entry) entry.文本).ToArray())
-            Return (latest, history)
-        End SyncLock
-    End Function
-
     Private Shared Function 日志行符合筛选(entry As 日志行, 模式 As 编码任务日志显示模式_v6, 阶段名 As String) As Boolean
         Select Case 模式
             Case 编码任务日志显示模式_v6.仅错误信息

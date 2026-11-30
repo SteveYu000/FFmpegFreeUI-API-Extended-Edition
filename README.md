@@ -29,8 +29,6 @@ Ext Plugin API v2 补充官方插件 API 尚未提供的能力，主要包括：
 
 同一个 `*.3fui.dll` 可以同时提供官方 `Entry` 和 `IExtFFmpegFreeUIPlugin`。宿主会先注入官方回调，再初始化 Ext 入口，最后执行官方 `Entry()`，因此插件可以同时使用两套接口。
 
-扩展版的官方队列回调继续提供当前任务的非进度日志历史，供已有插件读取 `task.nonProgressOutput`。新版插件可直接用 `log.text` 处理每次输出。
-
 ### 运行时组件
 
 Ext Plugin API v2 是可选组件。只有程序根目录同时存在 `FFmpegFreeUI.Ext.PluginHost.dll` 和 `FFmpegFreeUI.Ext.PluginSdk.dll` 时才会启用。缺少任一组件或 Ext 不可用时，插件按官方约定尝试加载 `{AssemblyName}.Entry`，不因引用 SDK 提前拒绝。混合插件可自行降级到官方逻辑；没有官方入口或实际执行仍依赖缺失组件的插件会在“插件管理”页显示加载错误，主程序及其他插件继续运行。
