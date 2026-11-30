@@ -2,7 +2,7 @@
 
 仓库标识：`FFmpegFreeUI-API-Extended-Edition`
 
-当前版本：`v6.6.3-ext.1+v2.6`（官方基线 `v6.6.3`、扩展修订 `ext.1`、Ext API `v2.6`）
+当前版本：`v6.6.5-ext.1+v2.6`（官方基线 `v6.6.5`、扩展修订 `ext.1`、Ext API `v2.6`）
 
 版本规则：`v{官方版本号}-ext.{扩展修订号}+v{Ext API 主版本.次版本}`。
 

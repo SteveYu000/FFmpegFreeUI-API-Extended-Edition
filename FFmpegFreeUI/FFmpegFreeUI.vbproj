@@ -18,10 +18,10 @@
     <AssemblyName>FFmpegFreeUI</AssemblyName>
     <Product>FFmpegFreeUI API Extended Edition</Product>
     <PackageId>FFmpegFreeUI-API-Extended-Edition</PackageId>
-    <AssemblyVersion>6.6.3.1</AssemblyVersion>
-    <FileVersion>6.6.3.1</FileVersion>
-    <Version>6.6.3-ext.1+v2.6</Version>
-    <InformationalVersion>v6.6.3-ext.1+v2.6</InformationalVersion>
+    <AssemblyVersion>6.6.5.1</AssemblyVersion>
+    <FileVersion>6.6.5.1</FileVersion>
+    <Version>6.6.5-ext.1+v2.6</Version>
+    <InformationalVersion>v6.6.5-ext.1+v2.6</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <ApplicationIcon>ico.ico</ApplicationIcon>

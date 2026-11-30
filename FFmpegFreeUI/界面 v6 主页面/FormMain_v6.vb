@@ -98,9 +98,16 @@ Public Class FormMain_v6
             End If
         End If
 
-        If Not 设置_v6.实例对象.不再提示列表.Contains("编码队列自恢复机制已优化1") Then
-            If ExOverlayMsgBox(Me, $"{vbCrLf}编码队列会按变更保存任务，并在需要时整理存档。{vbCrLf}启动时会尝试恢复上次保存的队列。", {"稍后再说", "不再提示"}, "编码队列自恢复机制已优化",, 1) = 1 Then
-                设置_v6.保存不再提示选择("编码队列自恢复机制已优化1")
+        If Not 设置_v6.实例对象.不再提示列表.Contains("编码队列自恢复机制说明") Then
+            If ExOverlayMsgBox(
+                Me,
+                $"{vbCrLf}编码队列会将任务状态写入磁盘，程序意外中断后可在下次启动时恢复队列。{vbCrLf}" &
+                $"建议将程序放在速度足够且稳定的固态硬盘上。{vbCrLf}{vbCrLf}" &
+                $"宿主会继续监视通过身份校验且仍在运行的编码进程。{vbCrLf}历史编码日志只在本次运行中保留。",
+                {"稍后再说", "不再提示"},
+                "编码队列自恢复机制说明",
+                , 1) = 1 Then
+                设置_v6.保存不再提示选择("编码队列自恢复机制说明")
             End If
         End If
     End Sub

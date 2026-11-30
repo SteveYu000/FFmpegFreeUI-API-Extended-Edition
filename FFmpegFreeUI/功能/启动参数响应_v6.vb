@@ -103,6 +103,10 @@ Public Class 启动参数响应_v6
 
         Dim name = Path.GetFileNameWithoutExtension(If(预设路径或名称, "").Trim())
         If name <> "" Then
+            ' 兼容旧版启动参数中的预设名称。
+            If String.Equals(name, "x264 最终压制", StringComparison.CurrentCultureIgnoreCase) Then
+                name = "x264 最终压制 10bit"
+            End If
             For Each builtIn In 开发者内置预设_v6.获取全部()
                 If String.Equals(builtIn.名称, name, StringComparison.CurrentCultureIgnoreCase) Then
                     Return 开发者内置预设_v6.克隆预设数据(builtIn.数据)

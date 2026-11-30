@@ -4,6 +4,16 @@
 
 最后更新：2026-12-01
 
+## 本轮结果：合并上游 6.6.5
+
+- 从 main / 268d40c 合入官方 main / 904d26bdaeb2376ee7ec0f1016ce835fee6640cb，新增 1 个上游提交。产品版本为 v6.6.5-ext.1+v2.6，主程序集和文件版本为 6.6.5.1。
+- 同步硬件编码器的设备支持说明，将 x264 最终压制拆成 8bit 兼容与 10bit 两套内置预设。启动参数的旧名称继续对应 10bit，显式名称分别使用 yuv420p 和 yuv420p10le。
+- 解决主项目版本和启动提示的两处冲突。队列恢复提示说明任务状态落盘、进程身份校验和历史日志保留范围；DX12 与队列提示各自处理。
+- 上游 NuGet 回退仍为 LakeUI 5.501，项目引用方式和相关控件源码无变化。扩展版保留 NuGet 5.502.0 和对应的 DX12 提示。NuGet 最新稳定包为 5.506.0，包声明源码为 6a1d806a1bcb5cfd99ace5b8450b42cf077b7823。Ext SDK 继续使用 v2.6 / 2.0.0.0。
+- 解决方案 Release 与旧 AB-AV1 工程均为 0 错误、0 警告。363 项回归通过，覆盖真实 FFmpeg/FFprobe、官方插件降级及 Ext 装载。用实际程序的启动参数入队并核对两套内置预设和旧名称的像素格式。
+- 在 1798×1048 窗口用 Windows Graphics Capture 检查实际 Release 的普通 DX11 与个性化图片背景 DX12 起始页，两份副本均加载 AB-AV1 与 Ext 示例。已确认新队列恢复提示窗出现，单独捕获该窗口的画面超时。预设页交互与其他 DPI 未覆盖。
+- 验证记录位于 artifacts/upstream-665-review-20261201-aa83efaa，包含两种起始页画面、构建和回归日志、运行时模块与预设入队记录。两个副本的主程序集 SHA-256 为 364B6A3D857FC7ECC86A4CB2C2341577C92EB5F16B470245CCCD24CB31FA01DE。
+
 ## 本轮结果：统一插件元数据资源和下载字段
 
 - v2.6 元数据资源统一为 `plugin-metadata.json`。`contact.download` 显示为一个“下载 / 更新”入口。旧 `update` 字段在解析时忽略。
@@ -147,9 +157,9 @@
 | 项目 | 当前值 |
 | --- | --- |
 | 分支 | main |
-| 上游版本 / 提交 | 6.6.3 / 29c4311008d2e7b919dcc4ce5fbb117f971ec806 |
-| 产品版本 / 文件版本 | v6.6.3-ext.1+v2.5 / 6.6.3.1 |
-| Ext API / NuGet / SDK AssemblyVersion | v2.5 / 2.5.0 / 2.0.0.0，不变 |
+| 上游版本 / 提交 | 6.6.5 / 904d26bdaeb2376ee7ec0f1016ce835fee6640cb |
+| 产品版本 / 文件版本 | v6.6.5-ext.1+v2.6 / 6.6.5.1 |
+| Ext API / NuGet / SDK AssemblyVersion | v2.6 / 2.6.0 / 2.0.0.0 |
 | 主程序与回归目标 | net11.0-windows，保留精简设置；SupportedOSPlatformVersion 7.0 不代表支持 Windows 7 |
 | PluginHost 与 LakeUI 背景样例目标 | net11.0-windows10.0.17763.0 |
 | SDK、普通 C# / VB 样例目标 | net10.0-windows10.0.17763.0 |
