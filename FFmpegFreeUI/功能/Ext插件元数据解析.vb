@@ -11,7 +11,7 @@ Friend NotInheritable Class Ext插件元数据_v2
     Friend Const 资源名称 As String = "plugin-metadata.json"
     Private Const 最大资源长度 As Integer = 64 * 1024
     Private Shared ReadOnly 联系字段名称 As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase) From {
-        {"email", "联系邮箱"}, {"homepage", "项目主页"}, {"download", "下载 / 更新"},
+        {"email", "联系邮箱"}, {"homepage", "项目主页"}, {"download", "下载地址"},
         {"issues", "问题反馈"}, {"sources", "源码"}, {"discord", "Discord"}
     }
 

@@ -553,7 +553,7 @@ End Class
 |---|---|---|
 | `email` | 电子邮件地址，例如 `alice@example.org` | 「联系邮箱」，点击打开默认邮件应用。 |
 | `homepage` | HTTP 或 HTTPS 网址 | 「项目主页」。 |
-| `download` | HTTP 或 HTTPS 网址 | 「下载 / 更新」，共用一个入口，适合指向插件发布页。 |
+| `download` | HTTP 或 HTTPS 网址 | 显示为「下载地址」，可指向插件发布页。 |
 | `issues` | HTTP 或 HTTPS 网址 | 「问题反馈」。 |
 | `sources` | HTTP 或 HTTPS 网址 | 「源码」。 |
 | `discord` | HTTP 或 HTTPS 网址 | 「Discord」。 |

@@ -47,7 +47,9 @@ internal static partial class Program
                 refreshed.加载状态 == startup.加载状态 && refreshed.已加载 == enabled &&
                 refreshed.元数据错误 == startup.元数据错误, "Refreshing the manager preserves the startup state and metadata result");
             TestEmbeddedPluginMetadata(refreshed);
-            Check(detail.TabStop == (refreshed.元数据错误.Length == 0), "The fixture detail exposes its parsed links when available");
+            Check(detail.TabStop, "The file location can be reached with the keyboard even when metadata is unavailable");
+            if (enabled && refreshed.元数据错误.Length == 0)
+                TestPluginDetailFileLocation(page, detail, refreshed);
 
             插件管理.设置插件启用状态(refreshed.插件键, !enabled);
             var pending = 插件管理.获取插件列表().Single();
@@ -64,6 +66,50 @@ internal static partial class Program
             return 0;
         }
         finally { domain.AssemblyLoad -= ObserveLoad; }
+    }
+
+    private static void TestPluginDetailFileLocation(Form_v6_插件管理 page, Control detail, 插件信息_v6 plugin)
+    {
+        var detailType = detail.GetType();
+        var fileEvent = detailType.GetEvent("文件位置点击")!;
+        var openFile = page.GetType().GetMethod("详情视图_文件位置点击", PrivateInstance)!;
+        fileEvent.RemoveEventHandler(detail, openFile.CreateDelegate(fileEvent.EventHandlerType!, page));
+        var opened = new List<string>();
+        Action<string> capturePath = opened.Add;
+        fileEvent.AddEventHandler(detail, capturePath.Method.CreateDelegate(fileEvent.EventHandlerType!, capturePath.Target));
+
+        var originalPath = plugin.文件路径;
+        var longPath = Path.Combine(Path.GetDirectoryName(originalPath)!, new string('长', 180), Path.GetFileName(originalPath));
+        plugin.文件路径 = longPath;
+        detail.Dock = DockStyle.None;
+        detail.Size = new Size(460, 360);
+        Invoke(page, "显示选中插件详情", plugin);
+        var boundsField = detailType.GetField("路径区域", PrivateInstance)!;
+        var wide = (Rectangle)boundsField.GetValue(detail)!;
+
+        detail.Size = new Size(250, 360);
+        var narrow = (Rectangle)boundsField.GetValue(detail)!;
+        var oldHeightLimit = (int)Invoke(detail, "缩放", 100)!;
+        Check(narrow.Height > oldHeightLimit && narrow.Height > wide.Height,
+            "Long path height adapts to width and can exceed the old cap");
+
+        var scroll = (int)Invoke(detail, "最大滚动偏移")!;
+        var header = (int)Invoke(detail, "缩放", 40)!;
+        Invoke(detail, "设置滚动偏移", scroll);
+        var lastLine = new Point(narrow.Left + 8, narrow.Bottom + header - scroll - 4);
+        Check(lastLine.Y >= header && lastLine.Y < detail.ClientSize.Height,
+            "Scrolling brings the end of a long path into the viewport");
+        var click = new MouseEventArgs(MouseButtons.Left, 1, lastLine.X, lastLine.Y, 0);
+        Invoke(detail, "OnMouseDown", click);
+        Invoke(detail, "OnMouseUp", click);
+        Check(opened.SequenceEqual([longPath]), "Clicking the scrolled path sends the original full file location");
+
+        Check((bool)Invoke(detail, "ProcessDialogKey", Keys.Enter)! && opened.SequenceEqual([longPath, longPath]),
+            "The path action also works from keyboard focus");
+
+        plugin.文件路径 = originalPath;
+        detail.Dock = DockStyle.Fill;
+        Invoke(page, "显示选中插件详情", plugin);
     }
 
     private static int RunPluginInstallFixture(string source)
@@ -115,9 +161,9 @@ internal static partial class Program
         Check(Field("作者") == "Fixture Team、Maintainer" && Field("贡献者") == "Contributor", "Show both JSON person forms independently of the package Authors property");
         Check(Field("许可证") == "MIT、Apache-2.0", "Read multiple licenses");
         var links = (IReadOnlyList<KeyValuePair<string, Uri>>)metadata!.GetType().GetProperty("链接")!.GetValue(metadata)!;
-        Check(links.Select(x => x.Key).SequenceEqual(["项目主页", "下载 / 更新", "问题反馈", "源码", "Forum", "Maintainer · 联系邮箱"]),
+        Check(links.Select(x => x.Key).SequenceEqual(["项目主页", "下载地址", "问题反馈", "源码", "Forum", "Maintainer · 联系邮箱"]),
             "Read project and author links while omitting the legacy update field and file URLs");
-        Check(links.Single(x => x.Key == "下载 / 更新").Value.AbsoluteUri == "https://example.org/fixture/releases",
+        Check(links.Single(x => x.Key == "下载地址").Value.AbsoluteUri == "https://example.org/fixture/releases",
             "Use the download address for both installation and updates");
         Check(links[^1].Value.AbsoluteUri == "mailto:maintainer@example.org", "Normalize the author email");
     }

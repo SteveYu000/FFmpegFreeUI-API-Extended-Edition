@@ -2,6 +2,7 @@ Option Strict On
 Option Explicit On
 
 Imports System.ComponentModel
+Imports System.IO
 Imports System.Numerics
 Imports LakeUI
 Imports Vortice.Direct2D1
@@ -22,7 +23,9 @@ Friend NotInheritable Class 插件详情视图_v6
     Private 数据 As New 插件详情显示数据_v6
     Private 信息行高度 As Integer() = Array.Empty(Of Integer)()
     Private 名称高度 As Integer
-    Private 路径高度 As Integer
+    Private Const 路径文字标志 As TextFormatFlags = TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix
+    Private 路径区域 As Rectangle
+    Private 路径下划线 As RectangleF() = {}
     Private 描述高度 As Integer
     Private 资料行 As (Caption As String, Value As String, Height As Integer)() = {}
     Private 链接区域 As Rectangle() = {}
@@ -45,6 +48,13 @@ Friend NotInheritable Class 插件详情视图_v6
 
     Public Event 设置入口点击 As EventHandler
     Public Event 链接点击(address As Uri)
+    Public Event 文件位置点击(path As String)
+
+    Private ReadOnly Property 可打开文件位置 As Boolean
+        Get
+            Return Path.IsPathFullyQualified(If(数据.文件路径, ""))
+        End Get
+    End Property
 
     Private ReadOnly Property 资料链接 As IReadOnlyList(Of KeyValuePair(Of String, Uri))
         Get
@@ -98,10 +108,10 @@ Friend NotInheritable Class 插件详情视图_v6
         If Not String.Equals(数据.文件路径, value?.文件路径, StringComparison.OrdinalIgnoreCase) Then 滚动偏移 = 0
         数据 = If(value, New 插件详情显示数据_v6())
         AccessibleDescription = If(数据.设置入口可用, "当前插件提供设置页", "当前插件未提供设置页")
-        TabStop = 数据.设置入口可用 OrElse 资料链接.Count > 0
+        TabStop = 数据.设置入口可用 OrElse 资料链接.Count > 0 OrElse 可打开文件位置
         悬停链接 = -1
         按下链接 = -1
-        键盘链接 = If(数据.设置入口可用 OrElse 资料链接.Count = 0, -1, 0)
+        键盘链接 = If(数据.设置入口可用 OrElse Not TabStop, -1, 0)
         链接提示.SetToolTip(Me, Nothing)
         Cursor = Cursors.Default
         If Not 数据.设置入口可用 Then
@@ -243,10 +253,22 @@ Friend NotInheritable Class 插件详情视图_v6
         Dim sectionTitleHeight = 缩放(30)
         context.DrawText("文件位置", 正文字体, Color.FromArgb(140, 255, 255, 255), New RectangleF(0, y, width, sectionTitleHeight),
                          TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPrefix)
-        y += sectionTitleHeight
-        context.DrawText(数据.文件路径, 正文字体, Color.Silver, New RectangleF(0, y, width, 路径高度),
-                         TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
-        y += 路径高度
+        Dim pathRect As RectangleF = 路径区域
+        pathRect.Offset(0, startY)
+        If 可打开文件位置 Then
+            Dim pathIndex = 链接区域.Length
+            If pathIndex = 悬停链接 OrElse (Focused AndAlso pathIndex = 键盘链接) Then
+                context.FillRoundedRectangle(pathRect, 缩放(6), Color.FromArgb(24, Color.CornflowerBlue))
+            End If
+        End If
+        Dim pathColor = If(可打开文件位置, Color.LightSkyBlue, Color.Silver)
+        context.DrawText(数据.文件路径, 正文字体, pathColor, pathRect, 路径文字标志)
+        For Each segment In 路径下划线
+            Dim underline = segment
+            underline.Offset(pathRect.X, pathRect.Y)
+            context.FillRectangle(underline, pathColor)
+        Next
+        y = startY + 路径区域.Bottom
 
         context.DrawText(数据.消息标题, 正文字体, 数据.消息标题颜色, New RectangleF(0, y, width, sectionTitleHeight),
                          TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
@@ -284,7 +306,7 @@ Friend NotInheritable Class 插件详情视图_v6
             context.FillRoundedRectangle(rect, 缩放(6), Color.FromArgb(opacity, Color.CornflowerBlue))
             rect.Inflate(-缩放(8), 0)
             context.DrawText(links(index).Key, 正文字体, Color.LightSkyBlue, rect,
-                             TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
+                             TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
         Next
     End Sub
 
@@ -317,6 +339,13 @@ Friend NotInheritable Class 插件详情视图_v6
         请求GPU渲染()
     End Sub
 
+    Protected Overrides Sub OnDpiChangedAfterParent(e As EventArgs)
+        MyBase.OnDpiChangedAfterParent(e)
+        清除链接悬停()
+        更新布局测量()
+        请求GPU渲染()
+    End Sub
+
     Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
         MyBase.OnMouseWheel(e)
         If 最大滚动偏移() <= 0 OrElse e.Delta = 0 Then Return
@@ -341,7 +370,8 @@ Friend NotInheritable Class 插件详情视图_v6
             设置按钮悬停 = hover
             悬停链接 = link
             Cursor = If(hover OrElse link >= 0, Cursors.Hand, Cursors.Default)
-            链接提示.SetToolTip(Me, If(link >= 0, 资料链接(link).Value.AbsoluteUri, Nothing))
+            链接提示.SetToolTip(Me, If(link < 0, Nothing,
+                If(link = 链接区域.Length, "在资源管理器中打开文件位置", 资料链接(link).Value.AbsoluteUri)))
             请求GPU渲染()
         End If
     End Sub
@@ -398,7 +428,7 @@ Friend NotInheritable Class 插件详情视图_v6
             Dim index = 按下链接
             按下链接 = -1
             请求GPU渲染()
-            If 查找链接(e.Location) = index Then RaiseEvent 链接点击(资料链接(index).Value)
+            If 查找链接(e.Location) = index Then 激活链接(index)
             Return
         End If
         If 设置按钮按下 Then
@@ -413,19 +443,15 @@ Friend NotInheritable Class 插件详情视图_v6
         If (keyData And (Keys.KeyCode Or Keys.Control Or Keys.Alt)) = Keys.Tab Then
             Dim direction = If((keyData And Keys.Shift) = Keys.Shift, -1, 1)
             Dim nextIndex = 键盘链接 + direction
-            If nextIndex >= If(数据.设置入口可用, -1, 0) AndAlso nextIndex < 链接区域.Length Then
+            Dim linkCount = 链接区域.Length + If(可打开文件位置, 1, 0)
+            If nextIndex >= If(数据.设置入口可用, -1, 0) AndAlso nextIndex < linkCount Then
                 键盘链接 = nextIndex
-                If nextIndex >= 0 Then
-                    Dim bounds = 链接区域(nextIndex)
-                    Dim viewport = Math.Max(1, ClientSize.Height - 缩放(40))
-                    Dim minimum = Math.Min(bounds.Top, Math.Max(0, bounds.Bottom - viewport))
-                    设置滚动偏移(Math.Clamp(滚动偏移, minimum, bounds.Top))
-                End If
+                确保键盘链接可见()
                 请求GPU渲染()
                 Return True
             End If
         ElseIf (keyData = Keys.Enter OrElse keyData = Keys.Space) AndAlso 键盘链接 >= 0 Then
-            RaiseEvent 链接点击(资料链接(键盘链接).Value)
+            激活链接(键盘链接)
             Return True
         ElseIf (keyData = Keys.Enter OrElse keyData = Keys.Space) AndAlso 数据.设置入口可用 Then
             RaiseEvent 设置入口点击(Me, EventArgs.Empty)
@@ -444,12 +470,13 @@ Friend NotInheritable Class 插件详情视图_v6
 
     Protected Overrides Sub OnGotFocus(e As EventArgs)
         MyBase.OnGotFocus(e)
+        If 按下链接 < 0 Then 确保键盘链接可见()
         请求GPU渲染()
     End Sub
 
     Protected Overrides Sub OnLostFocus(e As EventArgs)
         MyBase.OnLostFocus(e)
-        键盘链接 = If(数据.设置入口可用 OrElse 资料链接.Count = 0, -1, 0)
+        键盘链接 = If(数据.设置入口可用 OrElse Not TabStop, -1, 0)
         请求GPU渲染()
     End Sub
 
@@ -457,8 +484,26 @@ Friend NotInheritable Class 插件详情视图_v6
         Dim header = 缩放(40)
         If mouse.Y < header OrElse mouse.Y >= ClientSize.Height Then Return -1
         Dim contentPoint As New Point(mouse.X, mouse.Y - header + 滚动偏移)
-        Return Array.FindIndex(链接区域, Function(bounds) bounds.Contains(contentPoint))
+        Dim index = Array.FindIndex(链接区域, Function(bounds) bounds.Contains(contentPoint))
+        If index < 0 AndAlso 可打开文件位置 AndAlso 路径区域.Contains(contentPoint) Then Return 链接区域.Length
+        Return index
     End Function
+
+    Private Sub 激活链接(index As Integer)
+        If index < 链接区域.Length Then
+            RaiseEvent 链接点击(资料链接(index).Value)
+        ElseIf 可打开文件位置 Then
+            RaiseEvent 文件位置点击(数据.文件路径)
+        End If
+    End Sub
+
+    Private Sub 确保键盘链接可见()
+        If 键盘链接 < 0 Then Return
+        Dim bounds = If(键盘链接 = 链接区域.Length, 路径区域, 链接区域(键盘链接))
+        Dim viewport = Math.Max(1, ClientSize.Height - 缩放(40))
+        Dim minimum = Math.Min(bounds.Top, Math.Max(0, bounds.Bottom - viewport))
+        设置滚动偏移(Math.Clamp(滚动偏移, minimum, bounds.Top))
+    End Sub
 
     Protected Overrides Sub OnVisibleChanged(e As EventArgs)
         MyBase.OnVisibleChanged(e)
@@ -496,12 +541,47 @@ Friend NotInheritable Class 插件详情视图_v6
             Next
         End If
 
-        路径高度 = 测量多行高度(数据.文件路径, 正文字体, width, 缩放(58), 缩放(100))
         消息框高度 = 测量多行高度(数据.消息内容, 正文字体, Math.Max(缩放(40), width - 缩放(24)), 缩放(70), 缩放(220)) + 缩放(18)
         测量插件资料()
-        内容总高度 = 名称高度 + 缩放(28 + 12 + 30 + 30 + 8) + 资料高度 + 路径高度 + 消息框高度 + 信息行高度.Sum()
+
+        Dim pathWidth = 获取内容宽度()
+        Dim measuredPath = D3D_TextInterop.MeasureText(数据.文件路径, 正文字体,
+            New Size(pathWidth, Integer.MaxValue), 路径文字标志, CSng(DeviceDpi) / 96.0F)
+        Dim pathTop = 名称高度 + 缩放(28) + 资料高度 + 缩放(12) + 信息行高度.Sum() + 缩放(30)
+        路径区域 = New Rectangle(0, pathTop, pathWidth, Math.Max(缩放(24), measuredPath.Height + 缩放(4)))
+        路径下划线 = 测量路径下划线(pathWidth)
+        内容总高度 = 路径区域.Bottom + 缩放(30) + 消息框高度 + 缩放(8)
         滚动偏移 = Math.Min(滚动偏移, 最大滚动偏移())
     End Sub
+
+    Private Function 测量路径下划线(width As Integer) As RectangleF()
+        If Not 可打开文件位置 Then Return {}
+
+        Dim dpiScale = CSng(DeviceDpi) / 96.0F
+        Dim size = D3D_D2DInterop.GetDWriteFontSizePx(正文字体, dpiScale)
+        Dim lineHeight = CSng(Math.Ceiling(D3D_D2DInterop.GetDWriteLineHeightPx(正文字体, dpiScale)))
+        Dim family = 正文字体.FontFamily
+        Dim baseline = Math.Clamp(CSng(Math.Ceiling(size * family.GetCellAscent(正文字体.Style) / family.GetEmHeight(正文字体.Style))), 1.0F, lineHeight)
+        Dim thickness = Math.Max(1.0F, dpiScale * 0.75F)
+        Dim factory = D3D_D2DInterop.GetDWriteFactory()
+        Using format = factory.CreateTextFormat(family.Name, size)
+            format.WordWrapping = Vortice.DirectWrite.WordWrapping.Wrap
+            format.SetLineSpacing(Vortice.DirectWrite.LineSpacingMethod.Uniform, lineHeight, baseline)
+            Using layout = factory.CreateTextLayout(数据.文件路径, format, CSng(width), 100000.0F)
+                ' 按 DirectWrite 的实际换行位置生成线段，绘制时与路径文字一起滚动。
+                Return layout.HitTestTextRange(0UI, CUInt(数据.文件路径.Length), 0.0F, 0.0F).
+                    Where(Function(run) run.Width > 0).
+                    GroupBy(Function(run) run.Top).
+                    Select(Function(line)
+                               Dim left = line.Min(Function(run) run.Left)
+                               Dim right = Math.Min(CSng(width), line.Max(Function(run) run.Left + run.Width))
+                               Return New RectangleF(left, line.Key + baseline + dpiScale, right - left, thickness)
+                           End Function).
+                    Where(Function(rect) rect.Width > 0).
+                    ToArray()
+            End Using
+        End Using
+    End Function
 
     Private Sub 测量插件资料()
         Dim metadata = 数据.扩展元数据

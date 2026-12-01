@@ -23,7 +23,6 @@ Public Class Form_v6_插件管理
             Return
         End If
 
-        L_插件目录路径.Text = 插件管理.插件文件夹路径
         注册插件拖放目标(Me)
         AddHandler 插件管理.插件列表已变化, AddressOf 插件列表变化
         已订阅插件列表变化 = True
@@ -55,8 +54,6 @@ Public Class Form_v6_插件管理
         TLP_空状态.BackgroundSource = P_空状态
         L_空状态标题.BackgroundSource = TLP_空状态
         L_空状态说明.BackgroundSource = TLP_空状态
-        L_插件目录路径.BackgroundSource = TLP_空状态
-        MB_空状态打开目录.BackgroundSource = TLP_空状态
 
         MP_插件详情.BackgroundSource = 管理内容布局
         详情视图.BackgroundSource = MP_插件详情
@@ -130,19 +127,10 @@ Public Class Form_v6_插件管理
 
         Dim titleHeight = 缩放界面值(44)
         Dim descriptionHeight = 缩放界面值(38)
-        Dim pathHeight = 缩放界面值(54)
-        Dim buttonHeight = MB_空状态打开目录.Height
-        Dim gap = 缩放界面值(5)
-        Dim totalHeight = titleHeight + descriptionHeight + pathHeight + buttonHeight + gap
-        Dim y = Math.Max(0, (height - totalHeight) \ 2)
+        Dim y = Math.Max(0, (height - titleHeight - descriptionHeight) \ 2)
 
         L_空状态标题.SetBounds(0, y, width, titleHeight)
-        y += titleHeight
-        L_空状态说明.SetBounds(0, y, width, descriptionHeight)
-        y += descriptionHeight
-        L_插件目录路径.SetBounds(0, y, width, pathHeight)
-        y += pathHeight + gap
-        MB_空状态打开目录.Location = New Point(Math.Max(0, (width - MB_空状态打开目录.Width) \ 2), y)
+        L_空状态说明.SetBounds(0, y + titleHeight, width, descriptionHeight)
     End Sub
 
     Private Function 缩放界面值(value As Integer) As Integer
@@ -159,7 +147,6 @@ Public Class Form_v6_插件管理
     End Function
 
     Private Sub 初始化设计器预览()
-        L_插件目录路径.Text = "<程序目录>\Plugin"
         HCL_概览.Text = "<span style=""color:Silver"">0 个插件</span>   <span style=""color:YellowGreen"">0 个已启用</span>   <span style=""color:DarkGray"">设计器预览</span>"
     End Sub
 
@@ -373,6 +360,22 @@ Public Class Form_v6_插件管理
         End Try
     End Sub
 
+    Private Async Sub 详情视图_文件位置点击(path As String) Handles 详情视图.文件位置点击
+        If String.Equals(path, 插件管理.插件文件夹路径, StringComparison.OrdinalIgnoreCase) Then
+            打开插件目录()
+            Return
+        End If
+
+        Try
+            Dim failures = Await 资源管理器_v6.定位文件Async({path})
+            If failures.Count > 0 Then
+                ExOverlayMsgBox(FormMain_v6, String.Join(Environment.NewLine, failures), MsgBoxStyle.Exclamation, "无法定位插件文件")
+            End If
+        Catch ex As Exception
+            ExOverlayMsgBox(FormMain_v6, ex.Message, MsgBoxStyle.Exclamation, "无法定位插件文件")
+        End Try
+    End Sub
+
     Private Sub 详情视图_设置入口点击(sender As Object, e As EventArgs) Handles 详情视图.设置入口点击
         Dim plugin = 获取选中插件()
         If plugin Is Nothing OrElse Not plugin.已加载 Then Exit Sub
@@ -580,7 +583,7 @@ Public Class Form_v6_插件管理
         End Try
     End Sub
 
-    Private Sub MB_打开目录_Click(sender As Object, e As EventArgs) Handles MB_打开目录.Click, MB_空状态打开目录.Click
+    Private Sub 打开插件目录() Handles MB_打开目录.Click
         Try
             Directory.CreateDirectory(插件管理.插件文件夹路径)
             Dim startInfo As New ProcessStartInfo With {.FileName = "explorer.exe", .UseShellExecute = True}

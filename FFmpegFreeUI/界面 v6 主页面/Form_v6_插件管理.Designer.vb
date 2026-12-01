@@ -41,8 +41,6 @@ Partial Class Form_v6_插件管理
         TLP_空状态 = New LakeUI.ModernPanel()
         L_空状态标题 = New LakeUI.HtmlColorLabel()
         L_空状态说明 = New LakeUI.HtmlColorLabel()
-        L_插件目录路径 = New LakeUI.HtmlColorLabel()
-        MB_空状态打开目录 = New LakeUI.ModernButton()
         MP_插件详情 = New LakeUI.ModernPanel()
         详情视图 = New 插件详情视图_v6()
         HCL_说明 = New LakeUI.HtmlColorLabel()
@@ -263,8 +261,6 @@ Partial Class Form_v6_插件管理
         TLP_空状态.BorderSize = 0
         TLP_空状态.Controls.Add(L_空状态标题)
         TLP_空状态.Controls.Add(L_空状态说明)
-        TLP_空状态.Controls.Add(L_插件目录路径)
-        TLP_空状态.Controls.Add(MB_空状态打开目录)
         TLP_空状态.Dock = DockStyle.Fill
         TLP_空状态.Location = New Point(0, 0)
         TLP_空状态.Name = "TLP_空状态"
@@ -279,7 +275,7 @@ Partial Class Form_v6_插件管理
         L_空状态标题.Dock = DockStyle.None
         L_空状态标题.Font = New Font("Microsoft YaHei UI", 13.0F)
         L_空状态标题.ForeColor = Color.Silver
-        L_空状态标题.Location = New Point(3, 144)
+        L_空状态标题.Location = New Point(3, 228)
         L_空状态标题.Name = "L_空状态标题"
         L_空状态标题.Size = New Size(647, 44)
         L_空状态标题.TabIndex = 0
@@ -293,48 +289,12 @@ Partial Class Form_v6_插件管理
         L_空状态说明.Dock = DockStyle.None
         L_空状态说明.Font = New Font("Microsoft YaHei UI", 10.0F)
         L_空状态说明.ForeColor = Color.FromArgb(CByte(150), CByte(255), CByte(255), CByte(255))
-        L_空状态说明.Location = New Point(3, 188)
+        L_空状态说明.Location = New Point(3, 272)
         L_空状态说明.Name = "L_空状态说明"
         L_空状态说明.Size = New Size(647, 38)
         L_空状态说明.TabIndex = 1
-        L_空状态说明.Text = "拖放 *.3fui.dll 到本页安装。手动放入目录的插件需在此启用。"
+        L_空状态说明.Text = "拖放 *.3fui.dll 到本页安装，或手动放入plugin目录。"
         L_空状态说明.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.Center
-        '
-        ' L_插件目录路径
-        '
-        L_插件目录路径.AutoSizeMode = AutoSizeMode.GrowAndShrink
-        L_插件目录路径.BackColor = Color.Transparent
-        L_插件目录路径.Dock = DockStyle.None
-        L_插件目录路径.Font = New Font("Microsoft YaHei UI", 9.0F)
-        L_插件目录路径.ForeColor = Color.FromArgb(CByte(110), CByte(255), CByte(255), CByte(255))
-        L_插件目录路径.Location = New Point(3, 226)
-        L_插件目录路径.Name = "L_插件目录路径"
-        L_插件目录路径.Padding = New Padding(24, 0, 24, 0)
-        L_插件目录路径.Size = New Size(647, 54)
-        L_插件目录路径.TabIndex = 2
-        L_插件目录路径.Text = "<程序目录>\Plugin"
-        L_插件目录路径.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.Center
-        '
-        ' MB_空状态打开目录
-        '
-        MB_空状态打开目录.Anchor = AnchorStyles.None
-        MB_空状态打开目录.BackColor = Color.Transparent
-        MB_空状态打开目录.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
-        MB_空状态打开目录.BorderColor = Color.Transparent
-        MB_空状态打开目录.BorderRadius = 10
-        MB_空状态打开目录.BorderSize = 0
-        MB_空状态打开目录.Font = New Font("Microsoft YaHei UI", 10.0F)
-        MB_空状态打开目录.ForeColor = Color.CornflowerBlue
-        MB_空状态打开目录.HoverBackColor1 = Color.FromArgb(CByte(60), CByte(220), CByte(220), CByte(220))
-        MB_空状态打开目录.HoverBorderColor = Color.Transparent
-        MB_空状态打开目录.Location = New Point(261, 285)
-        MB_空状态打开目录.Margin = New Padding(0)
-        MB_空状态打开目录.Name = "MB_空状态打开目录"
-        MB_空状态打开目录.PressedBackColor1 = Color.FromArgb(CByte(80), CByte(220), CByte(220), CByte(220))
-        MB_空状态打开目录.PressedBorderColor = Color.CornflowerBlue
-        MB_空状态打开目录.Size = New Size(130, 34)
-        MB_空状态打开目录.TabIndex = 3
-        MB_空状态打开目录.Text = "打开插件目录"
         '
         ' MP_插件详情
         '
@@ -598,8 +558,6 @@ Partial Class Form_v6_插件管理
     Friend WithEvents TLP_空状态 As LakeUI.ModernPanel
     Friend WithEvents L_空状态标题 As LakeUI.HtmlColorLabel
     Friend WithEvents L_空状态说明 As LakeUI.HtmlColorLabel
-    Friend WithEvents L_插件目录路径 As LakeUI.HtmlColorLabel
-    Friend WithEvents MB_空状态打开目录 As LakeUI.ModernButton
     Friend WithEvents MP_插件详情 As LakeUI.ModernPanel
     Friend WithEvents 详情视图 As 插件详情视图_v6
     Friend WithEvents HCL_说明 As LakeUI.HtmlColorLabel
