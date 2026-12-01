@@ -48,7 +48,7 @@ internal static partial class Program
         const string alternateId = "tests.context-menu.alternate";
         插件管理.注册Ext插件信息(alternateId, "", alternatePath);
         var optionalHost = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name == "FFmpegFreeUI.Ext.PluginHost");
-        var hostType = optionalHost.GetType("FFmpegFreeUI.Ext插件扩展宿主_v2")!;
+        var hostType = optionalHost.GetType("FFmpegFreeUI.Ext插件扩展宿主")!;
         using var scope = (IDisposable)hostType.GetMethod("创建插件作用域", staticInternal)!.Invoke(null, [alternateId, "Alternate"])!;
         var fixture = assembly!.GetType("FFmpegFreeUI.PluginLoadFixture.MenuFixture")!;
         using var alternate = (IDisposable)fixture.GetMethod("RegisterAlternate")!.Invoke(null, [scope])!;

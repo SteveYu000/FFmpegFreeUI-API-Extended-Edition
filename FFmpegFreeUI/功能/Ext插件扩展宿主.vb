@@ -11,7 +11,7 @@ Imports LakeUI
 ''' <summary>
 ''' FFmpegFreeUI Ext 插件 API v2 的内部宿主。公开给插件的对象均由插件 ID 限定作用域，插件不能冒充其他插件。
 ''' </summary>
-Friend Module Ext插件扩展宿主_v2
+Friend Module Ext插件扩展宿主
 
     Private ReadOnly 支持API版本 As New Version(2, 6, 0)
     Private ReadOnly 同步锁 As New Object
@@ -78,7 +78,7 @@ Friend Module Ext插件扩展宿主_v2
 
     Friend Function 获取插件编码队列右键菜单项(selectedTasks As Ext插件编码队列菜单任务_v2(),
                                               clickedTask As Ext插件编码队列菜单任务_v2) As List(Of Ext插件编码队列菜单项_v2)
-        Return Ext编码队列右键菜单宿主_v2.解析菜单项(selectedTasks, clickedTask)
+        Return Ext编码队列右键菜单宿主.解析菜单项(selectedTasks, clickedTask)
     End Function
 
     Friend Function 创建插件作用域(pluginId As String, displayName As String) As IExtFFmpegFreeUIHost
@@ -330,7 +330,7 @@ Friend Module Ext插件扩展宿主_v2
                            targetPageObject As Object,
                            parameterSurface As Control,
                            configurePage As Action(Of Control))
-        Ext插件页面与工具栏宿主_v2.注册页面目标(
+        Ext插件页面与工具栏宿主.注册页面目标(
             targetId,
             displayName,
             surfaceName,
@@ -346,7 +346,7 @@ Friend Module Ext插件扩展宿主_v2
                              toolbarControl As Control,
                              targetControl As Control,
                              refreshLayout As Action)
-        Ext插件页面与工具栏宿主_v2.注册工具栏目标(
+        Ext插件页面与工具栏宿主.注册工具栏目标(
             targetId,
             displayName,
             toolbarControl,
@@ -1762,7 +1762,7 @@ Friend Module Ext插件扩展宿主_v2
             _ui = New 插件界面注册表(pluginId, AddressOf 跟踪注册)
             _pageEntries = New Ext插件页面入口注册表_v2(pluginId, AddressOf 跟踪注册)
             _encodingQueueToolbar = New Ext编码队列工具栏注册表_v2(pluginId, AddressOf 跟踪注册)
-            _contextMenus = New Ext编码队列右键菜单宿主_v2.注册表(pluginId, AddressOf 跟踪注册)
+            _contextMenus = New Ext编码队列右键菜单宿主.注册表(pluginId, AddressOf 跟踪注册)
             _pluginSettings = New 插件设置注册表(pluginId, AddressOf 跟踪注册)
             _presetOverview = New 插件预设总览注册表(pluginId, AddressOf 跟踪注册)
             _pipeline = New 插件处理注册表(pluginId, AddressOf 跟踪注册)

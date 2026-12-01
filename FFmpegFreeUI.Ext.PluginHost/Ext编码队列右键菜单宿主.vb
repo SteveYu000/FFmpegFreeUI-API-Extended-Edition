@@ -4,7 +4,7 @@ Imports System.Diagnostics
 Imports System.Threading
 Imports FFmpegFreeUI.Ext.PluginSdk
 
-Friend Module Ext编码队列右键菜单宿主_v2
+Friend Module Ext编码队列右键菜单宿主
     Private ReadOnly 注册锁 As New Object
     Private ReadOnly 注册列表 As New List(Of 菜单注册)
 

@@ -12,7 +12,7 @@ Friend Interface IExt参数面板状态接收器_v2
 End Interface
 
 ''' <summary>Ext API v2.4 的页面入口和编码队列工具栏扩展实现。</summary>
-Friend Module Ext插件页面与工具栏宿主_v2
+Friend Module Ext插件页面与工具栏宿主
     Private ReadOnly 同步锁 As New Object
     Private ReadOnly 页面目标表 As New Dictionary(Of String, 已注册页面目标)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly 工具栏目标表 As New Dictionary(Of String, 已注册工具栏目标)(StringComparer.OrdinalIgnoreCase)
@@ -237,7 +237,7 @@ Friend Module Ext插件页面与工具栏宿主_v2
                 target.Applied.Add(key, applied)
             End SyncLock
             If target.ParameterSurface IsNot Nothing Then
-                Ext插件扩展宿主_v2.注册布局页面状态上下文(target.ParameterSurface, context)
+                Ext插件扩展宿主.注册布局页面状态上下文(target.ParameterSurface, context)
                 stateRegistered = True
             End If
             重排页面扩展(target, Nothing)
@@ -247,7 +247,7 @@ Friend Module Ext插件页面与工具栏宿主_v2
                     target.Applied.Remove(key)
                 End SyncLock
                 If stateRegistered Then
-                    Ext插件扩展宿主_v2.注销布局页面状态上下文(target.ParameterSurface, context)
+                    Ext插件扩展宿主.注销布局页面状态上下文(target.ParameterSurface, context)
                 End If
                 target.TabList.Items.Remove(applied.Page)
                 清理页面扩展(applied)
@@ -319,7 +319,7 @@ Friend Module Ext插件页面与工具栏宿主_v2
         If removal Is Nothing OrElse target Is Nothing Then Exit Sub
 
         If target.ParameterSurface IsNot Nothing Then
-            Ext插件扩展宿主_v2.注销布局页面状态上下文(target.ParameterSurface, removal.Context)
+            Ext插件扩展宿主.注销布局页面状态上下文(target.ParameterSurface, removal.Context)
         End If
         在控件线程执行(
             target.TabList,
@@ -537,7 +537,7 @@ Friend Module Ext插件页面与工具栏宿主_v2
         End SyncLock
         For Each item In applied
             If target.ParameterSurface IsNot Nothing Then
-                Ext插件扩展宿主_v2.注销布局页面状态上下文(target.ParameterSurface, item.Context)
+                Ext插件扩展宿主.注销布局页面状态上下文(target.ParameterSurface, item.Context)
             End If
             清理页面扩展(item)
             item.Control?.Dispose()
@@ -689,15 +689,15 @@ Friend Module Ext插件页面与工具栏宿主_v2
         Public Property StateJson As String Implements IExtPluginPageContext.StateJson
             Get
                 If SupportsPresetState Then
-                    Return Ext插件扩展宿主_v2.读取布局页面状态(_target.ParameterSurface, PluginId)
+                    Return Ext插件扩展宿主.读取布局页面状态(_target.ParameterSurface, PluginId)
                 End If
                 Return _sessionStateJson
             End Get
             Set(value As String)
                 If SupportsPresetState Then
-                    Ext插件扩展宿主_v2.写入布局页面状态(_target.ParameterSurface, PluginId, value)
+                    Ext插件扩展宿主.写入布局页面状态(_target.ParameterSurface, PluginId, value)
                 Else
-                    _sessionStateJson = Ext插件扩展宿主_v2.规范化布局状态Json(value)
+                    _sessionStateJson = Ext插件扩展宿主.规范化布局状态Json(value)
                 End If
             End Set
         End Property
@@ -783,12 +783,12 @@ Friend NotInheritable Class Ext插件页面入口注册表_v2
 
     Public ReadOnly Property AvailableTargets As IReadOnlyCollection(Of ExtPluginPageTargetDescriptor) Implements IExtPluginPageEntryRegistry.AvailableTargets
         Get
-            Return Ext插件页面与工具栏宿主_v2.获取页面目标()
+            Return Ext插件页面与工具栏宿主.获取页面目标()
         End Get
     End Property
 
     Public Function RegisterPage(extension As ExtPluginPageExtension) As IDisposable Implements IExtPluginPageEntryRegistry.RegisterPage
-        Dim registration = Ext插件页面与工具栏宿主_v2.注册页面扩展(_pluginId, extension)
+        Dim registration = Ext插件页面与工具栏宿主.注册页面扩展(_pluginId, extension)
         _track.Invoke(registration)
         Return registration
     End Function
@@ -807,12 +807,12 @@ Friend NotInheritable Class Ext编码队列工具栏注册表_v2
 
     Public ReadOnly Property AvailableTargets As IReadOnlyCollection(Of ExtPluginToolbarTargetDescriptor) Implements IExtPluginEncodingQueueToolbarRegistry.AvailableTargets
         Get
-            Return Ext插件页面与工具栏宿主_v2.获取工具栏目标()
+            Return Ext插件页面与工具栏宿主.获取工具栏目标()
         End Get
     End Property
 
     Public Function RegisterControl(extension As ExtPluginToolbarControlExtension) As IDisposable Implements IExtPluginEncodingQueueToolbarRegistry.RegisterControl
-        Dim registration = Ext插件页面与工具栏宿主_v2.注册工具栏扩展(_pluginId, extension)
+        Dim registration = Ext插件页面与工具栏宿主.注册工具栏扩展(_pluginId, extension)
         _track.Invoke(registration)
         Return registration
     End Function

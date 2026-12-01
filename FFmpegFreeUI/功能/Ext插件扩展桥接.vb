@@ -256,7 +256,7 @@ End Class
 Friend Module Ext插件扩展桥接_v2
     Private Const SDK文件名 As String = "FFmpegFreeUI.Ext.PluginSdk.dll"
     Private Const 宿主文件名 As String = "FFmpegFreeUI.Ext.PluginHost.dll"
-    Private Const 宿主类型名 As String = "FFmpegFreeUI.Ext插件扩展宿主_v2"
+    Private Const 宿主类型名 As String = "FFmpegFreeUI.Ext插件扩展宿主"
     Private ReadOnly SDK最低版本 As New Version(2, 2, 0)
     Private ReadOnly 宿主最低版本 As New Version(2, 2, 0)
 
