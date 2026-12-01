@@ -14,6 +14,8 @@ internal static partial class Program
     private static async Task<int> MainAsync(string[] args)
     {
         if (args.Length == 2 && args[0] == "--plugin-load-fixture") return RunPluginLoadFixture(args[1]);
+        if (args is ["--plugin-manager-fixture", "enabled" or "disabled"]) return RunPluginManagerFixture(args[1] == "enabled");
+        if (args is ["--plugin-install-fixture", var pluginSource]) return RunPluginInstallFixture(pluginSource);
         if (args.FirstOrDefault() == "--agent-args-fixture")
         {
             Console.WriteLine(JsonSerializer.Serialize(args.Skip(1)));

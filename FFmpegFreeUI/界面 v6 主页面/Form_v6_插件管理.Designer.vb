@@ -297,7 +297,7 @@ Partial Class Form_v6_插件管理
         L_空状态说明.Name = "L_空状态说明"
         L_空状态说明.Size = New Size(647, 38)
         L_空状态说明.TabIndex = 1
-        L_空状态说明.Text = "将 *.3fui.dll 拖放到本页，或放入插件目录后刷新。"
+        L_空状态说明.Text = "拖放 *.3fui.dll 到本页安装。手动放入目录的插件需在此启用。"
         L_空状态说明.TextAlign = LakeUI.HtmlColorLabel.TextAlignEnum.Center
         '
         ' L_插件目录路径

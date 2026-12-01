@@ -165,6 +165,8 @@ Plugin\
 注意：
 
 - FFmpegFreeUI 只从 `Plugin` 目录发现文件名匹配 `*.3fui.dll` 的入口程序集。
+- 手动复制到 `Plugin` 的新插件默认禁用。打开插件管理页刷新，选中插件后点击「启用插件」，重启后加载。拖放到管理页新装的插件默认启用，替换已有插件时沿用原来的启用状态。
+- 第一次启用或安装会启用的插件时会显示安全提示，确认后继续操作。插件拥有与 FFmpegFreeUI 相同的系统访问权限，请自行判断来源，只使用信任的开发者发布的插件。
 - `PluginHost` 和 `PluginSdk` 必须放在程序根目录，不要放进 `Plugin`。
 - 插件自己的托管依赖可以放在 `Plugin`；不要复制另一份 SDK、PluginHost、LakeUI 或宿主自带依赖。
 - 根目录缺少 `FFmpegFreeUI.Ext.PluginSdk.dll` 或 `FFmpegFreeUI.Ext.PluginHost.dll` 时，Ext Plugin API v2 会安全禁用；组件版本不兼容或初始化失败时同样禁用。

@@ -27,7 +27,7 @@ Public NotInheritable Class 插件信息_v6
     Public Property ExtAPI最低版本 As String = ""
     Public Property Ext插件标识 As New List(Of String)
     Public Property Ext设置页插件标识 As New List(Of String)
-    Public Property 已启用 As Boolean = True
+    Public Property 已启用 As Boolean
     Public Property 处理顺序 As Integer
     Public Property 启动时已启用 As Boolean
     Public Property 已加载 As Boolean
@@ -76,6 +76,7 @@ Public NotInheritable Class 插件安装结果_v6
     Public ReadOnly Property 已跳过文件 As New List(Of String)
     Public ReadOnly Property 无效文件 As New List(Of String)
     Public ReadOnly Property 错误 As New List(Of String)
+    Friend Property 已取消 As Boolean
 
     Public ReadOnly Property 有变更 As Boolean
         Get
@@ -85,7 +86,7 @@ Public NotInheritable Class 插件安装结果_v6
 End Class
 
 Friend NotInheritable Class 插件管理配置项_v6
-    Public Property Enabled As Boolean = True
+    Public Property Enabled As Boolean
     Public Property Order As Integer
 End Class
 
@@ -195,7 +196,12 @@ Public Class 插件管理
     End Function
 
     Public Shared Function 安装插件文件(filePaths As IEnumerable(Of String), replaceExisting As Boolean) As 插件安装结果_v6
+        Return 安装插件文件(filePaths, replaceExisting, Nothing)
+    End Function
+
+    Friend Shared Function 安装插件文件(filePaths As IEnumerable(Of String), replaceExisting As Boolean, 确认启用 As Func(Of Boolean)) As 插件安装结果_v6
         If filePaths Is Nothing Then Throw New ArgumentNullException(NameOf(filePaths))
+        确保读取配置()
 
         Dim result As New 插件安装结果_v6
         Dim sources = filePaths.
@@ -205,6 +211,7 @@ Public Class 插件管理
             Select(Function(group) group.Last()).
             ToList()
 
+        Dim filesToInstall As New List(Of (SourcePath As String, TargetPath As String, FileName As String, Replacing As Boolean))
         For Each source In sources
             Dim displayName = Path.GetFileName(source)
             Try
@@ -217,7 +224,6 @@ Public Class 插件管理
                     Continue For
                 End If
 
-                Directory.CreateDirectory(插件文件夹路径)
                 Dim sourcePath = Path.GetFullPath(source)
                 Dim targetPath = Path.GetFullPath(Path.Combine(插件文件夹路径, displayName))
                 If String.Equals(sourcePath, targetPath, StringComparison.OrdinalIgnoreCase) Then
@@ -225,27 +231,73 @@ Public Class 插件管理
                     Continue For
                 End If
 
-                If File.Exists(targetPath) Then
-                    If Not replaceExisting Then
-                        result.已跳过文件.Add(displayName)
-                        Continue For
-                    End If
-
-                    ' 已加载的 .NET 程序集在 Windows 下不能安全覆盖，先暂存并在下次加载插件前替换。
-                    Directory.CreateDirectory(待安装文件夹路径)
-                    File.Copy(sourcePath, Path.Combine(待安装文件夹路径, displayName), overwrite:=True)
-                    result.待重启替换文件.Add(displayName)
-                Else
-                    File.Copy(sourcePath, targetPath, overwrite:=False)
-                    result.已安装文件.Add(displayName)
+                Dim replacing = File.Exists(targetPath)
+                If replacing AndAlso Not replaceExisting Then
+                    result.已跳过文件.Add(displayName)
+                    Continue For
                 End If
+                filesToInstall.Add((sourcePath, targetPath, displayName, replacing))
             Catch ex As Exception
                 result.错误.Add($"{If(String.IsNullOrWhiteSpace(displayName), source, displayName)}：{ex.Message}")
             End Try
         Next
 
+        If 确认启用 IsNot Nothing Then
+            Dim 会启用插件 As Boolean
+            SyncLock 插件状态锁
+                会启用插件 = filesToInstall.Any(
+                    Function(item)
+                        If Not item.Replacing Then Return True
+                        Dim setting As 插件管理配置项_v6 = Nothing
+                        Return 当前配置.Plugins.TryGetValue(item.FileName, setting) AndAlso setting.Enabled
+                    End Function)
+            End SyncLock
+            If 会启用插件 AndAlso Not 确认启用() Then
+                result.已取消 = True
+                Return result
+            End If
+        End If
+
+        For Each item In filesToInstall
+            Try
+                Directory.CreateDirectory(插件文件夹路径)
+                If item.Replacing Then
+                    ' 已加载的 .NET 程序集在 Windows 下不能安全覆盖，先暂存并在下次加载插件前替换。
+                    Directory.CreateDirectory(待安装文件夹路径)
+                    File.Copy(item.SourcePath, Path.Combine(待安装文件夹路径, item.FileName), overwrite:=True)
+                    result.待重启替换文件.Add(item.FileName)
+                Else
+                    安装并启用新插件(item.SourcePath, item.TargetPath)
+                    result.已安装文件.Add(item.FileName)
+                End If
+            Catch ex As Exception
+                result.错误.Add($"{item.FileName}：{ex.Message}")
+            End Try
+        Next
+
         Return result
     End Function
+
+    Private Shared Sub 安装并启用新插件(sourcePath As String, targetPath As String)
+        Dim key = Path.GetFileName(targetPath)
+        SyncLock 插件状态锁
+            Dim previous As 插件管理配置项_v6 = Nothing
+            当前配置.Plugins.TryGetValue(key, previous)
+            Dim order = If(previous?.Order, 获取新插件处理顺序())
+
+            File.Copy(sourcePath, targetPath, overwrite:=False)
+            Try
+                保存插件启用配置(key, True, order)
+            Catch saveError As Exception
+                Try
+                    File.Delete(targetPath)
+                Catch cleanupError As Exception
+                    Throw New IOException($"保存插件状态失败：{saveError.Message}{Environment.NewLine}移除新复制的插件失败：{cleanupError.Message}", saveError)
+                End Try
+                Throw
+            End Try
+        End SyncLock
+    End Sub
 
     Private Shared Function 应用待安装插件() As List(Of String)
         Dim errors As New List(Of String)
@@ -308,19 +360,28 @@ Public Class 插件管理
         SyncLock 插件状态锁
             Dim info As 插件信息_v6 = Nothing
             If Not 插件目录.TryGetValue(key, info) Then Throw New FileNotFoundException("插件文件已经不存在", key)
+            保存插件启用配置(key, enabled, info.处理顺序)
             info.已启用 = enabled
-
-            Dim setting As 插件管理配置项_v6 = Nothing
-            If Not 当前配置.Plugins.TryGetValue(key, setting) Then
-                setting = New 插件管理配置项_v6 With {.Order = info.处理顺序}
-                当前配置.Plugins(key) = setting
-            End If
-            setting.Enabled = enabled
             更新插件状态文本(info)
         End SyncLock
 
-        保存配置()
         通知插件列表变化()
+    End Sub
+
+    Private Shared Sub 保存插件启用配置(key As String, enabled As Boolean, order As Integer)
+        Dim previous As 插件管理配置项_v6 = Nothing
+        当前配置.Plugins.TryGetValue(key, previous)
+        当前配置.Plugins(key) = New 插件管理配置项_v6 With {.Enabled = enabled, .Order = order}
+        Try
+            保存配置()
+        Catch
+            If previous Is Nothing Then
+                当前配置.Plugins.Remove(key)
+            Else
+                当前配置.Plugins(key) = previous
+            End If
+            Throw
+        End Try
     End Sub
 
     Public Shared Sub 保存插件处理顺序(按顺序排列的插件键 As IEnumerable(Of String))
@@ -458,6 +519,11 @@ Public Class 插件管理
         Return page
     End Function
 
+    Private Shared Function 获取新插件处理顺序() As Integer
+        If Not 当前配置.OrderConfigured OrElse 当前配置.Plugins.Count = 0 Then Return 0
+        Return 当前配置.Plugins.Values.Max(Function(item) item.Order) + 100
+    End Function
+
     Private Shared Sub 扫描插件目录(作为启动扫描 As Boolean)
         确保读取配置()
 
@@ -477,16 +543,13 @@ Public Class 插件管理
         Dim scanned = files.Select(Function(file) 读取插件元数据(file)).ToList()
         Dim configChanged As Boolean
         SyncLock 插件状态锁
-            Dim nextOrder = If(当前配置.Plugins.Count = 0, 0, 当前配置.Plugins.Values.Max(Function(item) item.Order) + 100)
+            Dim nextOrder = 获取新插件处理顺序()
             Dim merged As New Dictionary(Of String, 插件信息_v6)(StringComparer.OrdinalIgnoreCase)
 
             For Each info In scanned
                 Dim setting As 插件管理配置项_v6 = Nothing
                 If Not 当前配置.Plugins.TryGetValue(info.插件键, setting) Then
-                    setting = New 插件管理配置项_v6 With {
-                        .Enabled = True,
-                        .Order = If(当前配置.OrderConfigured, nextOrder, 0)
-                    }
+                    setting = New 插件管理配置项_v6 With {.Order = nextOrder}
                     If 当前配置.OrderConfigured Then nextOrder += 100
                     当前配置.Plugins(info.插件键) = setting
                     configChanged = True
@@ -559,53 +622,44 @@ Public Class 插件管理
     Private Shared Sub 确保读取配置()
         SyncLock 插件状态锁
             If 配置已读取 Then Exit Sub
-            配置已读取 = True
-        End SyncLock
 
-        Dim loaded As New 插件管理配置文件_v6
-        Dim loadError = ""
-        If File.Exists(配置文件路径) Then
-            Try
-                loaded = JsonSerializer.Deserialize(Of 插件管理配置文件_v6)(File.ReadAllText(配置文件路径, Encoding.UTF8), 配置序列化选项)
-                If loaded Is Nothing Then loaded = New 插件管理配置文件_v6
-            Catch ex As Exception
-                loaded = New 插件管理配置文件_v6
+            Dim loaded As New 插件管理配置文件_v6
+            Dim loadError = ""
+            If File.Exists(配置文件路径) Then
                 Try
-                    Dim backupPath = 配置文件路径 & $".invalid-{DateTime.Now:yyyyMMdd-HHmmss}"
-                    File.Copy(配置文件路径, backupPath, overwrite:=False)
-                    loadError = $"读取 ExtPluginManager.json 失败，原文件已备份为 {Path.GetFileName(backupPath)}：{ex.Message}"
-                Catch
-                    loadError = $"读取 ExtPluginManager.json 失败，已暂时使用默认配置：{ex.Message}"
+                    loaded = JsonSerializer.Deserialize(Of 插件管理配置文件_v6)(File.ReadAllText(配置文件路径, Encoding.UTF8), 配置序列化选项)
+                    If loaded Is Nothing Then loaded = New 插件管理配置文件_v6
+                Catch ex As Exception
+                    loaded = New 插件管理配置文件_v6
+                    Try
+                        Dim backupPath = 配置文件路径 & $".invalid-{DateTime.Now:yyyyMMdd-HHmmss}"
+                        File.Copy(配置文件路径, backupPath, overwrite:=False)
+                        loadError = $"读取 ExtPluginManager.json 失败，原文件已备份为 {Path.GetFileName(backupPath)}：{ex.Message}"
+                    Catch
+                        loadError = $"读取 ExtPluginManager.json 失败，已暂时使用默认配置：{ex.Message}"
+                    End Try
                 End Try
-            End Try
-        End If
+            End If
 
-        Dim normalized As New Dictionary(Of String, 插件管理配置项_v6)(StringComparer.OrdinalIgnoreCase)
-        If loaded.Plugins IsNot Nothing Then
-            For Each pair In loaded.Plugins
-                If Not String.IsNullOrWhiteSpace(pair.Key) AndAlso pair.Value IsNot Nothing Then normalized(pair.Key.Trim()) = pair.Value
-            Next
-        End If
-        loaded.Version = 1
-        loaded.Plugins = normalized
+            Dim normalized As New Dictionary(Of String, 插件管理配置项_v6)(StringComparer.OrdinalIgnoreCase)
+            If loaded.Plugins IsNot Nothing Then
+                For Each pair In loaded.Plugins
+                    If Not String.IsNullOrWhiteSpace(pair.Key) AndAlso pair.Value IsNot Nothing Then normalized(pair.Key.Trim()) = pair.Value
+                Next
+            End If
+            loaded.Version = 1
+            loaded.Plugins = normalized
 
-        SyncLock 插件状态锁
             当前配置 = loaded
             配置错误 = loadError
+            配置已读取 = True
         End SyncLock
     End Sub
 
     Private Shared Sub 保存配置()
-        Dim json As String
         SyncLock 插件状态锁
-            json = JsonSerializer.Serialize(当前配置, 配置序列化选项)
-        End SyncLock
-
-        Directory.CreateDirectory(插件文件夹路径)
-        Dim temporaryPath = 配置文件路径 & ".tmp"
-        File.WriteAllText(temporaryPath, json, New UTF8Encoding(encoderShouldEmitUTF8Identifier:=False))
-        File.Move(temporaryPath, 配置文件路径, overwrite:=True)
-        SyncLock 插件状态锁
+            Dim json = JsonSerializer.Serialize(当前配置, 配置序列化选项)
+            原子文件写入_v6.写入文本(配置文件路径, json)
             配置错误 = ""
         End SyncLock
     End Sub

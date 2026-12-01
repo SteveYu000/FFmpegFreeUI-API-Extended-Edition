@@ -73,24 +73,42 @@ internal static partial class Program
             var start = new ProcessStartInfo(Path.Combine(isolated, "FFmpegFreeUI.RegressionTests.exe"))
             {
                 UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = isolated,
-                ArgumentList = { "--plugin-load-fixture", plugin }
+                RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = isolated
             };
             start.Environment["FFUI_LOADER_REQUIRE_SDK"] = mode == "required-sdk-missing" ? "1" : "0";
             start.Environment["FFUI_LOADER_FAIL_EXT"] = mode == "ext-initialize-fails" ? "1" : "0";
             start.Environment["FFUI_LOADER_SHOW_PAGE"] = "0";
             start.Environment["FFUI_LOADER_MENUS"] = mode is "complete" or "ext-initialize-fails" ? "1" : "0";
-            using var process = Process.Start(start)!;
-            var output = process.StandardOutput.ReadToEndAsync();
-            var errors = process.StandardError.ReadToEndAsync();
-            try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30)); }
-            catch { if (!process.HasExited) process.Kill(entireProcessTree: true); throw; }
-            var result = await output;
-            Check(process.ExitCode == 0, "Isolated plugin loader fixture failed: " + await errors + result);
-            Console.WriteLine("PASS: plugin loader " + mode + ": " + result.Trim());
-            using var json = JsonDocument.Parse(result);
-            var data = json.RootElement;
-            checks += data.GetProperty("FeatureChecks").GetInt32();
+            if (mode is "none" or "complete" or "invalid-metadata")
+            {
+                var pluginDirectory = Path.GetDirectoryName(plugin)!;
+                var configuration = Path.Combine(pluginDirectory, "ExtPluginManager.json");
+                if (mode == "complete")
+                    File.WriteAllText(configuration, """{"Plugins":{"LoaderFixture.3fui.dll":{"Order":100}}}""");
+                if (mode == "invalid-metadata")
+                    File.WriteAllText(configuration, "{invalid");
+
+                // Each manager toggles the setting before closing. The next process reads the saved choice.
+                foreach (var state in new[] { "disabled", "enabled", "disabled" })
+                {
+                    var startup = await RunIsolatedPluginFixture(start, mode, "--plugin-manager-fixture", state);
+                    Check((startup.GetProperty("MetadataError").GetString()!.Length > 0) == (mode == "invalid-metadata"),
+                        $"Expected manifest result at {state} startup in {mode}");
+                }
+                if (mode == "invalid-metadata")
+                    Check(Directory.EnumerateFiles(pluginDirectory, "ExtPluginManager.json.invalid-*").Any(),
+                        "A corrupt manager configuration is backed up and plugins start disabled");
+                if (mode == "complete")
+                {
+                    var source = Path.Combine(isolated, Path.GetFileName(plugin));
+                    File.Move(plugin, source);
+                    File.Delete(configuration);
+                    await RunIsolatedPluginFixture(start, mode, "--plugin-install-fixture", source);
+                    await RunIsolatedPluginFixture(start, mode, "--plugin-manager-fixture", "enabled");
+                }
+            }
+
+            var data = await RunIsolatedPluginFixture(start, mode, "--plugin-load-fixture", plugin);
             Check(!data.GetProperty("LoadedDuringScan").GetBoolean(), "Metadata scan must not load the plugin assembly");
             Check((data.GetProperty("MetadataError").GetString()?.Length > 0) == (mode == "invalid-metadata"),
                 "Only the corrupt manifest should report an error: " + mode);
@@ -101,7 +119,7 @@ internal static partial class Program
             if (mode == "required-sdk-missing")
             {
                 Check(!data.GetProperty("Loaded").GetBoolean(), "A genuinely required missing dependency must not be reported as loaded");
-                Check(data.GetProperty("ErrorType").GetString() == nameof(FileNotFoundException), "Report the real dependency error: " + result);
+                Check(data.GetProperty("ErrorType").GetString() == nameof(FileNotFoundException), "Report the real dependency error: " + data);
                 Check(events.Contains("entry:official"), "The official entry must actually run before its dependency failure");
             }
             else if (mode == "ext-initialize-fails")
@@ -111,7 +129,7 @@ internal static partial class Program
             }
             else
             {
-                Check(data.GetProperty("Loaded").GetBoolean(), "Plugin must load in " + mode + ": " + result);
+                Check(data.GetProperty("Loaded").GetBoolean(), "Plugin must load in " + mode + ": " + data);
                 Check(data.GetProperty("Status").GetString() == "已加载", "Manager status must reflect successful loading");
                 Check(events.Last() == (mode == "complete" ? "entry:ext" : "entry:official"), "Correct entry mode and initialization order: " + mode);
                 Check(events.Any(x => x.StartsWith("ext.initialize:", StringComparison.Ordinal)) == (mode == "complete"), "Ext initialization runs only when available");
@@ -119,6 +137,24 @@ internal static partial class Program
                     Check(!data.GetProperty("SdkLoaded").GetBoolean(), "Official fallback must not resolve unrelated SDK types");
             }
         }
+    }
+
+    private static async Task<JsonElement> RunIsolatedPluginFixture(ProcessStartInfo start, string mode, string command, string argument)
+    {
+        start.ArgumentList.Clear();
+        start.ArgumentList.Add(command);
+        start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30)); }
+        catch { if (!process.HasExited) process.Kill(entireProcessTree: true); throw; }
+        var result = await output;
+        Check(process.ExitCode == 0, $"Isolated plugin fixture failed ({mode}, {command}, {argument}): " + await errors + result);
+        Console.WriteLine("PASS: plugin loader " + mode + ": " + result.Trim());
+        using var json = JsonDocument.Parse(result);
+        checks += json.RootElement.GetProperty("FeatureChecks").GetInt32();
+        return json.RootElement.Clone();
     }
 
     private static int RunPluginLoadFixture(string pluginPath)

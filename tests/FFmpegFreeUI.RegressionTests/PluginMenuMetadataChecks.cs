@@ -1,9 +1,106 @@
 using System.Reflection;
+using System.Text.Json;
 using FFmpegFreeUI;
 using LakeUI;
 
 internal static partial class Program
 {
+    private static int RunPluginManagerFixture(bool enabled)
+    {
+        const string fixtureName = "FFmpegFreeUI.PluginLoadFixture";
+        var domain = AppDomain.CurrentDomain;
+        var assemblyLoads = 0;
+        void ObserveLoad(object? sender, AssemblyLoadEventArgs args)
+        {
+            if (args.LoadedAssembly.GetName().Name == fixtureName) Interlocked.Increment(ref assemblyLoads);
+        }
+
+        domain.AssemblyLoad += ObserveLoad;
+        try
+        {
+            var pluginPath = Path.Combine(插件管理.插件文件夹路径, "LoaderFixture.3fui.dll");
+            Check(Directory.EnumerateFiles(插件管理.插件文件夹路径, "*.3fui.dll").SequenceEqual([pluginPath], StringComparer.OrdinalIgnoreCase),
+                "Run manager startup with only the isolated test plugin");
+            Check(!domain.GetAssemblies().Any(x => x.GetName().Name == fixtureName), "Start with a fresh plugin load context");
+            插件管理.启动时加载插件();
+            var startup = 插件管理.获取插件列表().Single();
+            Check(startup.启动时已启用 == enabled && startup.已启用 == enabled && startup.已加载 == enabled &&
+                startup.加载错误.Length == 0 && startup.加载状态 == (enabled ? "已加载" : "已禁用"),
+                "Public startup honors the persisted plugin setting: " + startup.加载错误);
+            Check((Volatile.Read(ref assemblyLoads) > 0) == enabled, "Observe the fixture load only on enabled startup");
+            var loadedFixture = domain.GetAssemblies().SingleOrDefault(x => x.GetName().Name == fixtureName);
+            Check(string.Equals(loadedFixture?.Location, enabled ? pluginPath : null, StringComparison.OrdinalIgnoreCase),
+                "Only the enabled process loads the fixture from its isolated plugin directory");
+
+            using var page = new Form_v6_插件管理();
+            var detail = page.Controls.Find("详情视图", true).Single();
+            // Count link requests at the view boundary so a regression cannot open the user's browser.
+            var linkEvent = detail.GetType().GetEvent("链接点击")!;
+            var openLink = page.GetType().GetMethod("详情视图_链接点击", PrivateInstance)!;
+            linkEvent.RemoveEventHandler(detail, openLink.CreateDelegate(linkEvent.EventHandlerType!, page));
+            var linkRequests = 0;
+            Action<Uri> observeLink = _ => linkRequests++;
+            linkEvent.AddEventHandler(detail, observeLink.Method.CreateDelegate(linkEvent.EventHandlerType!, observeLink.Target));
+            Invoke(page, "刷新列表", true);
+            var refreshed = 插件管理.获取插件列表().Single();
+            Check(refreshed.程序集名称 == fixtureName && refreshed.接口类型 == 插件接口类型_v6.官方与Ext &&
+                refreshed.加载状态 == startup.加载状态 && refreshed.已加载 == enabled &&
+                refreshed.元数据错误 == startup.元数据错误, "Refreshing the manager preserves the startup state and metadata result");
+            TestEmbeddedPluginMetadata(refreshed);
+            Check(detail.TabStop == (refreshed.元数据错误.Length == 0), "The fixture detail exposes its parsed links when available");
+
+            插件管理.设置插件启用状态(refreshed.插件键, !enabled);
+            var pending = 插件管理.获取插件列表().Single();
+            Check(pending.等待重启 && pending.已启用 != enabled && pending.已加载 == enabled,
+                "A settings change takes effect on restart and preserves the current load state");
+            Check((Volatile.Read(ref assemblyLoads) > 0) == enabled && linkRequests == 0,
+                "Refreshing details and changing the pending setting do not load a disabled assembly or activate its links");
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                FeatureChecks = checks, Status = startup.加载状态, AssemblyLoads = assemblyLoads,
+                LinkRequests = linkRequests, MetadataError = refreshed.元数据错误,
+                HostPath = typeof(插件管理).Assembly.Location, PluginPath = refreshed.文件路径
+            }));
+            return 0;
+        }
+        finally { domain.AssemblyLoad -= ObserveLoad; }
+    }
+
+    private static int RunPluginInstallFixture(string source)
+    {
+        插件管理.启动时加载插件();
+        var pluginDirectory = 插件管理.插件文件夹路径;
+        var target = Path.Combine(pluginDirectory, Path.GetFileName(source));
+        var configuration = Path.Combine(pluginDirectory, "ExtPluginManager.json");
+
+        var installWithConfirmation = typeof(插件管理).GetMethod("安装插件文件", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var confirmations = 0;
+        Func<bool> cancel = () => { confirmations++; return false; };
+        var cancelled = (插件安装结果_v6)installWithConfirmation.Invoke(null, [new[] { source }, false, cancel])!;
+        Check(confirmations == 1 && !cancelled.有变更 && !File.Exists(target) && !File.Exists(configuration),
+            "Declining the first enable prompt leaves the plugin and its settings untouched");
+
+        Directory.CreateDirectory(configuration);
+        var failed = 插件管理.安装插件文件([source], replaceExisting: false);
+        Check(!failed.有变更 && failed.错误.Count == 1 && !File.Exists(target),
+            "An installation with a failed configuration write removes the new copy");
+        Directory.Delete(configuration);
+
+        var installed = 插件管理.安装插件文件([source], replaceExisting: false);
+        Check(installed.已安装文件.SequenceEqual([Path.GetFileName(target)]) && installed.错误.Count == 0,
+            "Installing through the plugin manager copies the plugin");
+        插件管理.刷新插件目录();
+        var pending = 插件管理.获取插件列表().Single();
+        Check(pending.已启用 && !pending.已加载 && pending.等待重启,
+            "A managed installation is enabled and takes effect on restart");
+        using var saved = JsonDocument.Parse(File.ReadAllText(configuration));
+        Check(saved.RootElement.GetProperty("Plugins").GetProperty(pending.插件键).GetProperty("Enabled").GetBoolean(),
+            "A managed installation persists the enabled setting before restarting");
+
+        Console.WriteLine(JsonSerializer.Serialize(new { FeatureChecks = checks, pending.加载状态 }));
+        return 0;
+    }
+
     private static void TestEmbeddedPluginMetadata(插件信息_v6 info)
     {
         var metadata = typeof(插件信息_v6).GetProperty("扩展元数据", PrivateInstance)!.GetValue(info);

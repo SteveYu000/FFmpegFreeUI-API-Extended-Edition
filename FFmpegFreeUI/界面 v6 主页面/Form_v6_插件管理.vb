@@ -316,7 +316,7 @@ Public Class Form_v6_插件管理
             If Not String.IsNullOrWhiteSpace(emptyStateConfigError) Then
                 设置详情消息(emptyData, "配置异常", emptyStateConfigError, True)
             ElseIf 快照.Count = 0 Then
-                设置详情消息(emptyData, "安装插件", "将 *.3fui.dll 拖放到本页，或放入左侧所示目录后刷新。", False)
+                设置详情消息(emptyData, "安装插件", "拖放 *.3fui.dll 到本页安装并启用。手动放入目录后，刷新并启用插件。", False)
             Else
                 设置详情消息(emptyData, "使用提示", "从左侧选择插件后，可查看接口、版本和加载信息。", False)
             End If
@@ -483,13 +483,32 @@ Public Class Form_v6_插件管理
         End If
     End Sub
 
+    Private Shared Function 确认首次启用插件() As Boolean
+        Const 提示标识 As String = "PluginManager.FirstEnableSafety"
+        If 设置_v6.实例对象.不再提示列表.Contains(提示标识) Then Return True
+
+        Dim result = ExOverlayMsgBox(
+            FormMain_v6,
+            "请自行判断插件和下载来源的安全性，只安装和启用您信任的开发者发布的插件。" & Environment.NewLine & Environment.NewLine &
+            "插件和 FFmpegFreeUI 拥有相同的系统访问权限，可以读取、修改文件，访问网络或运行其他程序。恶意插件可能窃取数据、破坏文件或损害系统。",
+            {"我已了解，继续", "取消"},
+            "插件安全提示",
+            MsgBoxStyle.Exclamation,
+            1)
+        If result <> 0 Then Return False
+        设置_v6.保存不再提示选择(提示标识)
+        Return True
+    End Function
+
     Private Sub MB_切换启用_Click(sender As Object, e As EventArgs) Handles MB_切换启用.Click
         Dim plugin = 获取选中插件()
         If plugin Is Nothing Then Exit Sub
+        Dim enable = Not plugin.已启用
         Try
+            If enable AndAlso Not 确认首次启用插件() Then Exit Sub
             忽略管理器通知 = True
             Try
-                插件管理.设置插件启用状态(plugin.插件键, Not plugin.已启用)
+                插件管理.设置插件启用状态(plugin.插件键, enable)
             Finally
                 忽略管理器通知 = False
             End Try
@@ -555,7 +574,7 @@ Public Class Form_v6_插件管理
     Private Sub MB_刷新_Click(sender As Object, e As EventArgs) Handles MB_刷新.Click
         Try
             刷新列表(重新扫描:=True)
-            ExFloatingTip(UDLV_插件列表, "插件目录已刷新；新加入的插件将在重启后加载", 1800)
+            ExFloatingTip(UDLV_插件列表, "插件目录已刷新，手动放入的新插件需在此启用", 1800)
         Catch ex As Exception
             ExOverlayMsgBox(FormMain_v6, $"刷新插件目录失败：{ex.Message}", MsgBoxStyle.Critical, "插件管理")
         End Try
@@ -600,7 +619,7 @@ Public Class Form_v6_插件管理
         If Not files.Any(Function(file) 插件管理.是插件程序集文件(file)) Then Exit Sub
 
         Dim existing = files.
-            Where(Function(file) 插件管理.是插件程序集文件(file) AndAlso 是不同位置的已安装文件(file)).
+            Where(Function(source) 插件管理.是插件程序集文件(source) AndAlso File.Exists(source) AndAlso 是不同位置的已安装文件(source)).
             Select(Function(file) Path.GetFileName(file)).
             Distinct(StringComparer.OrdinalIgnoreCase).
             ToList()
@@ -619,7 +638,8 @@ Public Class Form_v6_插件管理
 
         Dim installResult As 插件安装结果_v6
         Try
-            installResult = 插件管理.安装插件文件(files, replaceExisting)
+            installResult = 插件管理.安装插件文件(files, replaceExisting, AddressOf 确认首次启用插件)
+            If installResult.已取消 Then Exit Sub
             If installResult.有变更 Then 刷新列表(重新扫描:=True)
         Catch ex As Exception
             ExOverlayMsgBox(FormMain_v6, $"安装插件失败：{ex.Message}", MsgBoxStyle.Critical, "插件管理")
@@ -630,7 +650,7 @@ Public Class Form_v6_插件管理
         If installResult.有变更 Then
             Dim choice = ExOverlayMsgBox(
                 FormMain_v6,
-                summary & Environment.NewLine & Environment.NewLine & "插件需要重启后才会加载，是否立即重启？",
+                summary & Environment.NewLine & Environment.NewLine & "重启后应用插件变更，是否立即重启？",
                 {"立即重启", "稍后"},
                 "插件已安装",
                 If(installResult.错误.Count > 0, MsgBoxStyle.Exclamation, MsgBoxStyle.Question),
@@ -659,7 +679,7 @@ Public Class Form_v6_插件管理
 
     Private Shared Function 创建安装结果摘要(result As 插件安装结果_v6) As String
         Dim parts As New List(Of String)
-        If result.已安装文件.Count > 0 Then parts.Add($"已复制 {result.已安装文件.Count} 个新插件：{文件名摘要(result.已安装文件)}")
+        If result.已安装文件.Count > 0 Then parts.Add($"已安装并启用 {result.已安装文件.Count} 个新插件：{文件名摘要(result.已安装文件)}")
         If result.待重启替换文件.Count > 0 Then parts.Add($"已暂存 {result.待重启替换文件.Count} 个插件更新：{文件名摘要(result.待重启替换文件)}")
         If result.已跳过文件.Count > 0 Then parts.Add($"已跳过 {result.已跳过文件.Count} 个已有文件：{文件名摘要(result.已跳过文件)}")
         If result.无效文件.Count > 0 Then parts.Add($"不是 *.3fui.dll，已忽略：{文件名摘要(result.无效文件)}")
