@@ -644,6 +644,10 @@ Public Class 编码任务_v6
                         追加日志($"[3FUI] 阶段 {stepItem.显示名称} 退出码 {exitCode}", 编码任务日志类别_v6.错误, stepItem, True, False)
                         编码队列_v6.标记任务出错()
                         失败后清理输出()
+                        If stepItem.阶段 <> 预设数据_v6.命令行阶段.FFprobe获取时长 AndAlso
+                           stepItem.使用宿主程序 Then
+                            编码队列新手提示_v6.提示FFmpeg错误退出(exitCode)
+                        End If
                         Exit While
                     End If
                     stepItem.状态 = 编码步骤状态_v6.已完成
@@ -790,6 +794,9 @@ Public Class 编码任务_v6
     End Sub
 
     Private Async Function 运行步骤Async(stepItem As 编码步骤_v6) As Task(Of Integer)
+        Const ERROR_FILE_NOT_FOUND As Integer = 2
+        Const ERROR_PATH_NOT_FOUND As Integer = 3
+
         SyncLock 状态锁
             If 手动停止 Then Return -1
         End SyncLock
@@ -799,16 +806,16 @@ Public Class 编码任务_v6
         Dim outputHandler As DataReceivedEventHandler = Nothing
         Dim errorHandler As DataReceivedEventHandler = Nothing
         Try
-            process.StartInfo.FileName = If(Not String.IsNullOrWhiteSpace(stepItem.进程文件名),
-                                            stepItem.进程文件名,
-                                            If(stepItem.阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长,
-                                               设置_v6.获取FFprobe进程文件名(),
-                                               设置_v6.获取FFmpeg进程文件名()))
+            Dim 是FFprobe = stepItem.阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长
+            Dim 宿主程序 = If(String.IsNullOrWhiteSpace(stepItem.进程文件名),
+                              If(是FFprobe, 设置_v6.获取FFprobe进程文件名(), 设置_v6.获取FFmpeg进程文件名()),
+                              Nothing)
+            process.StartInfo.FileName = If(宿主程序, stepItem.进程文件名)
             process.StartInfo.WorkingDirectory = If(Not String.IsNullOrWhiteSpace(stepItem.工作目录),
                                                     stepItem.工作目录,
                                                     设置_v6.获取有效工作目录())
             process.StartInfo.Arguments = If(Not stepItem.使用宿主FFmpeg参数包装 OrElse
-                                             stepItem.阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长 OrElse
+                                             是FFprobe OrElse
                                              设置_v6.实例对象.覆盖参数传递 = "",
                                              stepItem.命令行,
                                              设置_v6.实例对象.覆盖参数传递.Replace("<args>", stepItem.命令行))
@@ -848,10 +855,18 @@ Public Class 编码任务_v6
             AddHandler process.ErrorDataReceived, errorHandler
 
             追加日志($"[3FUI] 执行：{process.StartInfo.FileName} {process.StartInfo.Arguments}", 编码任务日志类别_v6.系统, stepItem, False, False)
+            stepItem.使用宿主程序 = Not stepItem.是插件步骤 AndAlso
+                String.Equals(process.StartInfo.FileName, 宿主程序, StringComparison.OrdinalIgnoreCase)
             ' Serialize launch and stop so a stop request cannot miss a not-yet-started process.
             SyncLock 状态锁
                 If 手动停止 Then Return -1
-                process.Start()
+                Try
+                    process.Start()
+                Catch ex As ComponentModel.Win32Exception When stepItem.使用宿主程序 AndAlso
+                    (ex.NativeErrorCode = ERROR_FILE_NOT_FOUND OrElse ex.NativeErrorCode = ERROR_PATH_NOT_FOUND)
+                    编码队列新手提示_v6.提示找不到程序(If(是FFprobe, "ffprobe", "ffmpeg"))
+                    Throw
+                End Try
                 当前进程 = process
                 processId = process.Id
                 恢复进程ID = processId
@@ -1257,4 +1272,5 @@ Public Class 编码步骤_v6
     Public Property 解析FFmpeg进度 As Boolean = True
     Public Property 状态 As 编码步骤状态_v6 = 编码步骤状态_v6.未处理
     Friend Property FFprobe时长 As String = ""
+    Friend Property 使用宿主程序 As Boolean
 End Class
