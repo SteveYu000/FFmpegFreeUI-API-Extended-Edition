@@ -36,7 +36,7 @@ Ext Plugin API v2 是可选组件。只有程序根目录同时存在 `FFmpegFre
 
 ### 插件管理与处理顺序
 
-官方和 Ext 插件均可嵌入 `plugin-metadata.json`。插件管理页从 DLL 读取描述、作者、联系人、下载 / 更新、反馈和源码链接，停用的插件也能查看。多个插件替换同一右键菜单项时，按管理页优先级使用第一个适用的替换。 [插件详情元数据](doc/Ext-Plugin-API-v2.zh-CN.md#plugin-metadata) · [右键菜单接口](doc/Ext-Plugin-API-v2.zh-CN.md#encoding-queue-context-menu)
+官方和 Ext 插件均可嵌入 `plugin-metadata.json`。插件管理页从 DLL 读取描述、作者、联系人、下载 / 更新、反馈和源码链接，停用的插件也能查看。多个插件替换同一右键菜单项时，按管理页优先级使用第一个适用的替换。 [插件详情元数据](doc/Ext-Plugin-API-v2.6.zh-CN.md#plugin-metadata) · [右键菜单接口](doc/Ext-Plugin-API-v2.6.zh-CN.md#encoding-queue-context-menu)
 
 主页面的“插件管理”可查看 `Plugin` 目录中的全部 `*.3fui.dll`、启用状态、官方/Ext/双接口类型、插件与程序集版本、Ext SDK 程序集引用版本、推断的最低 Ext API 版本及加载错误。Ext 插件还可以选择在详情卡片中注册设置齿轮，在插件管理页面内部显示自己的设置页。拖动列表或使用上移/下移即可设置插件优先级；同一官方队列事件及同一 Ext 处理阶段按列表从上到下串行进入插件，顺序修改对下一次调用立即生效。
 
@@ -46,11 +46,11 @@ Ext Plugin API v2 是可选组件。只有程序根目录同时存在 `FFmpegFre
 
 ### 开发文档与示例
 
-完整的接入方法、UI 锚点、处理阶段和可修改字段，请阅读 [Ext Plugin API v2 中文开发指南](doc/Ext-Plugin-API-v2.zh-CN.md)。
+完整的接入方法、需求选型、架构模型与各版本能力说明，请阅读 [Ext Plugin API v2 插件开发指南导航](doc/Ext-Plugin-API-v2.zh-CN.md)，或直接打开对应版本的独立指南：[v2.6（最新）](doc/Ext-Plugin-API-v2.6.zh-CN.md) · [v2.5](doc/Ext-Plugin-API-v2.5.zh-CN.md) · [v2.4](doc/Ext-Plugin-API-v2.4.zh-CN.md) · [v2.3](doc/Ext-Plugin-API-v2.3.zh-CN.md) · [v2.2](doc/Ext-Plugin-API-v2.2.zh-CN.md)。
 
 仓库同时提供 [C# v2.6 综合示例](Samples/FFmpegFreeUI.Ext.PluginApi.Sample) 和 [VB.NET v2.2 兼容基线示例](Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample)。C# 示例覆盖右键菜单、插件详情元数据、预设总览行、导航页面、编码队列工具栏控件、插件管理内设置页、动态参数控件、声明式参数和自定义命令步骤；两者分别以 SHA-256 与 VMAF 展示成功后处理。
 
-SDK 已发布到 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk)，独立插件推荐直接使用 `PackageReference`；源码引用和 DLL + XML 文档引用继续用于 SDK 联调与离线开发。`ExtDeployFFmpegFreeUIPlugin` MSBuild 目标可用一条命令完成插件还原、编译与依赖部署，具体配置见开发指南第 2、3、17 节。
+SDK 已发布到 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk)，独立插件推荐直接使用 `PackageReference`；源码引用和 DLL + XML 文档引用继续用于 SDK 联调与离线开发。`ExtDeployFFmpegFreeUIPlugin` MSBuild 目标可用一条命令完成插件还原、编译与依赖部署，具体配置见对应版本开发指南的第 2 节与第 4 节（v2.3 及以上支持 NuGet 与一键部署）。
 
 从源码构建主程序只需正常克隆仓库并执行 `dotnet restore`。
 

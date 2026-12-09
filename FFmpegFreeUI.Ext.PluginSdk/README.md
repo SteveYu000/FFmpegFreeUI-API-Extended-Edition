@@ -27,7 +27,7 @@ dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.6.0
 
 `PrivateAssets="all"` 避免 SDK 成为传递依赖，`ExcludeAssets="runtime"` 避免把 SDK 私有副本复制进插件输出。包内同时包含 XML API 文档和通过 `buildTransitive` 自动导入的一键部署目标。
 
-v2.6 的 `host.ContextMenus` 可以在编码队列列表的右键菜单中插入操作，或替换原生项的文字和点击行为。嵌入 `plugin-metadata.json` 可为插件详情提供描述、人员和联系链接。源码联调可以直接引用 SDK 项目或打本地包。 [完整开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.zh-CN.md)
+v2.6 的 `host.ContextMenus` 可以在编码队列列表的右键菜单中插入操作，或替换原生项的文字和点击行为。嵌入 `plugin-metadata.json` 可为插件详情提供描述、人员和联系链接。源码联调可以直接引用 SDK 项目或打本地包。 [v2.6 开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.6.zh-CN.md)
 
 可以为当前 PowerShell 会话配置 FFmpegFreeUI 根目录：
 
@@ -59,4 +59,4 @@ dotnet build -c Release -t:ExtDeployFFmpegFreeUIPlugin `
 
 目标会还原并编译插件，把 `*.3fui.dll`、可复制依赖以及 Debug 符号增量复制到 FFmpegFreeUI 的 `Plugin` 目录；不会清空该目录，也不会部署 SDK、PluginHost、主程序或 LakeUI 的私有副本。部署前请完全退出 FFmpegFreeUI，以免 DLL 被占用。
 
-完整开发环境、部署约定和 API 说明见 [Ext Plugin API v2 中文开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.zh-CN.md)。
+完整开发环境、部署约定与 v2.2～v2.6 分版本 API 开发指南见 [Ext Plugin API v2 开发指南导航](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.zh-CN.md)。
