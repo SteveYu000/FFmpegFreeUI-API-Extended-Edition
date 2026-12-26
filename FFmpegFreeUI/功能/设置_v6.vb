@@ -16,8 +16,11 @@ Public Class 设置_v6
     Public Property 图形DW字体缓存条目上限 As Integer = 3
     Public Property 图形DX背景穿透脏区策略 As Integer = 4
     Public Property 图形DX_SSAA缓存分桶粒度 As Integer = 1
+    Public Property 图形DX渲染任务后台并发 As Integer = 3
+    Public Property 图形DX12Atlas并行命令录制 As Integer = 0
 
     Public Property 图形动画帧率 As Integer = 60
+    Public Property 图形平滑滚动 As Boolean = True
 
     Public Property 图形DX_HDR启用 As Integer = 0
     Public Property 图形DX_HDR显示档位 As Integer = 2
@@ -36,14 +39,15 @@ Public Class 设置_v6
     Public Property 上次窗口高度 As Integer = 0
     Public Property 上次窗口最大化 As Boolean = False
     Public Property 启用性能计数器 As Integer = 0
+    Public Property 界面放大倍率 As Integer = 0
 
     Public Property 字体 As String = SystemFonts.DefaultFont.FontFamily.Name
 
     Public Property 指定处理器核心 As String = ""
     Public Property 自动同时运行任务数量选项 As Integer = 0
     Public Property 编码队列刷新速度 As Integer = 2
+    Public Property 启用编码队列自恢复 As Boolean = True
 
-    Public Property 工作目录 As String = ""
     Public Property 有任务时系统保持状态选项 As Integer = 0
     Public Property 提示音选项 As Integer = 0
     Public Property 自动开始任务选项 As Integer = 0
@@ -59,48 +63,35 @@ Public Class 设置_v6
     Public Property 覆盖参数传递 As String = ""
     Public Property 转译模式 As Boolean = False
 
-    Public Shared Function 获取FFmpeg进程文件名() As String
-        Dim custom = If(实例对象?.替代进程文件名, "").Trim()
-        Return 解析工作目录进程文件(If(custom <> "", custom, "ffmpeg.exe"))
+    Public Property FFmpeg自定义目录 As New List(Of String)
+    Public Property FFmpeg功能分配 As New Dictionary(Of String, String)
+
+    Public Shared Function 获取FFmpeg进程文件名(Optional 功能 As FFmpeg功能_v6 = FFmpeg功能_v6.主要编码任务) As String
+        If FFmpeg版本管理_v6.获取指定目录(功能) <> "" Then Return FFmpeg版本管理_v6.获取进程文件名("ffmpeg", 功能)
+        ' 没有版本分配时，兼容转译辅助中原有的显式进程覆盖。
+        Dim custom = If(实例对象?.替代进程文件名, "").Trim().Trim(""""c)
+        Return If(custom <> "", custom, FFmpeg版本管理_v6.获取进程文件名("ffmpeg", 功能))
     End Function
 
-    Public Shared Function 获取FFprobe进程文件名() As String
-        Return 获取同目录配套进程文件名("ffprobe.exe")
+    Public Shared Function 获取FFprobe进程文件名(Optional 功能 As FFmpeg功能_v6 = FFmpeg功能_v6.主要编码任务) As String
+        Return 获取配套组件进程文件名("ffprobe", 功能)
     End Function
 
-    Public Shared Function 获取FFplay进程文件名() As String
-        Return 获取同目录配套进程文件名("ffplay.exe")
+    Public Shared Function 获取FFplay进程文件名(Optional 功能 As FFmpeg功能_v6 = FFmpeg功能_v6.主要编码任务) As String
+        Return 获取配套组件进程文件名("ffplay", 功能)
     End Function
 
-    Public Shared Function 获取有效工作目录() As String
-        Dim directory = If(实例对象?.工作目录, "").Trim()
-        Return If(System.IO.Directory.Exists(directory), directory, "")
-    End Function
-
-    Private Shared Function 获取同目录配套进程文件名(defaultFileName As String) As String
-        Dim custom = If(实例对象?.替代进程文件名, "").Trim()
+    Private Shared Function 获取配套组件进程文件名(组件 As String, 功能 As FFmpeg功能_v6) As String
+        If FFmpeg版本管理_v6.获取指定目录(功能) <> "" Then Return FFmpeg版本管理_v6.获取进程文件名(组件, 功能)
+        Dim custom = If(实例对象?.替代进程文件名, "").Trim().Trim(""""c)
         If custom <> "" Then
-            Dim customDirectory = Path.GetDirectoryName(custom)
-            If Not String.IsNullOrWhiteSpace(customDirectory) Then
-                Dim candidate = Path.Combine(customDirectory, defaultFileName)
+            Dim directory = Path.GetDirectoryName(custom)
+            If Not String.IsNullOrWhiteSpace(directory) Then
+                Dim candidate = Path.Combine(directory, 组件 & ".exe")
                 If File.Exists(candidate) Then Return Path.GetFullPath(candidate)
             End If
         End If
-        Return 解析工作目录进程文件(defaultFileName)
-    End Function
-
-    Private Shared Function 解析工作目录进程文件(processFileName As String) As String
-        Dim value = If(processFileName, "").Trim().Trim(""""c)
-        If value = "" Then Return value
-        If Path.IsPathRooted(value) Then Return value
-
-        Dim workingDirectory = 获取有效工作目录()
-        If workingDirectory <> "" Then
-            Dim candidate = Path.Combine(workingDirectory, value)
-            If File.Exists(candidate) Then Return Path.GetFullPath(candidate)
-            If String.IsNullOrWhiteSpace(Path.GetExtension(candidate)) AndAlso File.Exists(candidate & ".exe") Then Return Path.GetFullPath(candidate & ".exe")
-        End If
-        Return value
+        Return FFmpeg版本管理_v6.获取进程文件名(组件, 功能)
     End Function
 
     ''' <summary>
@@ -121,10 +112,22 @@ Public Class 设置_v6
     Public Property 是否监听端口 As Boolean = False
     Public Property 监听的端口 As String = "10591"
 
-    Public Property AgentEndPoint As String = ""
-    Public Property AgentApiKey As String = ""
-    Public Property Agent附加请求头 As String = ""
-    Public Property Agent附加请求Body As String = ""
+    Public Class Agent端点配置
+        Public Property 名称 As String = ""
+        Public Property BaseUrl As String = ""
+        Public Property ApiKey As String = ""
+        Public Property 附加请求头 As String = ""
+        Public Property 附加请求Body As String = ""
+    End Class
+
+    Public Property Agent端点列表 As New List(Of Agent端点配置)
+    Public Property Agent当前端点索引 As Integer = -1
+
+    Public Function 获取当前Agent端点() As Agent端点配置
+        If Agent当前端点索引 < 0 OrElse Agent当前端点索引 >= Agent端点列表.Count Then Return Nothing
+        Return Agent端点列表(Agent当前端点索引)
+    End Function
+
     Public Property AgentModelId As String = ""
     Public Property Agent推理级别 As String = ""
     ''' <summary>
@@ -165,6 +168,7 @@ Public Class 设置_v6
     Public Property SP_毛玻璃背景来源 As Integer = -1
     Public Property SP_毛玻璃噪点颗粒 As Integer = -1
 
+    Private Shared ReadOnly 界面放大倍率选项 As Single() = {1.0F, 1.25F, 1.5F, 1.75F, 2.0F}
     Private Shared ReadOnly HDR档位选项 As LakeUI.GlobalOptions.HdrOutputProfile() = {
         LakeUI.GlobalOptions.HdrOutputProfile.HDR200, LakeUI.GlobalOptions.HdrOutputProfile.HDR300,
         LakeUI.GlobalOptions.HdrOutputProfile.HDR400, LakeUI.GlobalOptions.HdrOutputProfile.HDR500,
@@ -190,6 +194,8 @@ Public Class 设置_v6
         CPU缓存
         背景脏区
         超采样缓存
+        渲染任务后台并发
+        DX12Atlas并行命令录制
     End Enum
 
     Public Property 不再提示列表 As New List(Of String)
@@ -200,6 +206,12 @@ Public Class 设置_v6
 
     Private Shared ReadOnly 设置文件路径 As String = Path.Combine(Application.StartupPath, "Settings.json")
     Private Shared ReadOnly 设置文件写入锁 As New Object()
+
+    Public Shared Sub 设置界面放大倍率(index As Integer)
+        If index < 0 OrElse index >= 界面放大倍率选项.Length Then index = 0
+        实例对象.界面放大倍率 = index
+        LakeUI.GlobalOptions.UIScale = 界面放大倍率选项(index)
+    End Sub
 
     Public Shared Sub 设置界面主题(index As Integer)
         If index < 0 OrElse index > 2 Then Return
@@ -251,6 +263,8 @@ Public Class 设置_v6
             Case 图形性能选项.CPU缓存 : 实例对象.图形DX_CPU位图缓存总预算 = index
             Case 图形性能选项.背景脏区 : 实例对象.图形DX背景穿透脏区策略 = index
             Case 图形性能选项.超采样缓存 : 实例对象.图形DX_SSAA缓存分桶粒度 = index
+            Case 图形性能选项.渲染任务后台并发 : 实例对象.图形DX渲染任务后台并发 = index
+            Case 图形性能选项.DX12Atlas并行命令录制 : 实例对象.图形DX12Atlas并行命令录制 = index
             Case Else : Return
         End Select
         应用图形性能设置()
@@ -281,6 +295,8 @@ Public Class 设置_v6
         LakeUI.GlobalOptions.BackgroundDirtyRectLimit = 背景穿透脏区数量选项(脏区索引)
         LakeUI.GlobalOptions.BackgroundFullDirtyRatio = 背景穿透完整重采阈值选项(脏区索引)
         LakeUI.GlobalOptions.SsaaBucketSize = SSAA缓存分桶粒度选项(Math.Clamp(实例对象.图形DX_SSAA缓存分桶粒度, 0, SSAA缓存分桶粒度选项.Length - 1))
+        LakeUI.GlobalOptions.RenderWorkerThreadBudget = Math.Clamp(实例对象.图形DX渲染任务后台并发 + 1, 1, 12)
+        LakeUI.GlobalOptions.Dx12ParallelAtlasRecordingEnabled = 实例对象.图形DX12Atlas并行命令录制 = 1
     End Sub
 
     Public Shared Sub 初始化界面外观()
@@ -458,6 +474,14 @@ Public Class 设置_v6
             If 实例对象.不再提示列表 Is Nothing Then 实例对象.不再提示列表 = New List(Of String)
             迁移旧设置字段(设置文本)
         End If
+        With 实例对象
+            If .Agent端点列表 Is Nothing Then .Agent端点列表 = New List(Of Agent端点配置)
+            Dim 当前 = .获取当前Agent端点()
+            .Agent端点列表.RemoveAll(Function(x) x Is Nothing)
+            If 当前 Is Nothing Then 当前 = .Agent端点列表.FirstOrDefault()
+            .Agent当前端点索引 = .Agent端点列表.IndexOf(当前)
+        End With
+        设置界面放大倍率(实例对象.界面放大倍率)
     End Sub
 
     Friend Shared Sub 启动时选择图形后端()
@@ -476,8 +500,11 @@ Public Class 设置_v6
         设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_DW字体相关预算, 实例对象.图形DW字体缓存条目上限, 3)
         设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_超容器背景映射源位图缓存, 实例对象.图形DX_CPU位图缓存总预算, 3)
         设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_超容器背景映射脏区策略极限, 实例对象.图形DX背景穿透脏区策略, 4)
-        设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_超容器背景映射条目预算, 实例对象.图形DX_SSAA缓存分桶粒度, 1)
-        Form_v6_设置_LakeUI性能选项.MCB_动画帧率.Text = 实例对象.图形动画帧率
+        设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_SSAA分桶粒度, 实例对象.图形DX_SSAA缓存分桶粒度, 1)
+        设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_渲染任务后台并发, 实例对象.图形DX渲染任务后台并发, 3)
+        设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_DX12Atlas并行命令录制, 实例对象.图形DX12Atlas并行命令录制, 0)
+        Form_v6_设置_LakeUI性能选项.MCB_全局动画帧率.Text = 实例对象.图形动画帧率
+        设置组合框选中索引(Form_v6_设置_LakeUI性能选项.MCB_全局平滑滚动, If(实例对象.图形平滑滚动, 0, 1))
 
         设置组合框选中索引(Form_v6_设置_LakeUIHDR.MCB_HDR启用, 实例对象.图形DX_HDR启用, 0)
         设置组合框选中索引(Form_v6_设置_LakeUIHDR.MCB_HDR显示档位, 实例对象.图形DX_HDR显示档位, 2)
@@ -486,17 +513,15 @@ Public Class 设置_v6
 
         Form_v6_设置_LakeUI视觉体验.MCB_窗口样式.SelectedIndex = 实例对象.窗口样式
         Form_v6_设置_LakeUI视觉体验.MCB_性能计数器.SelectedIndex = 实例对象.启用性能计数器
+        Form_v6_设置_LakeUI视觉体验.MCB_界面放大倍率.SelectedIndex = 实例对象.界面放大倍率
         Form_v6_设置_界面显示.加载新增外观设置()
+
+        Form_v6_设置_编码队列自恢复.MCB_编码队列自恢复机制.SelectedIndex = If(实例对象.启用编码队列自恢复, 0, 1)
 
         Form_v6_设置_性能调度.MTB_处理器线程.Text = 实例对象.指定处理器核心
         Form_v6_设置_性能调度.MCB_自动开始数量.SelectedIndex = 实例对象.自动同时运行任务数量选项
         Form_v6_设置_性能调度.MCB_编码队列刷新速度.SelectedIndex = 实例对象.编码队列刷新速度
 
-        If Directory.Exists(实例对象.工作目录) Then
-            Form_v6_设置_功能设定.MTB_工作目录.Text = 实例对象.工作目录
-        Else
-            Form_v6_设置_功能设定.MTB_工作目录.Text = ""
-        End If
         Form_v6_设置_功能设定.MCB_有任务时系统状态.SelectedIndex = 实例对象.有任务时系统保持状态选项
         Form_v6_设置_功能设定.MCB_是否启用提示音.SelectedIndex = 实例对象.提示音选项
         Form_v6_设置_功能设定.MCB_是否自动开始任务.SelectedIndex = 实例对象.自动开始任务选项
@@ -515,11 +540,6 @@ Public Class 设置_v6
         Form_v6_设置_远程调用.BooleanSwitch1.Checked = 实例对象.是否监听端口
         Form_v6_设置_远程调用.ModernTextBox1.Text = 实例对象.监听的端口
 
-        Form_v6_设置_Agent.MTB_自定义地址.Text = 实例对象.AgentEndPoint
-        Form_v6_设置_Agent.MTB_APIKEY.Text = 实例对象.AgentApiKey
-        Form_v6_设置_Agent.MTB_附加请求头.Text = 实例对象.Agent附加请求头
-        Form_v6_设置_Agent.MTB_附加请求Body.Text = 实例对象.Agent附加请求Body
-        Form_v6_设置_Agent.刷新SPAgent端点列表()
         Form_v6_Agent.MCB_联网设置.SelectedIndex = Math.Min(Math.Max(AgentNetworkMode.Normalize(实例对象.Agent联网设置), 0), Math.Max(0, Form_v6_Agent.MCB_联网设置.Items.Count - 1))
         Form_v6_Agent.MCB_权限控制.SelectedIndex = Math.Min(Math.Max(实例对象.Agent权限级别, 0), Math.Max(0, Form_v6_Agent.MCB_权限控制.Items.Count - 1))
         Dim 字体列表 As New List(Of String)
@@ -538,14 +558,14 @@ Public Class 设置_v6
         Dim 起始页面顶栏默认标题 = $"<span style=""font-size:15pt"">FFmpegFreeUI API Extended Edition {版本号.获取自身版本号} </span>"
         Dim 起始页面顶栏副标题 = "<span style=""font-size:10pt; color:CornflowerBlue"">将 ffmpeg、ffplay、ffprobe 加入环境变量或放置于当前目录即可调用</span>"
         If 实例对象.SP_起始页面顶栏标题 <> "" AndAlso SP_UnLock Then
-            Form_v6_起始页面.HtmlColorLabel1.Text = 实例对象.SP_起始页面顶栏标题
+            Form_v6_起始页面.HCL_主标题和副标题.Text = 实例对象.SP_起始页面顶栏标题
         Else
-            Form_v6_起始页面.HtmlColorLabel1.Text = 起始页面顶栏默认标题
+            Form_v6_起始页面.HCL_主标题和副标题.Text = 起始页面顶栏默认标题
         End If
         If 实例对象.SP_起始页面顶栏副标题 <> "" AndAlso SP_UnLock Then
-            Form_v6_起始页面.HtmlColorLabel1.Text &= "<br>" & 实例对象.SP_起始页面顶栏副标题
+            Form_v6_起始页面.HCL_主标题和副标题.Text &= "<br>" & 实例对象.SP_起始页面顶栏副标题
         Else
-            Form_v6_起始页面.HtmlColorLabel1.Text &= "<br>" & 起始页面顶栏副标题
+            Form_v6_起始页面.HCL_主标题和副标题.Text &= "<br>" & 起始页面顶栏副标题
         End If
 
         If Not SP_UnLock Then
@@ -684,7 +704,7 @@ Public Class 设置_v6
         If Not SP_UnLock Then Exit Sub
         If FileIO.FileSystem.FileExists(自定义图标路径) Then
             Dim image = LoadImageFromFile(自定义图标路径, preserveAnimation:=True)
-            设置自有面板图片(Form_v6_起始页面.ModernPanel3, image, _当前自有图标)
+            设置自有面板图片(Form_v6_起始页面.MP_图标展示, image, _当前自有图标)
             设置主窗体图标(CreateIconFromImage(image))
         Else
             设置主窗体图标(CreateIconFromImage(My.Resources.Resource1.AppIcon))
@@ -693,7 +713,7 @@ Public Class 设置_v6
     Public Shared Sub 加载SP自定义起始页顶栏背景图()
         If Not SP_UnLock Then Exit Sub
         If FileIO.FileSystem.FileExists(自定义起始页顶栏背景图路径) Then
-            设置自有面板图片(Form_v6_起始页面.ModernPanel2,
+            设置自有面板图片(Form_v6_起始页面.MP_横向置顶标题容器,
                          LoadImageFromFile(自定义起始页顶栏背景图路径),
                          _当前自有起始页顶栏背景图)
         End If

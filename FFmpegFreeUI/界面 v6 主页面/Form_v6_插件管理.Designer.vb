@@ -527,7 +527,6 @@ Partial Class Form_v6_插件管理
         Font = New Font("Microsoft YaHei UI", 10.0F)
         ForeColor = Color.Silver
         FormBorderStyle = FormBorderStyle.None
-        MinimumSize = New Size(900, 580)
         Name = "Form_v6_插件管理"
         Text = "插件管理"
         ModernPanel1.ResumeLayout(False)

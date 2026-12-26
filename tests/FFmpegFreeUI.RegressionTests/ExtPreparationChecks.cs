@@ -3,7 +3,7 @@ using FFmpegFreeUI;
 
 internal static partial class Program
 {
-    private static async Task TestExtPreparation(string directory)
+    private static async Task TestExtPreparation(string directory, string? ffmpegPath)
     {
         var flags = BindingFlags.Static | BindingFlags.NonPublic;
         var bridge = typeof(编码任务_v6).Assembly.GetType("FFmpegFreeUI.Ext插件扩展桥接_v2")!;
@@ -81,6 +81,12 @@ internal static partial class Program
             Check(repairing.状态 == 编码任务状态_v6.已完成, "Before-prepare may repair an initial output reservation error: " + repairing.获取日志文本());
             Check(repairing.输入文件 == repairedInput && repairing.输出文件.Contains("repaired", StringComparison.Ordinal),
                 "Repaired inputs are reflected in automatic output naming");
+
+            if (ffmpegPath != null)
+            {
+                PreparationHostFixture.BeforePrepare = null;
+                await TestSegmentSteps(directory, ffmpegPath, tasks);
+            }
         }
         finally
         {
@@ -90,6 +96,8 @@ internal static partial class Program
             await WaitUntil(() => tasks.All(task => !task.正在执行), "Preparation fixture cleanup did not finish");
             编码队列_v6.移除任务(tasks.Select(task => task.ID));
             PreparationHostFixture.BeforePrepare = null;
+            PreparationHostFixture.SegmentTool = null;
+            PreparationHostFixture.Starts.Clear();
             hostField.SetValue(null, previousHost);
             initializedField.SetValue(null, previousInitialized);
             methodCache.Clear();
@@ -97,12 +105,63 @@ internal static partial class Program
         }
     }
 
+    private static async Task TestSegmentSteps(string directory, string ffmpegPath, List<编码任务_v6> tasks)
+    {
+        设置_v6.实例对象.替代进程文件名 = ffmpegPath;
+        var source = Path.Combine(directory, "two-parts.mp4");
+        var generate = 编码队列_v6.添加命令行任务(
+            $"-hide_banner -y -f lavfi -i testsrc2=size=64x64:rate=4 -t 61 -c:v mpeg4 \"{source}\"", "generate", source);
+        tasks.Add(generate);
+        编码队列_v6.开始任务([generate.ID]);
+        await WaitUntil(() => !generate.正在执行, "Segment source generation did not finish");
+        Check(generate.状态 == 编码任务状态_v6.已完成, generate.获取日志文本());
+        PreparationHostFixture.SegmentTool = ffmpegPath;
+        foreach (var minimum in new[] { 0, 10 })
+        {
+            var output = Path.Combine(directory, $"segment-steps-{minimum}.mp4");
+            var job = 编码队列_v6.添加预设任务(source, new 预设数据_v6
+            {
+                输出容器 = "mp4",
+                视频参数_编码器_类型 = 预设数据_v6.视频编码器类型.视频,
+                视频参数_编码器_具体编码 = "libx264",
+                视频参数_分段分钟 = 1,
+                视频参数_分段最低分钟 = minimum
+            }, "segment steps", output);
+            tasks.Add(job);
+            var preview = 编码队列_v6.获取任务执行命令行文本(job).Trim();
+            Check(preview.Split("-version").Length == 3 && preview.EndsWith("-version", StringComparison.Ordinal),
+                "Segment preview retains both Ext commands");
+            var starts = PreparationHostFixture.Starts;
+            starts.Clear();
+            编码队列_v6.开始任务([job.ID]);
+            await WaitUntil(() => !job.正在执行, "Segment steps did not finish");
+            Check(job.状态 == 编码任务状态_v6.已完成 && File.Exists(output), job.获取日志文本());
+            Check(starts.Count(x => x.plugin) == 2 && starts[0].name == "before" && starts[^1].name == "after",
+                "Ext commands run once around the entire native plan");
+            Check(starts.Count(x => x.final) == 1 && starts[^1].final, "Only the trailing Ext command is final");
+            Check(starts.Count(x => x.name.StartsWith("视频分段 ", StringComparison.Ordinal)) == (minimum == 0 ? 2 : 0),
+                "Two segments or short-input fallback");
+        }
+    }
+
     private static class PreparationHostFixture
     {
         public static Func<Ext插件管线上下文_v2, CancellationToken, Task>? BeforePrepare;
         public static void 执行同步阶段(string stageId, Ext插件管线上下文_v2 context) { }
-        public static Task 执行异步阶段Async(string stageId, Ext插件管线上下文_v2 context, CancellationToken token) =>
-            stageId == "ext.task.before-prepare" && BeforePrepare is not null ? BeforePrepare(context, token) : Task.CompletedTask;
+        public static string? SegmentTool;
+        public static readonly List<(string name, bool plugin, bool final)> Starts = [];
+        public static List<Ext插件命令步骤_v2> 解析插件命令步骤(Ext插件命令解析上下文_v2 context) =>
+            SegmentTool == null ? [] :
+            [
+                new() { DisplayName = "before", ProcessFileName = SegmentTool, Arguments = "-version", Placement = Ext插件命令步骤位置_v2.原生步骤之前 },
+                new() { DisplayName = "after", ProcessFileName = SegmentTool, Arguments = "-version", Placement = Ext插件命令步骤位置_v2.原生步骤之后 }
+            ];
+        public static Task 执行异步阶段Async(string stageId, Ext插件管线上下文_v2 context, CancellationToken token)
+        {
+            if (stageId == "ext.process.before-start" && SegmentTool != null)
+                Starts.Add((context.PhaseName, context.Properties["isPluginStep"] == "true", context.Properties["isFinalStep"] == "true"));
+            return stageId == "ext.task.before-prepare" && BeforePrepare is not null ? BeforePrepare(context, token) : Task.CompletedTask;
+        }
         public static void 执行行为点(string behaviorId, Ext插件行为上下文_v2 context, Action<Ext插件行为上下文_v2> nativeAction) =>
             nativeAction(context);
     }

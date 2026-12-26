@@ -301,6 +301,9 @@ Partial Class Form_v6_参数面板_输出文件设置
         MTB_结尾文本.Margin = New Padding(2)
         MTB_结尾文本.Name = "MTB_结尾文本"
         MTB_结尾文本.Padding = New Padding(10, 0, 10, 0)
+        MTB_结尾文本.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_结尾文本.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_结尾文本.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_结尾文本.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_结尾文本.Size = New Size(350, 32)
         MTB_结尾文本.TabIndex = 3
@@ -347,6 +350,9 @@ Partial Class Form_v6_参数面板_输出文件设置
         MTB_替代文件名.Margin = New Padding(2)
         MTB_替代文件名.Name = "MTB_替代文件名"
         MTB_替代文件名.Padding = New Padding(10, 0, 10, 0)
+        MTB_替代文件名.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_替代文件名.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_替代文件名.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_替代文件名.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_替代文件名.Size = New Size(350, 32)
         MTB_替代文件名.TabIndex = 3
@@ -393,6 +399,9 @@ Partial Class Form_v6_参数面板_输出文件设置
         MTB_开头文本.Margin = New Padding(2)
         MTB_开头文本.Name = "MTB_开头文本"
         MTB_开头文本.Padding = New Padding(10, 0, 10, 0)
+        MTB_开头文本.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_开头文本.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_开头文本.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_开头文本.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_开头文本.Size = New Size(350, 32)
         MTB_开头文本.TabIndex = 3
@@ -456,7 +465,7 @@ Partial Class Form_v6_参数面板_输出文件设置
         MCB_自动命名方式.Items.Add("附加 2 位结尾递增序号")
         MCB_自动命名方式.Items.Add("附加 3 位结尾递增序号")
         MCB_自动命名方式.Location = New Point(0, 10)
-        MCB_自动命名方式.Margin = New Padding(2, 2, 2, 2)
+        MCB_自动命名方式.Margin = New Padding(2)
         MCB_自动命名方式.Name = "MCB_自动命名方式"
         MCB_自动命名方式.Padding = New Padding(10, 0, 10, 0)
         MCB_自动命名方式.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
@@ -510,16 +519,19 @@ Partial Class Form_v6_参数面板_输出文件设置
         MCB_保留子文件夹结构起始点.HoverBackColor1 = Color.FromArgb(CByte(60), CByte(220), CByte(220), CByte(220))
         MCB_保留子文件夹结构起始点.Items.Add("浏览 ...")
         MCB_保留子文件夹结构起始点.Location = New Point(0, 10)
-        MCB_保留子文件夹结构起始点.Margin = New Padding(2, 2, 2, 2)
+        MCB_保留子文件夹结构起始点.Margin = New Padding(2)
         MCB_保留子文件夹结构起始点.Name = "MCB_保留子文件夹结构起始点"
         MCB_保留子文件夹结构起始点.Padding = New Padding(10, 0, 10, 0)
+        MCB_保留子文件夹结构起始点.PrefixForeColor = Color.CornflowerBlue
+        MCB_保留子文件夹结构起始点.PrefixGap = 10
+        MCB_保留子文件夹结构起始点.PrefixText = "保留子文件夹结构的起始点"
         MCB_保留子文件夹结构起始点.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MCB_保留子文件夹结构起始点.Size = New Size(660, 32)
         MCB_保留子文件夹结构起始点.TabIndex = 7
         MCB_保留子文件夹结构起始点.ToolTipGap = -1
         MCB_保留子文件夹结构起始点.ToolTipMaxWidth = 350
         MCB_保留子文件夹结构起始点.ToolTipPadding = New Padding(15)
-        MCB_保留子文件夹结构起始点.WaterText = "保留子文件夹结构起始点，输入文件目录的一部分"
+        MCB_保留子文件夹结构起始点.WaterText = "这是输入文件路径的一部分"
         MCB_保留子文件夹结构起始点.WaterTextForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
         ' 
         ' HCL_保留子文件夹结构起始点
@@ -533,7 +545,8 @@ Partial Class Form_v6_参数面板_输出文件设置
         HCL_保留子文件夹结构起始点.Padding = New Padding(0, 15, 0, 0)
         HCL_保留子文件夹结构起始点.Size = New Size(660, 32)
         HCL_保留子文件夹结构起始点.TabIndex = 16
-        HCL_保留子文件夹结构起始点.Text = "要保留子文件夹结构时设置起始点（从根目录开始）右键点击清空"
+        HCL_保留子文件夹结构起始点.Text = "要保留子文件夹结构时设置起始点，右键点击清空"
+        HCL_保留子文件夹结构起始点.ToolTipText = "如果实在理解不了这个可以让 AI 去翻源码"
         ' 
         ' Panel2
         ' 
@@ -566,7 +579,7 @@ Partial Class Form_v6_参数面板_输出文件设置
         MCB_输出位置.Items.Add("输出到原目录")
         MCB_输出位置.Items.Add("浏览 ...")
         MCB_输出位置.Location = New Point(0, 10)
-        MCB_输出位置.Margin = New Padding(2, 2, 2, 2)
+        MCB_输出位置.Margin = New Padding(2)
         MCB_输出位置.Name = "MCB_输出位置"
         MCB_输出位置.Padding = New Padding(10, 0, 10, 0)
         MCB_输出位置.PrefixForeColor = Color.Orange
@@ -608,7 +621,7 @@ Partial Class Form_v6_参数面板_输出文件设置
         MCK_MP4索引前置.Enabled = False
         MCK_MP4索引前置.Location = New Point(0, 10)
         MCK_MP4索引前置.Name = "MCK_MP4索引前置"
-        MCK_MP4索引前置.Size = New Size(193, 22)
+        MCK_MP4索引前置.Size = New Size(186, 22)
         MCK_MP4索引前置.TabIndex = 12
         MCK_MP4索引前置.Text = "MP4 索引前置 / 快速启动"
         '
@@ -648,7 +661,7 @@ Partial Class Form_v6_参数面板_输出文件设置
         MCB_输出文件参数使用方法.Items.Add("[高危] 特殊用途：不附加输出文件参数")
         MCB_输出文件参数使用方法.Items.Add("[高危] 特殊用途：附加丢弃输出文件参数")
         MCB_输出文件参数使用方法.Location = New Point(220, 10)
-        MCB_输出文件参数使用方法.Margin = New Padding(2, 2, 2, 2)
+        MCB_输出文件参数使用方法.Margin = New Padding(2)
         MCB_输出文件参数使用方法.Name = "MCB_输出文件参数使用方法"
         MCB_输出文件参数使用方法.Padding = New Padding(10, 0, 10, 0)
         MCB_输出文件参数使用方法.PrefixForeColor = Color.Orange
@@ -682,6 +695,9 @@ Partial Class Form_v6_参数面板_输出文件设置
         MTB_后缀.Margin = New Padding(2)
         MTB_后缀.Name = "MTB_后缀"
         MTB_后缀.Padding = New Padding(10, 0, 10, 0)
+        MTB_后缀.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_后缀.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_后缀.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_后缀.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_后缀.Size = New Size(100, 32)
         MTB_后缀.TabIndex = 3

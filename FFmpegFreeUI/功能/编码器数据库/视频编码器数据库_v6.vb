@@ -82,7 +82,7 @@ Public Class 视频编码器数据库_v6
 
     Private Shared Sub 初始化分类()
         加入分类(预设数据_v6.视频编码器类型.视频, "复制流", "不重编码，保留原视频；修复封装或元数据问题时适用。图片流也属于视频流。", "copy")
-        加入分类(预设数据_v6.视频编码器类型.视频, "AV2", "等待 FFmpeg 添加支持。", "av2", "avmenc")
+        加入分类(预设数据_v6.视频编码器类型.视频, "AV2", "等待 FFmpeg 添加支持。", "avmenc", "libsvtav2")
         加入分类(预设数据_v6.视频编码器类型.视频, "H.266/VVC", "目前仅 libvvenc，默秒全，国家电网战略合作伙伴。", "libvvenc")
         加入分类(预设数据_v6.视频编码器类型.视频, "AV1", "当前适合个人存储的高压缩编码；建议优先考虑 NVIDIA 和 Intel。", "libaom-av1", "libsvtav1", "av1_nvenc", "av1_qsv", "av1_amf", "av1_d3d12va", "av1_mf", "librav1e", "av1_vulkan")
         加入分类(预设数据_v6.视频编码器类型.视频, "H.265/HEVC", "目前主流编码，要对外发布优先考虑。", "libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_d3d12va", "hevc_mf", "hevc_vulkan", "libkvazaar", "libsvt_hevc")
@@ -118,8 +118,8 @@ Public Class 视频编码器数据库_v6
         加入编码器(基础("copy", "复制视频流，不重新编码。", "复制流", 预设数据_v6.视频编码器类型.视频, 是否复制流:=True))
         加入编码器(基础("-vn", "禁用视频流输出。", "禁用", 预设数据_v6.视频编码器类型.视频, 是否禁用:=True))
 
-        加入编码器(基础("av2", "", "AV2", 预设数据_v6.视频编码器类型.视频))
         加入编码器(基础("avmenc", "", "AV2", 预设数据_v6.视频编码器类型.视频))
+        加入编码器(基础("libsvtav2", "", "AV2", 预设数据_v6.视频编码器类型.视频))
 
         加入编码器(基础("libvvenc", "VVC/H.266 软件编码。", "H.266/VVC", 预设数据_v6.视频编码器类型.视频,
             编码预设:=参数("-preset", "slower 最慢 ~ faster 最快", "faster", "slower", "slow", "medium", "fast", "faster"),
@@ -127,7 +127,7 @@ Public Class 视频编码器数据库_v6
             特殊参数:=特殊列表(特殊("-qp 恒定量化：-1=自动，0~63；越低越清晰"), 特殊("-qpa 感知自适应量化，默认开启，0/1"), 特殊("-vvenc-params vvenc 原生参数：key=value:key=value")),
             支持二次编码:=True))
 
-        加入编码器(基础("libaom-av1", "AOM AV1 软件编码，压缩强、速度慢。", "AV1", 预设数据_v6.视频编码器类型.视频,
+        加入编码器(基础("libaom-av1", "AOM 官方 AV1 标准实现编码器，倾向于单线程。", "AV1", 预设数据_v6.视频编码器类型.视频,
             编码预设:=参数("-cpu-used", "0 最慢 ~ 8 最快", "5", "0", "1", "2", "3", "4", "5", "6", "7", "8"),
             配置文件:=参数("-profile:v", "0 main / 1 high / 2 professional", "", "0", "1", "2"),
             场景优化:=参数("-tune", "psnr 或 ssim", "", "psnr", "ssim"),
@@ -490,6 +490,7 @@ Public Class 视频编码器数据库_v6
 
         加入编码器(基础("gif", "GIF 调色板动图。", "GIF", 预设数据_v6.视频编码器类型.图片,
             像素格式:=像素("rgb8 bgr8 rgb4_byte bgr4_byte gray pal8"),
+            图片质量:=图片质量("-loop ", "循环次数：默认 -1=不循环，0=无限", "-loop 0"),
             必要参数:=特殊列表(
                 特殊("-loop 循环次数：默认 -1=不循环，0=无限"),
                 特殊("传统调色板滤镜：palettegen/paletteuse，已不推荐"),

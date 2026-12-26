@@ -446,7 +446,7 @@ Partial Public Class AgentLocalTools
     Public NotInheritable Class PowerShellRunSession
         Inherits ConsoleRunSession
 
-        Private Shared ReadOnly CommandInputPropertyNames As String() = {"command"}
+        Private Shared ReadOnly PowerShellInputPropertyNames As String() = {"command"}
 
         Protected Overrides ReadOnly Property DisplayName As String
             Get
@@ -456,7 +456,7 @@ Partial Public Class AgentLocalTools
 
         Protected Overrides ReadOnly Property InputPropertyNames As String()
             Get
-                Return CommandInputPropertyNames
+                Return PowerShellInputPropertyNames
             End Get
         End Property
 
@@ -558,6 +558,14 @@ Partial Public Class AgentLocalTools
                                                             cancellationToken As Threading.CancellationToken) As Task(Of String)
         Dim executable = Agent通用工具_v6.GetJsonString(args, "executable").Trim()
         If executable = "" Then Return "缺少 executable"
+        Select Case executable.ToLowerInvariant()
+            Case "ffmpeg", "ffmpeg.exe"
+                executable = 设置_v6.获取FFmpeg进程文件名()
+            Case "ffprobe", "ffprobe.exe"
+                executable = 设置_v6.获取FFprobe进程文件名()
+            Case "ffplay", "ffplay.exe"
+                executable = 设置_v6.获取FFplay进程文件名()
+        End Select
 
         Dim workingDirectory = Agent通用工具_v6.GetJsonString(args, "working_directory").Trim()
         If workingDirectory = "" Then workingDirectory = Application.StartupPath

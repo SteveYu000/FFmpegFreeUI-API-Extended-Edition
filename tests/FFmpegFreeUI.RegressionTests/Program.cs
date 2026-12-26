@@ -50,8 +50,7 @@ internal static partial class Program
                 提示音选项 = 1,
                 任务失败自动删除输出文件 = 2,
                 用户统计_首次成功提示已显示 = true,
-                替代进程文件名 = Environment.ProcessPath!,
-                工作目录 = directory
+                替代进程文件名 = Environment.ProcessPath!
             };
             TestAgentPresentation(directory);
             TestQueuePresetTools(directory);
@@ -82,7 +81,7 @@ internal static partial class Program
             Console.WriteLine("PASS: scheduler error recovery and stop isolation");
             await TestUtilityTaskScheduling();
             Console.WriteLine("PASS: independent utility task scheduling and queue snapshot");
-            await TestExtPreparation(directory);
+            await TestExtPreparation(directory, args.Length == 2 ? Path.GetFullPath(args[1]) : null);
             Console.WriteLine("PASS: ordered output reservation and Ext before-prepare error recovery");
             if (args.Length == 2)
             {
@@ -394,6 +393,15 @@ internal static partial class Program
         }
     }
 
+    private static object CreateDiagnosis() =>
+        Activator.CreateInstance(typeof(编码任务_v6).Assembly.GetType("FFmpegFreeUI.FFmpeg错误诊断_v6", true)!)!;
+
+    private static Task<int> RunStep(编码任务_v6 task, 编码步骤_v6 step)
+    {
+        var executables = (设置_v6.获取FFmpeg进程文件名(task.FFmpeg功能), 设置_v6.获取FFprobe进程文件名(task.FFmpeg功能));
+        return (Task<int>)Invoke(task, "运行步骤Async", step, CreateDiagnosis(), executables, "", null!)!;
+    }
+
     private static async Task TestProcessLifecycle()
     {
         for (var attempt = 0; attempt < 20; attempt++)
@@ -403,7 +411,7 @@ internal static partial class Program
             Invoke(task, "开始执行");
             try
             {
-                var result = await ((Task<int>)Invoke(task, "运行步骤Async", step)!).WaitAsync(TimeSpan.FromSeconds(10));
+                var result = await RunStep(task, step).WaitAsync(TimeSpan.FromSeconds(10));
                 var output = task.获取日志文本(编码任务日志显示模式_v6.最新输出不含进度)
                     .Split("\r\n")
                     .Where(line => !line.StartsWith("[3FUI] ", StringComparison.Ordinal))
@@ -422,13 +430,13 @@ internal static partial class Program
         var stopped = new 编码任务_v6();
         Invoke(stopped, "开始执行");
         stopped.停止();
-        var stoppedResult = await (Task<int>)Invoke(stopped, "运行步骤Async", new 编码步骤_v6 { 命令行 = "--output-fixture" })!;
+        var stoppedResult = await RunStep(stopped, new 编码步骤_v6 { 命令行 = "--output-fixture" });
         Check(stoppedResult == -1 && stopped.当前进程ID == 0, "Stop before launch must suppress the process");
         Invoke(stopped, "结束执行");
 
         var running = new 编码任务_v6();
         Invoke(running, "开始执行");
-        var execution = (Task<int>)Invoke(running, "运行步骤Async", new 编码步骤_v6 { 命令行 = "--wait-fixture" })!;
+        var execution = RunStep(running, new 编码步骤_v6 { 命令行 = "--wait-fixture" });
         Check(running.当前进程ID > 0, "Fixture must be running before stop");
         running.暂停();
         Check(running.状态 == 编码任务状态_v6.已暂停, "Pause must suspend the live process");
@@ -441,8 +449,8 @@ internal static partial class Program
 
         var probe = new 编码任务_v6();
         var probeStep = new 编码步骤_v6 { 阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长 };
-        Invoke(probe, "处理输出", probeStep, "999", false);
-        Invoke(probe, "处理输出", probeStep, "123.456", true);
+        Invoke(probe, "处理输出", probeStep, CreateDiagnosis(), "999", false);
+        Invoke(probe, "处理输出", probeStep, CreateDiagnosis(), "123.456", true);
         var duration = typeof(编码步骤_v6).GetProperty("FFprobe时长", PrivateInstance)!.GetValue(probeStep);
         Check((string?)duration == "123.456", "FFprobe duration input must exclude stderr");
     }
@@ -489,7 +497,7 @@ internal static partial class Program
     {
         var preset = CreatePreset();
         var jsonOptions = (JsonSerializerOptions)typeof(预设数据_v6).Assembly.GetType("FFmpegFreeUI.Module1")!.GetField("JsonSO")!.GetValue(null)!;
-        var factory = (Func<预设数据_v6>)typeof(预设管理_v6).GetMethod("创建预设克隆工厂", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [preset])!;
+        预设数据_v6 Copy() => 预设管理_v6.克隆预设数据(preset);
         预设数据_v6 LegacyCopy()
         {
             var json = JsonSerializer.Serialize(preset, jsonOptions);
@@ -497,9 +505,9 @@ internal static partial class Program
             预设管理_v6.初始化空集合(copy);
             return copy;
         }
-        for (var i = 0; i < 30; i++) { LegacyCopy(); factory(); }
+        for (var i = 0; i < 30; i++) { LegacyCopy(); Copy(); }
         Measure("Legacy preset copy x1000", LegacyCopy);
-        Measure("Batch preset copy x1000", factory);
+        Measure("UTF-8 preset copy x1000", Copy);
     }
 
     private static async Task TestRealEncoding(string directory, string ffmpegPath)
@@ -533,12 +541,27 @@ internal static partial class Program
             阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长,
             命令行 = $"-v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 \"{output}\""
         };
-        var exitCode = await (Task<int>)Invoke(probe, "运行步骤Async", step)!;
+        var exitCode = await RunStep(probe, step);
         var durationText = (string?)typeof(编码步骤_v6).GetProperty("FFprobe时长", PrivateInstance)!.GetValue(step);
         Check(exitCode == 0 && !string.IsNullOrEmpty(durationText), "Real FFprobe must retain its final duration");
         var duration = double.Parse(durationText!, System.Globalization.CultureInfo.InvariantCulture);
         Check(duration > 0 && duration < 1, "Preset output must be shorter than the original media");
-        编码队列_v6.移除任务([generate.ID, encode.ID]);
+        var segmentedOutput = Path.Combine(directory, "segmented.mp4");
+        var segmented = 编码队列_v6.添加预设任务(input, new 预设数据_v6
+        {
+            输出容器 = "mp4",
+            视频参数_编码器_类型 = 预设数据_v6.视频编码器类型.视频,
+            视频参数_编码器_具体编码 = "libx264",
+            视频参数_分段分钟 = 1
+        }, "segmented encode", segmentedOutput);
+        var preview = 编码队列_v6.获取任务执行命令行文本(segmented);
+        Check(preview.Contains("packet=pts_time") && preview.Contains("<分段清单>"), "Preview includes segment scan and concat");
+        编码队列_v6.开始任务([segmented.ID]);
+        await WaitUntil(() => !segmented.正在执行, "Segmented encoding did not finish");
+        Check(segmented.状态 == 编码任务状态_v6.已完成 && File.Exists(segmentedOutput), segmented.获取日志文本());
+        Check(segmented.获取日志文本().Contains("核对分段帧数和时间戳") &&
+              !Directory.EnumerateDirectories(directory, ".3fui-*").Any(), "Validated segments cleaned after success");
+        编码队列_v6.移除任务([generate.ID, encode.ID, segmented.ID]);
     }
 
     private static void Measure(string label, Func<预设数据_v6> copy)

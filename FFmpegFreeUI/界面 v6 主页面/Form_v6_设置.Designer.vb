@@ -18,7 +18,7 @@ Partial Class Form_v6_设置
     Private components As System.ComponentModel.IContainer
 
     '注意: 以下过程是 Windows 窗体设计器所必需的
-    '可以使用 Windows 窗体设计器修改它。  
+    '可以使用 Windows 窗体设计器修改它。
     '不要使用代码编辑器修改它。
     <System.Diagnostics.DebuggerStepThrough()> _
     Private Sub InitializeComponent()
@@ -33,18 +33,20 @@ Partial Class Form_v6_设置
         Dim ModernTabPage9 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage10 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage11 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
+        Dim ModernTabPage12 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage13 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
-        Dim ModernTabPage14 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage15 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage16 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         Dim ModernTabPage17 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
+        Dim ModernTabPage18 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
+        Dim ModernTabPage19 As LakeUI.ModernTabListControl.ModernTabPage = New LakeUI.ModernTabListControl.ModernTabPage()
         ModernTabListControl1 = New LakeUI.ModernTabListControl()
         ModernPanel1 = New LakeUI.ModernPanel()
         ModernPanel1.SuspendLayout()
         SuspendLayout()
-        ' 
+        '
         ' ModernTabListControl1
-        ' 
+        '
         ModernTabListControl1.Dock = DockStyle.Fill
         ModernTabPage1.IsDescription = True
         ModernTabPage1.Text = "界面主框架 - 湖界"
@@ -55,16 +57,18 @@ Partial Class Form_v6_设置
         ModernTabPage6.IsSeparator = True
         ModernTabPage7.IsDescription = True
         ModernTabPage7.Text = "3FUI 配置选项"
-        ModernTabPage8.Text = "界面显示"
-        ModernTabPage9.Text = "性能调度"
-        ModernTabPage10.Text = "功能设定"
-        ModernTabPage11.Text = "转译辅助"
-        ModernTabPage13.Text = "远程调用"
-        ModernTabPage14.Text = "Agent 设置"
-        ModernTabPage15.IsSeparator = True
-        ModernTabPage16.IsDescription = True
-        ModernTabPage16.Text = "支持者内容包"
-        ModernTabPage17.Text = "个性化"
+        ModernTabPage8.Text = "FFmpeg 版本管理"
+        ModernTabPage9.Text = "编码队列自恢复"
+        ModernTabPage10.Text = "界面显示"
+        ModernTabPage11.Text = "性能调度"
+        ModernTabPage12.Text = "功能设定"
+        ModernTabPage13.Text = "转译辅助"
+        ModernTabPage15.Text = "远程调用"
+        ModernTabPage16.Text = "Agent 设置"
+        ModernTabPage17.IsSeparator = True
+        ModernTabPage18.IsDescription = True
+        ModernTabPage18.Text = "支持者内容包"
+        ModernTabPage19.Text = "个性化"
         ModernTabListControl1.Items.Add(ModernTabPage1)
         ModernTabListControl1.Items.Add(ModernTabPage2)
         ModernTabListControl1.Items.Add(ModernTabPage3)
@@ -76,11 +80,13 @@ Partial Class Form_v6_设置
         ModernTabListControl1.Items.Add(ModernTabPage9)
         ModernTabListControl1.Items.Add(ModernTabPage10)
         ModernTabListControl1.Items.Add(ModernTabPage11)
+        ModernTabListControl1.Items.Add(ModernTabPage12)
         ModernTabListControl1.Items.Add(ModernTabPage13)
-        ModernTabListControl1.Items.Add(ModernTabPage14)
         ModernTabListControl1.Items.Add(ModernTabPage15)
         ModernTabListControl1.Items.Add(ModernTabPage16)
         ModernTabListControl1.Items.Add(ModernTabPage17)
+        ModernTabListControl1.Items.Add(ModernTabPage18)
+        ModernTabListControl1.Items.Add(ModernTabPage19)
         ModernTabListControl1.Location = New Point(0, 0)
         ModernTabListControl1.Name = "ModernTabListControl1"
         ModernTabListControl1.ScrollBarThumbColor = Color.FromArgb(CByte(40), CByte(200), CByte(200), CByte(200))
@@ -96,9 +102,9 @@ Partial Class Form_v6_设置
         ModernTabListControl1.TabItemSpacing = 0
         ModernTabListControl1.TabStripBackColor = Color.FromArgb(CByte(36), CByte(36), CByte(36))
         ModernTabListControl1.TabStripWidth = 200
-        ' 
+        '
         ' ModernPanel1
-        ' 
+        '
         ModernPanel1.BackColor = Color.Transparent
         ModernPanel1.BorderSize = 0
         ModernPanel1.Controls.Add(ModernTabListControl1)
@@ -107,9 +113,9 @@ Partial Class Form_v6_设置
         ModernPanel1.Name = "ModernPanel1"
         ModernPanel1.Size = New Size(904, 622)
         ModernPanel1.TabIndex = 3
-        ' 
+        '
         ' Form_v6_设置
-        ' 
+        '
         AutoScaleDimensions = New SizeF(96F, 96F)
         AutoScaleMode = AutoScaleMode.Dpi
         BackColor = Color.FromArgb(CByte(24), CByte(24), CByte(24))

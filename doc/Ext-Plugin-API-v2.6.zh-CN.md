@@ -1,6 +1,6 @@
 # FFmpegFreeUI Ext Plugin API v2.6 插件开发指南
 
-> **适用范围**：Ext Plugin API `2.6.0` · 对应宿主 `v6.6.3-ext.1+v2.6` ～ `v6.6.6-ext.1+v2.6`（宿主运行于 .NET 11 + LakeUI `5.502.0` DX11/DX12；SDK 与普通 WinForms 插件继续支持 `.NET 10`） · `AssemblyVersion = 2.0.0.0`（已编译的 v2.2～v2.5 插件可直接在本宿主运行）。
+> **适用范围**：Ext Plugin API `2.6.0` · 对应宿主 `v6.6.3-ext.1+v2.6` ～ `v6.6.15-ext.1+v2.6`（6.6.15 宿主运行于 .NET 11 + LakeUI `5.606.0` DX11/DX12；SDK 与普通 WinForms 插件继续支持 `.NET 10`） · `AssemblyVersion = 2.0.0.0`（已编译的 v2.2～v2.5 插件可直接在本宿主运行）。
 >
 > **返回版本总览**：[Ext Plugin API v2 全版本导航](Ext-Plugin-API-v2.zh-CN.md) · **可运行示例**：[C# v2.6 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [LakeUI 背景测试插件](../Samples/FFmpegFreeUI.Ext.BackgroundTest/README.md) · [VB.NET v2.2 兼容基线示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)
 >
@@ -22,7 +22,7 @@
     - [A.2 编码队列工具栏 (`host.EncodingQueueToolbar`)](#encoding-queue-toolbar)
     - [A.3 编码队列列表右键菜单 (`host.ContextMenus`)](#encoding-queue-context-menu)
     - [A.4 插件管理内设置页 (`host.PluginSettings`)](#plugin-settings-page)
-    - [A.5 个性化背景映射与 LakeUI 5.502 GPU 合成规则](#lakeui5-rendering)
+    - [A.5 个性化背景映射与 LakeUI 5.606 GPU 合成规则](#lakeui5-rendering)
   - [模块 B：参数面板扩展、预设状态与统一预设总览](#module-b-parameters)
     - [B.1 预设总览行提供器 (`host.PresetOverview`)](#preset-overview)
     - [B.2 参数面板目录、任意页插控件与原生控件访问](#parameter-panel-catalog)
@@ -184,7 +184,7 @@ Plugin\
 ### 2.2 开发环境与创建项目
 
 - **普通插件（不显式引用 LakeUI 5）**：使用 **.NET 10 SDK**（`net10.0-windows10.0.17763.0`）即可，也可使用 .NET 11 SDK。运行 v2.6 宿主需 **.NET 11 Desktop Runtime**。
-- **使用 LakeUI 5.502 控件的页面插件 / 构建宿主源码**：需要 **.NET 11 SDK**（宿主通过 NuGet 使用 LakeUI `5.502.0`，无需本地 LakeUI 源码仓库）。
+- **使用 LakeUI 5.606 控件的页面插件 / 构建宿主源码**：需要 **.NET 11 SDK**（宿主通过 NuGet 使用 LakeUI `5.606.0`，无需本地 LakeUI 源码仓库）。如需同时支持 6.6.3 至 6.6.6 宿主，使用这些版本提供的 LakeUI `5.502.0` 编译，并在两个版本上验证显示效果。
 - 检查本机 SDK：`dotnet --list-sdks`。在完整源码仓库首次构建：`dotnet restore .\FFmpegFreeUI-API-Extended-Edition.slnx` → `dotnet build .\FFmpegFreeUI-API-Extended-Edition.slnx -c Debug --no-restore`。
 
 #### 方式一：NuGet.org 包引用（独立插件推荐）
@@ -513,6 +513,8 @@ if (host.EncodingQueueToolbar.AvailableTargets.Any(x =>
 
 #### A.3 编码队列列表右键菜单 (`host.ContextMenus`，v2.6 新增)
 
+6.6.15 宿主在“定位输出”前增加了原生菜单项“定位输入”。SDK 2.6 的 `LocateOutput` 仍对应“定位输出”。“定位输入”暂未列入 SDK 可注册的目标，插件请按 `AvailableTargets` 返回的 ID 判断可用项，避免依赖菜单位置。
+
 `RegisterItem` 新增菜单项（指定 `TargetId` 按 `Position` 插在原生项上/下方，省略则追加到末尾）；`ReplaceItem` 可修改原生项文字、替换点击回调或同时替换两者（只填 `Text` 保留原生点击操作）：
 
 ```csharp
@@ -562,20 +564,20 @@ _registrations.Add(host.PluginSettings.RegisterPage(
 
 <a id="lakeui5-rendering"></a>
 
-#### A.5 个性化背景映射与 LakeUI 5.502 GPU 合成规则
+#### A.5 个性化背景映射与 LakeUI 5.606 GPU 合成规则
 
 - **普通 WinForms 插件（最稳妥、不依赖 LakeUI）**：为页面、容器、工具栏控件和标签设置**明确的不透明背景色**，不引入 LakeUI 依赖。
 - **需要透出宿主个性化背景的页面/设置页**：将插件目标设为 `net11.0-windows10.0.17763.0`（SDK 仍可引用现有 .NET 10 包），并添加与宿主一致的**仅编译期** LakeUI 引用（不得向 `Plugin\` 复制 `LakeUI.dll`）：
   ```xml
   <PackageReference Include="LakeUI"
-                    Version="[5.502.0]"
+                    Version="[5.606.0]"
                     PrivateAssets="all"
                     ExcludeAssets="runtime" />
   ```
 - **GPU 合成约束**（LakeUI 5 每个 GPU 控件有独立 HWND/swap-chain；原生 WinForms `BackColor=Transparent` 触发父级 GDI/`WM_PAINT` 重绘，会与 GPU 画面冲突产生黑块、重影和滚动拖影）：
   1. 整页或设置页以精确名为 `ModernPanel1`、`DockStyle.Fill` 的 `LakeUI.ModernPanel` 作为根底板（可直接返回或包在不透明 `UserControl` 内）；动态插入宿主页面的一组控件也以一个 `ModernPanel` 作为组 GPU 根。
   2. 组根 `BackgroundSource` 指向宿主底板，组内 LakeUI 控件（如需要透明文字用 `HtmlColorLabel`）的 `BackgroundSource` 再指向该组根。
-  3. **禁止**在 LakeUI 控件与 GPU 根之间夹入透明的原生 `Panel`、`FlowLayoutPanel`、`TableLayoutPanel`、`UserControl` 或 `Label`（需要布局可在根容器 `OnLayout` 中按 DPI 计算并仅在变化时设 `Bounds`）。
+  3. **禁止**在 LakeUI 控件与 GPU 根之间夹入透明的原生 `Panel`、`FlowLayoutPanel`、`TableLayoutPanel`、`UserControl` 或 `Label`。LakeUI 5.606 的 `ModernPanel` 等控件按逻辑单位布局，不要再手动乘 DPI。与原生控件或像素列宽混用时，用 `DeviceLayout` 访问设备像素，按需用 `D3D_D2DInterop.GetCurrentDpiScale(control)` 取得包含应用缩放的比例。
   4. **禁止**用延时、`Timer`、循环 `Invalidate` 或反复切 `Visible` 掩盖旧帧。
   5. 首次打开复杂页面 0～50 ms 内的过渡不直接判为缺陷；`ModernComboBox` 关闭动画默认约 300 ms，`SelectedIndexChanged` 在动画结束后到达，勿用 Timer 猜测结果。
   6. 完整双模式示范见 [LakeUI 背景测试插件](../Samples/FFmpegFreeUI.Ext.BackgroundTest/README.md)；验证时务必在真实 FFmpegFreeUI 中同时开关个性化背景，并用桌面捕获检查 DX11/DX12、缩放、滚动与最小化恢复。
@@ -815,6 +817,8 @@ _registrations.Add(host.Commands.RegisterParameterProvider(
 <a id="declarative-steps"></a>
 
 #### C.2 队列托管外部命令步骤 (`RegisterStepProvider`)
+
+6.6.15 宿主启用分段编码时，`BeforeNative` 在探测前执行一次，`AfterNative` 在合并视频和处理音频成功后执行一次。输入短于分段门槛时，两者仍只在普通编码前后各执行一次。预览会列出分段模板，执行时探测、编码各段、校验和最终合并共用一个原生步骤索引。每次启动进程都会触发进程回调，内部探测、分段及校验的 `isFinalStep` 均为 `"false"`。需要等整个任务成功时请订阅 `ext.task.after-complete`。
 
 ```csharp
 _registrations.Add(host.Commands.RegisterStepProvider(

@@ -1,3 +1,4 @@
+Imports System.Threading.Tasks
 Imports System.Globalization
 Imports System.IO
 Imports LakeUI
@@ -170,10 +171,14 @@ Public Class Form_v6_准备文件
         Return $"准备文件列表：{UltraDetailListView1.Items.Count} 个文件"
     End Function
 
-    Public Function Agent加入编码队列() As String
-        Dim beforeCount = UltraDetailListView1.Items.Count
-        MB_加入编码队列_Click(MB_加入编码队列, EventArgs.Empty)
-        Return $"已请求将准备文件加入编码队列，原列表 {beforeCount} 个文件，当前剩余 {UltraDetailListView1.Items.Count} 个文件"
+    Public Async Function Agent加入编码队列Async() As Task(Of String)
+        Dim files = UltraDetailListView1.Items.Select(Function(item) 获取项路径(item)).ToArray()
+        If files.Length = 0 Then Return "准备文件列表为空"
+        Dim missing = Await Task.Run(Function() files.FirstOrDefault(Function(pathValue) Not File.Exists(pathValue)))
+        If Not String.IsNullOrEmpty(missing) Then Return $"文件不存在：{missing}"
+        Dim count = Await 编码队列_v6.添加来自参数面板的文件Async(files, Form_v6_参数面板)
+        If count > 0 Then UltraDetailListView1.Items.Clear()
+        Return $"已将 {count} 个准备文件加入编码队列"
     End Function
 
     Private Function 创建文件项(file As String) As UltraDetailListView.ListItem
@@ -321,35 +326,34 @@ Public Class Form_v6_准备文件
         调整列宽()
     End Sub
 
-    Private Sub MB_加入编码队列_Click(sender As Object, e As EventArgs) Handles MB_加入编码队列.Click
+    Private Async Sub MB_加入编码队列_Click(sender As Object, e As EventArgs) Handles MB_加入编码队列.Click
         If UltraDetailListView1.Items.Count = 0 Then
             ExFloatingTip(UltraDetailListView1, "请先添加文件", 1800)
             Exit Sub
         End If
 
-        Dim missing = 查找缺失文件()
-        If missing <> "" Then
-            ExFloatingTip(UltraDetailListView1, $"文件不存在：{missing}", 2600)
-            Exit Sub
-        End If
+        Dim files = UltraDetailListView1.Items.Select(Function(item) 获取项路径(item)).ToArray()
+        MB_加入编码队列.Enabled = False
+        Try
+            Dim missing = Await Task.Run(Function() files.FirstOrDefault(Function(pathValue) Not File.Exists(pathValue)))
+            If Not String.IsNullOrEmpty(missing) Then
+                ExFloatingTip(UltraDetailListView1, $"文件不存在：{missing}", 2600)
+                Exit Sub
+            End If
 
-        Dim files = UltraDetailListView1.Items.Select(Function(item) 获取项路径(item)).ToList()
-        Dim count = 编码队列_v6.添加来自参数面板的文件(files, Form_v6_参数面板)
-        If count <= 0 Then Exit Sub
+            Dim count = Await 编码队列_v6.添加来自参数面板的文件Async(files, Form_v6_参数面板)
+            If count <= 0 Then Exit Sub
 
-        UltraDetailListView1.Items.Clear()
-        调整列宽()
-        FormMain_v6.ModernTabListControl1.SelectedIndex = 2
-        ExFloatingTip(Form_v6_编码队列.UltraDetailListView1, $"已添加 {count} 个任务", 1200)
+            UltraDetailListView1.Items.Clear()
+            调整列宽()
+            FormMain_v6.选中编码队列页面()
+            ExFloatingTip(Form_v6_编码队列.UltraDetailListView1, $"已添加 {count} 个任务", 1200)
+        Catch ex As Exception
+            ExFloatingTip(UltraDetailListView1, $"添加任务失败：{ex.Message}", 3000)
+        Finally
+            If Not IsDisposed AndAlso Not Disposing Then MB_加入编码队列.Enabled = True
+        End Try
     End Sub
-
-    Private Function 查找缺失文件() As String
-        For Each item In UltraDetailListView1.Items
-            Dim pathValue = 获取项路径(item)
-            If Not File.Exists(pathValue) Then Return pathValue
-        Next
-        Return ""
-    End Function
 
     Private Sub MCB_排序_Click(sender As Object, e As EventArgs) Handles MCB_排序.Click
         显示排序菜单()
@@ -395,11 +399,11 @@ Public Class Form_v6_准备文件
         排序菜单.ShadowOpacity = MCB_排序.DropDownShadowOpacity
         排序菜单.AnimationDuration = MCB_排序.DropDownAnimationDuration
         ' 原下拉的 Padding 按像素使用，菜单按 DPI 缩放；保持原来的文字及高亮位置。
-        Dim scale = MCB_排序.DeviceDpi / 96.0R
+        Dim scale = LakeUI.D3D_D2DInterop.GetCurrentDpiScale(MCB_排序)
         Dim pad = MCB_排序.DropDownPadding
         排序菜单.MenuPadding = New Padding(0, CInt(Math.Round(pad.Top / scale)), 0, CInt(Math.Round(pad.Bottom / scale)))
         排序菜单.ItemPadding = New Padding(CInt(Math.Round((pad.Left + 4) / scale)), 0, CInt(Math.Round((pad.Right + 4) / scale)), 0)
-        排序菜单.Show(MCB_排序, 0, MCB_排序.Height)
+        排序菜单.Show(MCB_排序, 0, MCB_排序.DeviceLayout.Height)
     End Sub
 
     Private Sub 排序菜单项_Click(sender As Object, e As EventArgs)
@@ -423,10 +427,10 @@ Public Class Form_v6_准备文件
     End Sub
 
     Private Sub 调整列宽()
-        If UltraDetailListView1.Columns.Count < 4 OrElse UltraDetailListView1.ClientSize.Width <= 0 Then Exit Sub
+        If UltraDetailListView1.Columns.Count < 4 OrElse UltraDetailListView1.DeviceLayout.ClientSize.Width <= 0 Then Exit Sub
 
         Dim scale = 获取Dpi比例()
-        Dim available = UltraDetailListView1.ClientSize.Width - UltraDetailListView1.Padding.Left - UltraDetailListView1.Padding.Right - CInt(30 * scale)
+        Dim available = 获取内容像素宽度(UltraDetailListView1) - CInt(30 * scale)
         If available <= 180 Then Exit Sub
 
         Dim suffixWidth = 限制范围(测量列宽(后缀列), CInt(70 * scale), CInt(130 * scale))
@@ -462,11 +466,11 @@ Public Class Form_v6_准备文件
             Dim width = TextRenderer.MeasureText(获取子项文本(item, columnIndex), UltraDetailListView1.Font).Width + CInt(36 * 获取Dpi比例())
             If width > maxWidth Then maxWidth = width
         Next
-        Return Math.Min(maxWidth, CInt(UltraDetailListView1.ClientSize.Width * 0.7))
+        Return Math.Min(maxWidth, CInt(UltraDetailListView1.DeviceLayout.ClientSize.Width * 0.7))
     End Function
 
     Private Function 获取Dpi比例() As Single
-        Return CSng(DeviceDpi) / 96.0F
+        Return LakeUI.D3D_D2DInterop.GetCurrentDpiScale(UltraDetailListView1)
     End Function
 
     Private Shared Function 限制范围(value As Integer, minValue As Integer, maxValue As Integer) As Integer

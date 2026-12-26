@@ -1,5 +1,7 @@
 <Serializable()>
 Public Class 预设数据_v6
+    ' 队列持有的快照只读；编辑必须克隆后整体替换。此标记不写入预设文件。
+    Friend Property 是队列快照 As Boolean
     Public Property 预设备注 As String = ""
     Public Property 预设文件版本 As Integer = 6
     ''' <summary>插件以插件 ID 为键保存的独立 JSON 状态；3FUI 不解释其中结构。</summary>
@@ -51,6 +53,8 @@ Public Class 预设数据_v6
         视频 = 1
         图片 = 2
     End Enum
+    Public Property 视频参数_分段分钟 As Integer
+    Public Property 视频参数_分段最低分钟 As Integer
     Public Property 视频参数_编码器_类型 As 视频编码器类型 = 视频编码器类型.未选择
     Public Property 视频参数_编码器_分类名称 As String = ""
     Public Property 视频参数_编码器_具体编码 As String = ""
@@ -90,25 +94,6 @@ Public Class 预设数据_v6
     Public Property 视频参数_NV_FRUC_质量和速度 As String = ""
     Public Property 视频参数_NV_FRUC_网格大小 As String = ""
     '==================================================
-    'tmix滤镜
-    Public Property 视频参数_动态模糊_连续混合帧数 As String = ""
-    Public Property 视频参数_动态模糊_每帧权重 As String = ""
-    Public Property 视频参数_动态模糊_输出缩放系数 As String = ""
-    Public Property 视频参数_动态模糊_处理颜色平面 As String = ""
-    '==================================================
-    Class 超分数据单片结构
-        Public Property 目标宽度 As String = ""
-        Public Property 目标高度 As String = ""
-        Public Property 上采样算法 As String = ""
-        Public Property 下采样算法 As String = ""
-        Public Property 抗振铃强度 As String = ""
-        Public Property 着色器文件路径 As String = ""
-    End Class
-    ' 当策略组中有条目时，按照组依次生成滤镜，不管直接面板
-    ' 反之策略组是空的，直接按照面板生成单条滤镜
-    Public Property 视频参数_超分_直接面板 As 超分数据单片结构
-    Public Property 视频参数_超分_滤镜叠加策略组 As 超分数据单片结构()
-    '==================================================
     Enum 降噪方式
         未选择 = 0
         hqdn3d = 1
@@ -123,6 +108,19 @@ Public Class 预设数据_v6
     Public Property 视频参数_降噪_参数3 As String = ""
     Public Property 视频参数_降噪_参数4 As String = ""
     '==================================================
+    Class 超分数据单片结构
+        Public Property 目标宽度 As String = ""
+        Public Property 目标高度 As String = ""
+        Public Property 上采样算法 As String = ""
+        Public Property 下采样算法 As String = ""
+        Public Property 抗振铃强度 As String = ""
+        Public Property 着色器文件路径 As String = ""
+    End Class
+    ' 当策略组中有条目时，按照组依次生成滤镜，不管直接面板
+    ' 反之策略组是空的，直接按照面板生成单条滤镜
+    Public Property 视频参数_超分_直接面板 As 超分数据单片结构
+    Public Property 视频参数_超分_滤镜叠加策略组 As 超分数据单片结构()
+    '==================================================
     Enum 锐化方式
         未选择 = 0
         cas = 1
@@ -132,6 +130,12 @@ Public Class 预设数据_v6
     Public Property 视频参数_锐化_参数1 As String = ""
     Public Property 视频参数_锐化_参数2 As String = ""
     Public Property 视频参数_锐化_参数3 As String = ""
+    '==================================================
+    'tmix滤镜
+    Public Property 视频参数_动态模糊_连续混合帧数 As String = ""
+    Public Property 视频参数_动态模糊_每帧权重 As String = ""
+    Public Property 视频参数_动态模糊_输出缩放系数 As String = ""
+    Public Property 视频参数_动态模糊_处理颜色平面 As String = ""
     '==================================================
     Enum 胶片颗粒方式
         未选择 = 0
@@ -145,19 +149,6 @@ Public Class 预设数据_v6
     Public Property 视频参数_胶片颗粒_参数2 As String = ""
     Public Property 视频参数_胶片颗粒_参数3 As String = ""
     Public Property 视频参数_胶片颗粒_参数4 As String = ""
-    '==================================================
-    Enum 平滑断层方式
-        未选择 = 0
-        deband_标准去色带 = 1        ' deband=1thr={参数1}:2thr={参数1}:3thr={参数1}:range={参数2}:direction={参数3}:blur=1:coupling={参数4}
-        deband_强力去色带 = 2        ' deband=1thr={参数1}:2thr={参数1}:3thr={参数1}:range={参数2}:direction={参数3}:blur=1:coupling={参数4}
-        gradfun_快速渐变平滑 = 3        ' gradfun=strength={参数1}:radius={参数2}
-        libplacebo_GPU去色带加颗粒 = 4        ' libplacebo=deband=true:deband_iterations={参数1}:deband_threshold={参数2}:deband_radius={参数3}:deband_grain={参数4}
-    End Enum
-    Public Property 视频参数_平滑断层_方式 As 平滑断层方式 = 平滑断层方式.未选择
-    Public Property 视频参数_平滑断层_参数1 As String = ""
-    Public Property 视频参数_平滑断层_参数2 As String = ""
-    Public Property 视频参数_平滑断层_参数3 As String = ""
-    Public Property 视频参数_平滑断层_参数4 As String = ""
     '==================================================
     Enum 扫描方式
         未选择 = 0
@@ -194,6 +185,19 @@ Public Class 预设数据_v6
         垂直镜像 = 2        ' vflip
     End Enum
     Public Property 视频参数_画面翻转_镜像翻转 As 画面翻转镜像 = 画面翻转镜像.未选择
+    '==================================================
+    Enum 平滑断层方式
+        未选择 = 0
+        deband_标准去色带 = 1        ' deband=1thr={参数1}:2thr={参数1}:3thr={参数1}:range={参数2}:direction={参数3}:blur=1:coupling={参数4}
+        deband_强力去色带 = 2        ' deband=1thr={参数1}:2thr={参数1}:3thr={参数1}:range={参数2}:direction={参数3}:blur=1:coupling={参数4}
+        gradfun_快速渐变平滑 = 3        ' gradfun=strength={参数1}:radius={参数2}
+        libplacebo_GPU去色带加颗粒 = 4        ' libplacebo=deband=true:deband_iterations={参数1}:deband_threshold={参数2}:deband_radius={参数3}:deband_grain={参数4}
+    End Enum
+    Public Property 视频参数_平滑断层_方式 As 平滑断层方式 = 平滑断层方式.未选择
+    Public Property 视频参数_平滑断层_参数1 As String = ""
+    Public Property 视频参数_平滑断层_参数2 As String = ""
+    Public Property 视频参数_平滑断层_参数3 As String = ""
+    Public Property 视频参数_平滑断层_参数4 As String = ""
     '==================================================
     Enum 烧字幕滤镜
         未选择 = 0
@@ -404,7 +408,7 @@ Public Class 预设数据_v6
         精剪从头解码 = 2
         精剪空降解码 = 3
         Trim滤镜 = 4
-        掐头去尾 = 5 ' 需要ffprobe，然后将入点和出点作为掐头的时间和尾部截取的时间，如果无法获取到媒体时间，则终止任务
+        掐头去尾 = 5 ' 探测时长后，保留从入点到出点的区间。
         剔除中间 = 6 ' 保留入点之前和出点之后的内容，中间区间需要重编码
     End Enum
     Public Property 剪辑区间_方法 As 剪辑方法 = 剪辑方法.未知

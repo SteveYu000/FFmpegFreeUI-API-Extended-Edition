@@ -145,6 +145,9 @@ Partial Class Form_v6_Agent
         ModernTextBox1.MultiLine = True
         ModernTextBox1.Name = "ModernTextBox1"
         ModernTextBox1.Padding = New Padding(10, 8, 10, 8)
+        ModernTextBox1.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        ModernTextBox1.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        ModernTextBox1.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.Size = New Size(716, 74)
         ModernTextBox1.TabIndex = 17
@@ -398,11 +401,11 @@ Partial Class Form_v6_Agent
         ' ModernListBox1
         ' 
         ModernListBox1.AllowDragReorder = True
-        ModernListBox1.DragSelectZoneRatio = 0.5F
         ModernListBox1.BackColor = Color.Transparent
         ModernListBox1.BackColor1 = Color.Transparent
         ModernListBox1.BorderSize = 0
         ModernListBox1.Dock = DockStyle.Fill
+        ModernListBox1.DragSelectZoneRatio = 0.5F
         ModernListBox1.ItemHoverColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernListBox1.ItemPaddingLeft = 10
         ModernListBox1.ItemSelectedColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
@@ -410,6 +413,9 @@ Partial Class Form_v6_Agent
         ModernListBox1.MultiSelect = False
         ModernListBox1.Name = "ModernListBox1"
         ModernListBox1.Padding = New Padding(0, 5, 0, 0)
+        ModernListBox1.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        ModernListBox1.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        ModernListBox1.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernListBox1.SelectionRectBorderColor = Color.FromArgb(CByte(80), CByte(220), CByte(220), CByte(220))
         ModernListBox1.SelectionRectFillColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernListBox1.Size = New Size(230, 324)
@@ -455,16 +461,19 @@ Partial Class Form_v6_Agent
         ' ModernListBox2
         ' 
         ModernListBox2.AllowDragReorder = True
-        ModernListBox2.DragSelectZoneRatio = 0.5F
         ModernListBox2.BackColor1 = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernListBox2.BorderRadius = 10
         ModernListBox2.BorderSize = 0
         ModernListBox2.Dock = DockStyle.Bottom
+        ModernListBox2.DragSelectZoneRatio = 0.5F
         ModernListBox2.ItemHeight = 26
         ModernListBox2.ItemHoverColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernListBox2.ItemSelectedColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernListBox2.Location = New Point(0, 400)
         ModernListBox2.Name = "ModernListBox2"
+        ModernListBox2.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        ModernListBox2.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        ModernListBox2.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernListBox2.SelectionRectBorderColor = Color.FromArgb(CByte(80), CByte(220), CByte(220), CByte(220))
         ModernListBox2.SelectionRectFillColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernListBox2.Size = New Size(250, 120)

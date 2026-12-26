@@ -34,7 +34,12 @@ internal static partial class Program
         try
         {
             // Simulate restart by round-tripping the same settings contract used on disk.
-            设置_v6.实例对象 = JsonSerializer.Deserialize<设置_v6>(JsonSerializer.Serialize(new 设置_v6 { Agent推理级别 = "high", AgentEndPoint = "http://127.0.0.1:1/v1" }))!;
+            设置_v6.实例对象 = JsonSerializer.Deserialize<设置_v6>(JsonSerializer.Serialize(new 设置_v6
+            {
+                Agent推理级别 = "high",
+                Agent端点列表 = [new() { BaseUrl = "http://127.0.0.1:1/v1" }],
+                Agent当前端点索引 = 0
+            }))!;
             var conversation = new AgentConversationData { ReasoningEffort = "" };
             var store = AgentConversationStore.Load(Path.Combine(directory, "presentation"));
             store.Conversations.Add(conversation);

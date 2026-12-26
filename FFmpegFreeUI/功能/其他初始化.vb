@@ -34,9 +34,8 @@ Partial Public Class FormMain_v6
                 ThisIsYourWindow1.Attach(Me)
                 If SP_UnLock AndAlso 设置_v6.实例对象.SP_毛玻璃模式 > 0 Then
                     应用毛玻璃控件设置()
-                    Dim 边距 = CInt(10 * DeviceDpi / 96)
                     For Each 面板 As ModernPanel In {Form_v6_起始页面.ModernPanel1, Form_v6_准备文件.ModernPanel1, Form_v6_社区_个人中心.ModernPanel1, Form_v6_媒体信息.ModernPanel1, Form_v6_调试播放器.ModernPanel1}
-                        If 面板 IsNot Nothing AndAlso Not 面板.IsDisposed Then 面板.Padding = New Padding(边距, 边距, 面板.Padding.Right, 面板.Padding.Bottom)
+                        If 面板 IsNot Nothing AndAlso Not 面板.IsDisposed Then 面板.Padding = New Padding(10 * LakeUI.GlobalOptions.UIScale)
                     Next
                 End If
         End Select
@@ -153,7 +152,8 @@ Partial Public Class FormMain_v6
         Dim 进行中任务数量 = 编码队列_v6.获取进行中任务数量()
         退出时清除所有任务 = False
         If 进行中任务数量 > 0 Then
-            If ExOverlayMsgBox(Me, $"当前仍有 {进行中任务数量} 个任务正在运行或暂停。确认退出吗？重启后队列会自动恢复，但无法重新连接这些进程的输入输出。", MsgBoxStyle.YesNo Or MsgBoxStyle.Question, "确认退出") <> MsgBoxResult.Yes Then
+            Dim 恢复提示 = If(设置_v6.实例对象.启用编码队列自恢复, "重启后队列会自动恢复，但无法重新连接这些进程的输入输出。", "编码队列自恢复已关闭，重启后不会恢复队列。")
+            If ExOverlayMsgBox(Me, $"当前仍有 {进行中任务数量} 个任务正在运行或暂停。确认退出吗？{恢复提示}", MsgBoxStyle.YesNo Or MsgBoxStyle.Question, "确认退出") <> MsgBoxResult.Yes Then
                 重启请求待执行 = False
                 事件参数.Cancel = True
                 Return False

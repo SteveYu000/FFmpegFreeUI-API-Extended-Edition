@@ -7,20 +7,17 @@ Partial Public Class 预设管理_v6
 
     Public Shared Function 克隆预设数据(source As 预设数据_v6) As 预设数据_v6
         If source Is Nothing Then Return Nothing
-        Return 创建预设克隆工厂(source).Invoke()
+        Dim data = JsonSerializer.SerializeToUtf8Bytes(source, 预设复制选项)
+        Dim result = JsonSerializer.Deserialize(Of 预设数据_v6)(data, 预设复制选项)
+        初始化空集合(result)
+        result.运行时使用输出位置 = source.运行时使用输出位置
+        Return result
     End Function
 
-    ' Batch callers serialize once; every task still owns its mutable preset data.
-    Friend Shared Function 创建预设克隆工厂(source As 预设数据_v6) As Func(Of 预设数据_v6)
-        ArgumentNullException.ThrowIfNull(source)
-        Dim data = JsonSerializer.SerializeToUtf8Bytes(source, 预设复制选项)
-        Dim useOutputLocation = source.运行时使用输出位置
-        Return Function()
-                   Dim result = JsonSerializer.Deserialize(Of 预设数据_v6)(data, 预设复制选项)
-                   初始化空集合(result)
-                   result.运行时使用输出位置 = useOutputLocation
-                   Return result
-               End Function
+    Friend Shared Function 创建队列快照(source As 预设数据_v6) As 预设数据_v6
+        Dim result = 克隆预设数据(source)
+        If result IsNot Nothing Then result.是队列快照 = True
+        Return result
     End Function
 
     Public Shared ReadOnly Property 音频编码器排序表 As List(Of String)
@@ -81,7 +78,8 @@ Partial Public Class 预设管理_v6
         Return Directory.Exists(输出位置文本)
     End Function
 
-    Public Shared Sub 写入预设文件(文件路径 As String, 数据 As 预设数据_v6, Optional 保存输出位置 As Boolean? = Nothing)
+    Public Shared Sub 写入预设文件(文件路径 As String, 数据 As 预设数据_v6, Optional 保存输出位置 As Boolean? = Nothing,
+                              Optional 允许覆盖 As Boolean = True)
         ArgumentNullException.ThrowIfNull(数据)
         Dim snapshot = 克隆预设数据(数据)
         Dim 应保存输出位置 = If(保存输出位置.HasValue, 保存输出位置.Value, 预设包含输出位置(数据))
@@ -90,11 +88,12 @@ Partial Public Class 预设管理_v6
             snapshot.输出位置 = ""
             snapshot.输出位置_保留子文件夹结构起始点 = ""
         End If
-        原子文件写入_v6.写入文本(文件路径, JsonSerializer.Serialize(snapshot, JsonSO))
+        原子文件写入_v6.写入文本(文件路径, JsonSerializer.Serialize(snapshot, JsonSO), 允许覆盖:=允许覆盖)
     End Sub
 
     Public Shared Sub 初始化空集合(a As 预设数据_v6)
-        If a Is Nothing Then Exit Sub
+        ' 面板数据可变；并发执行、预览和持久化不能再重写共享快照的滤镜顺序。
+        If a Is Nothing OrElse a.是队列快照 Then Exit Sub
         If a.插件扩展数据 Is Nothing Then
             a.插件扩展数据 = New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
         ElseIf Not Object.ReferenceEquals(a.插件扩展数据.Comparer, StringComparer.OrdinalIgnoreCase) Then

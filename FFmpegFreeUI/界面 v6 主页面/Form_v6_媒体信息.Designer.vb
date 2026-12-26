@@ -23,12 +23,8 @@ Partial Class Form_v6_媒体信息
     <System.Diagnostics.DebuggerStepThrough()> _
     Private Sub InitializeComponent()
         ModernPanel1 = New LakeUI.ModernPanel()
-        ModernPanel1.BackColor = Color.Transparent
         ModernTextBox1 = New LakeUI.ModernTextBox()
         Panel2 = New LakeUI.ModernPanel()
-        Panel2.BackColor = Color.Transparent
-        Panel2.BackColor1 = Color.Transparent
-        Panel2.BorderSize = 0
         MB_打开文件 = New LakeUI.ModernButton()
         ModernPanel1.SuspendLayout()
         Panel2.SuspendLayout()
@@ -36,6 +32,7 @@ Partial Class Form_v6_媒体信息
         '
         ' ModernPanel1
         '
+        ModernPanel1.BackColor = Color.Transparent
         ModernPanel1.BorderSize = 0
         ModernPanel1.Controls.Add(ModernTextBox1)
         ModernPanel1.Controls.Add(Panel2)
@@ -43,7 +40,6 @@ Partial Class Form_v6_媒体信息
         ModernPanel1.Location = New Point(0, 0)
         ModernPanel1.Name = "ModernPanel1"
         ModernPanel1.Padding = New Padding(20)
-        ModernPanel1.ScrollBarMode = LakeUI.ModernPanel.ScrollMode.None
         ModernPanel1.Size = New Size(883, 645)
         ModernPanel1.TabIndex = 0
         '
@@ -65,7 +61,7 @@ Partial Class Form_v6_媒体信息
         ModernTextBox1.Name = "ModernTextBox1"
         ModernTextBox1.Padding = New Padding(15, 10, 15, 10)
         ModernTextBox1.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
-        ModernTextBox1.ScrollBarHoverColor = Color.FromArgb(CByte(80), CByte(220), CByte(220), CByte(220))
+        ModernTextBox1.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.ShowLineNumbers = True
@@ -75,6 +71,9 @@ Partial Class Form_v6_媒体信息
         '
         ' Panel2
         '
+        Panel2.BackColor = Color.Transparent
+        Panel2.BackColor1 = Color.Transparent
+        Panel2.BorderSize = 0
         Panel2.Controls.Add(MB_打开文件)
         Panel2.Dock = DockStyle.Top
         Panel2.Location = New Point(20, 20)

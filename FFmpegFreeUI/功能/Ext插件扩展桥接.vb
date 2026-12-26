@@ -460,7 +460,8 @@ Friend Module Ext插件扩展桥接_v2
         If task.当前步骤索引 >= 0 AndAlso task.当前步骤索引 < task.步骤.Count Then
             result.Properties("stepIndex") = task.当前步骤索引.ToString(CultureInfo.InvariantCulture)
             result.Properties("stepNumber") = (task.当前步骤索引 + 1).ToString(CultureInfo.InvariantCulture)
-            result.Properties("isFinalStep") = If(task.当前步骤索引 = task.步骤.Count - 1, "true", "false")
+            Dim isFinal = task.当前步骤索引 = task.步骤.Count - 1 AndAlso Not task.步骤(task.当前步骤索引).是分段子步骤
+            result.Properties("isFinalStep") = If(isFinal, "true", "false")
         End If
         Return result
     End Function
@@ -486,6 +487,10 @@ Friend Module Ext插件扩展桥接_v2
         Dim result = JsonSerializer.Deserialize(Of 预设数据_v6)(json, JsonSO)
         If result Is Nothing Then Throw New InvalidOperationException("插件处理后返回了空预设")
         预设管理_v6.初始化空集合(result)
+        If fallback IsNot Nothing Then
+            result.运行时使用输出位置 = fallback.运行时使用输出位置
+            result.是队列快照 = fallback.是队列快照
+        End If
         Return result
     End Function
 

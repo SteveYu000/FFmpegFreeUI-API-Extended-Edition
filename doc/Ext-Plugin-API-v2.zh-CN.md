@@ -11,7 +11,7 @@ FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.6` 分别提供独立的插件开发�
 
 | API 版本 | 指南入口 | 对应宿主版本范围 | SDK 包 / 引用方式 | 本版本核心能力与变更 |
 |---|---|---|---|---|
-| **v2.6**（最新） | [Ext Plugin API v2.6 开发指南](Ext-Plugin-API-v2.6.zh-CN.md) | `v6.6.3-ext.1+v2.6` ～ `v6.6.6-ext.1+v2.6` | NuGet `2.6.0` / 项目 / DLL | 新增编码队列右键菜单（`host.ContextMenus`）、插件详情元数据（`plugin-metadata.json`）；手动放入的新插件默认禁用，首次启用显示安全提示。 |
+| **v2.6**（最新） | [Ext Plugin API v2.6 开发指南](Ext-Plugin-API-v2.6.zh-CN.md) | `v6.6.3-ext.1+v2.6` ～ `v6.6.15-ext.1+v2.6` | NuGet `2.6.0` / 项目 / DLL | 新增编码队列右键菜单（`host.ContextMenus`）、插件详情元数据（`plugin-metadata.json`）；手动放入的新插件默认禁用，首次启用显示安全提示。 |
 | **v2.5** | [Ext Plugin API v2.5 开发指南](Ext-Plugin-API-v2.5.zh-CN.md) | `v6.1.40-ext.1+v2.5` ～ `v6.6.3-ext.1+v2.5` | NuGet `2.5.0` / 项目 / DLL | 新增统一预设总览行提供器（`host.PresetOverview`）；涵盖 6.5+ 宿主迁移至 .NET 11、LakeUI 5.x GPU 合成规则、6.5.1 导航区域调整与双入口降级逻辑。 |
 | **v2.4** | [Ext Plugin API v2.4 开发指南](Ext-Plugin-API-v2.4.zh-CN.md) | `v6.1.39-ext.3+v2.4` | NuGet `2.4.0` / 项目 / DLL | 新增主导航/参数导航页面入口（`host.PageEntries`）、编码队列顶栏控件（`host.EncodingQueueToolbar`）与插件管理内设置页（`host.PluginSettings`）。 |
 | **v2.3** | [Ext Plugin API v2.3 开发指南](Ext-Plugin-API-v2.3.zh-CN.md) | `v6.1.39-ext.1+v2.3` ～ `v6.1.39-ext.2+v2.3` | NuGet `2.3.0` / 项目 / DLL | 新增参数面板页面与控件目录（`host.ParameterPanel`）、任意页插槽与 `Cleanup`、声明式 FFmpeg 参数与队列托管外部命令步骤（`host.Commands`）、插件管理页与全局执行顺序、NuGet 分发及一键部署目标。 |

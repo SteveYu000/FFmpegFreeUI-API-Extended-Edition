@@ -57,7 +57,7 @@ Partial Public Class 预设管理_v6
     End Function
 
     Public Shared Function 生成命令行展示文本(a As 预设数据_v6, 输入文件 As String, 输出文件 As String) As String
-        Dim 阶段列表 = 生成阶段化命令行(a, 输入文件, 输出文件)
+        Dim 阶段列表 = 生成预览步骤(a, 输入文件, 输出文件)
         If 阶段列表.Count = 0 Then Return ""
 
         Dim lines As New List(Of String)
@@ -70,13 +70,13 @@ Partial Public Class 预设管理_v6
 
     Public Shared Function 获取命令行进程名(阶段 As 预设数据_v6.命令行阶段,
                                   Optional 指定进程文件名 As String = "") As String
-        If Not String.IsNullOrWhiteSpace(指定进程文件名) Then Return 格式化命令行进程名(指定进程文件名)
-        If 阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长 Then Return 格式化命令行进程名(设置_v6.获取FFprobe进程文件名())
-        Return 格式化命令行进程名(获取当前FFmpeg进程文件名())
+        Return 获取命令行进程名(阶段, 指定进程文件名, FFmpeg功能_v6.主要编码任务)
     End Function
 
-    Private Shared Function 获取当前FFmpeg进程文件名() As String
-        Return 设置_v6.获取FFmpeg进程文件名()
+    Friend Shared Function 获取命令行进程名(阶段 As 预设数据_v6.命令行阶段, 指定进程文件名 As String, 功能 As FFmpeg功能_v6) As String
+        If Not String.IsNullOrWhiteSpace(指定进程文件名) Then Return 格式化命令行进程名(指定进程文件名)
+        If 阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长 Then Return 格式化命令行进程名(设置_v6.获取FFprobe进程文件名(功能))
+        Return 格式化命令行进程名(设置_v6.获取FFmpeg进程文件名(功能))
     End Function
 
     Private Shared Function 格式化命令行进程名(value As String) As String
@@ -86,6 +86,23 @@ Partial Public Class 预设管理_v6
             Return Q(processName)
         End If
         Return processName
+    End Function
+
+    ' 只有实际执行时才能探测分段边界。面板、队列与 Agent 共用同一份步骤模板。
+    Friend Shared Function 生成预览步骤(a As 预设数据_v6, 输入文件 As String, 输出文件 As String,
+                                   Optional 帧服务器脚本后缀 As String = "") As List(Of 预设数据_v6.命令行生成结果)
+        If a Is Nothing OrElse a.视频参数_分段分钟 = 0 OrElse 分段冲突(a) <> "" Then
+            Return 生成阶段化命令行(a, 输入文件, 输出文件, 帧服务器脚本后缀:=帧服务器脚本后缀)
+        End If
+        Dim items As New List(Of 预设数据_v6.命令行生成结果)
+        If a.视频参数_分段最低分钟 > 0 Then items.Add(生成命令行(a, 输入文件, 输出文件, 预设数据_v6.命令行阶段.FFprobe获取时长))
+        items.Add(New 预设数据_v6.命令行生成结果 With {
+            .阶段 = 预设数据_v6.命令行阶段.FFprobe获取时长, .命令行 = 分段探测参数(输入文件), .说明 = "检查原片帧时间戳"})
+        items.Add(New 预设数据_v6.命令行生成结果 With {
+            .阶段 = 预设数据_v6.命令行阶段.普通单次, .说明 = "视频分段",
+            .命令行 = 视频分段命令(a, 输入文件, "<分段>.mp4", "<起点秒>", "<帧数>", "<帧率>", "<时间基分母>")})
+        items.Add(生成命令行(a, 输入文件, 输出文件, 分段清单:="<分段清单>.ffconcat"))
+        Return 合并插件命令步骤(items, a, 输入文件, 输出文件, 帧服务器脚本后缀, True)
     End Function
 
     Public Shared Function 生成阶段化命令行(a As 预设数据_v6,
@@ -99,7 +116,8 @@ Partial Public Class 预设管理_v6
         If Not String.IsNullOrWhiteSpace(a.自定义参数_完全自己写) Then
             结果.Add(生成命令行(a, 输入文件, 输出文件, 预设数据_v6.命令行阶段.普通单次, 媒体总时长, 帧服务器脚本后缀))
         Else
-            If (a.剪辑区间_方法 = 预设数据_v6.剪辑方法.掐头去尾 OrElse
+            Dim 有剪辑区间 = Not String.IsNullOrWhiteSpace(a.剪辑区间_入点) OrElse Not String.IsNullOrWhiteSpace(a.剪辑区间_出点)
+            If 有剪辑区间 AndAlso (a.剪辑区间_方法 = 预设数据_v6.剪辑方法.掐头去尾 OrElse
                 a.剪辑区间_方法 = 预设数据_v6.剪辑方法.剔除中间) AndAlso
                String.IsNullOrWhiteSpace(媒体总时长) Then
                 结果.Add(生成命令行(a, 输入文件, 输出文件, 预设数据_v6.命令行阶段.FFprobe获取时长, 帧服务器脚本后缀:=帧服务器脚本后缀))
@@ -127,26 +145,31 @@ Partial Public Class 预设管理_v6
                                   输出文件 As String,
                                   Optional 阶段 As 预设数据_v6.命令行阶段 = 预设数据_v6.命令行阶段.普通单次,
                                   Optional 媒体总时长 As String = "",
-                                  Optional 帧服务器脚本后缀 As String = "") As 预设数据_v6.命令行生成结果
+                                  Optional 帧服务器脚本后缀 As String = "",
+                                  Optional 基准测试视频源 As String = Nothing,
+                                  Optional 分段清单 As String = "") As 预设数据_v6.命令行生成结果
+        Dim 基准测试 = 基准测试视频源 IsNot Nothing
         Dim 结果 As New 预设数据_v6.命令行生成结果 With {.阶段 = 阶段}
         If a Is Nothing Then Return 结果
         初始化空集合(a)
 
-        Dim beforeBuild As New Ext插件管线上下文_v2 With {
-            .StageId = Ext插件处理阶段_v2.构建命令之前,
-            .PresetJson = Ext插件扩展桥接_v2.序列化预设(a),
-            .InputPath = If(输入文件, ""),
-            .OutputPath = If(输出文件, ""),
-            .TaskId = If(帧服务器脚本后缀, ""),
-            .PhaseName = 阶段.ToString(),
-            .IsPreview = String.IsNullOrWhiteSpace(帧服务器脚本后缀)
-        }
-        Ext插件扩展桥接_v2.执行同步阶段(Ext插件处理阶段_v2.构建命令之前, beforeBuild)
-        a = Ext插件扩展桥接_v2.反序列化预设(beforeBuild.PresetJson, a)
-        输入文件 = beforeBuild.InputPath
-        输出文件 = beforeBuild.OutputPath
+        If Not 基准测试 Then
+            Dim beforeBuild As New Ext插件管线上下文_v2 With {
+                .StageId = Ext插件处理阶段_v2.构建命令之前,
+                .PresetJson = Ext插件扩展桥接_v2.序列化预设(a),
+                .InputPath = If(输入文件, ""),
+                .OutputPath = If(输出文件, ""),
+                .TaskId = If(帧服务器脚本后缀, ""),
+                .PhaseName = 阶段.ToString(),
+                .IsPreview = String.IsNullOrWhiteSpace(帧服务器脚本后缀)
+            }
+            Ext插件扩展桥接_v2.执行同步阶段(Ext插件处理阶段_v2.构建命令之前, beforeBuild)
+            a = Ext插件扩展桥接_v2.反序列化预设(beforeBuild.PresetJson, a)
+            输入文件 = beforeBuild.InputPath
+            输出文件 = beforeBuild.OutputPath
+        End If
 
-        If a.自定义参数_完全自己写.Trim() <> "" Then
+        If Not 基准测试 AndAlso Not String.IsNullOrWhiteSpace(a.自定义参数_完全自己写) Then
             Dim customCommandContext = 创建插件命令解析上下文(
                 a, 输入文件, 输出文件, 帧服务器脚本后缀, 阶段, fullyCustom:=True)
             Dim customPluginArguments = Ext插件扩展桥接_v2.解析插件命令参数(customCommandContext)
@@ -169,13 +192,20 @@ Partial Public Class 预设管理_v6
         Dim 输出前 As New List(Of String)
         Dim 输出后 As New List(Of String)
 
-        AddRaw(前置, 应用自定义参数通配字符串(a.自定义参数_开头参数, 输入文件, 输出文件))
-        AddRaw(主输入后, 应用自定义参数通配字符串(a.自定义参数_之前参数, 输入文件, 输出文件))
-        AddRaw(输出后, 应用自定义参数通配字符串(a.自定义参数_最后参数, 输入文件, 输出文件))
-        Dim 剪辑参数 = 生成剪辑参数(a, 阶段, 媒体总时长, 结果)
-        AddRaw(输入前, 剪辑参数.输入前)
-        AddRaw(输入前, 生成解码参数(a))
-        Dim 主输入参数 = 生成主输入参数(a, 输入文件, 帧服务器脚本后缀)
+        Dim 剪辑参数 As New 剪辑参数片段
+        Dim 主输入参数 As List(Of String)
+        If 基准测试 Then
+            前置.Add("-nostdin -loglevel error -nostats -stats_period 0.1 -progress pipe:1")
+            主输入参数 = New List(Of String) From {"-f lavfi", "-i " & Q(基准测试视频源)}
+        Else
+            AddRaw(前置, 应用自定义参数通配字符串(a.自定义参数_开头参数, 输入文件, 输出文件))
+            AddRaw(主输入后, 应用自定义参数通配字符串(a.自定义参数_之前参数, 输入文件, 输出文件))
+            AddRaw(输出后, 应用自定义参数通配字符串(a.自定义参数_最后参数, 输入文件, 输出文件))
+            剪辑参数 = 生成剪辑参数(a, 阶段, 媒体总时长, 结果)
+            AddRaw(输入前, 剪辑参数.输入前)
+            主输入参数 = 生成主输入参数(a, 输入文件, 帧服务器脚本后缀)
+        End If
+        AddRaw(输入前, 生成解码参数(a, 仅初始化硬件:=基准测试))
 
         If (阶段 = 预设数据_v6.命令行阶段.二次编码第一遍 OrElse 阶段 = 预设数据_v6.命令行阶段.二次编码第二遍) AndAlso Not 二次编码基础码率有效(a) Then
             结果.说明 = "二次编码需要填写基础码率，已按普通单次生成。"
@@ -189,14 +219,17 @@ Partial Public Class 预设管理_v6
             结果.阶段 = 阶段
         End If
 
-        Dim commandContext = 创建插件命令解析上下文(
-            a, 输入文件, 输出文件, 帧服务器脚本后缀, 阶段, fullyCustom:=False)
-        Dim pluginArguments = Ext插件扩展桥接_v2.解析插件命令参数(commandContext)
-        添加插件命令参数(前置, pluginArguments, Ext插件命令参数位置_v2.全局, 输入文件, 输出文件)
-        添加插件命令参数(输入前, pluginArguments, Ext插件命令参数位置_v2.输入之前, 输入文件, 输出文件)
-        添加插件命令参数(输入后, pluginArguments, Ext插件命令参数位置_v2.输入之后, 输入文件, 输出文件)
+        Dim pluginArguments As List(Of Ext插件命令参数_v2) = Nothing
+        If Not 基准测试 Then
+            Dim commandContext = 创建插件命令解析上下文(
+                a, 输入文件, 输出文件, 帧服务器脚本后缀, 阶段, fullyCustom:=False)
+            pluginArguments = Ext插件扩展桥接_v2.解析插件命令参数(commandContext)
+            添加插件命令参数(前置, pluginArguments, Ext插件命令参数位置_v2.全局, 输入文件, 输出文件)
+            添加插件命令参数(输入前, pluginArguments, Ext插件命令参数位置_v2.输入之前, 输入文件, 输出文件)
+            添加插件命令参数(输入后, pluginArguments, Ext插件命令参数位置_v2.输入之后, 输入文件, 输出文件)
+        End If
 
-        Dim 滤镜图 = 生成滤镜图(a, 仅视频:=(阶段 = 预设数据_v6.命令行阶段.二次编码第一遍), 输入文件:=输入文件, 输出文件:=输出文件)
+        Dim 滤镜图 = 生成滤镜图(a, 仅视频:=(基准测试 OrElse 阶段 = 预设数据_v6.命令行阶段.二次编码第一遍), 输入文件:=输入文件, 输出文件:=输出文件, 合并分段:=分段清单 <> "")
         结果.滤镜图 = 滤镜图.滤镜图
         结果.映射参数 = 滤镜图.映射参数
         结果.输出滤镜参数 = 滤镜图.输出滤镜参数
@@ -207,11 +240,11 @@ Partial Public Class 预设管理_v6
         AddRaw(输出前, 滤镜图.映射参数)
         AddRaw(输出前, 滤镜图.输出滤镜参数)
 
-        Dim 编码参数 = 生成编码参数(a, 阶段, 滤镜图.编码视频选择器, 滤镜图.编码音频选择器, 滤镜图.请求视频输出, 滤镜图.请求音频输出, 滤镜图.视频输出来自滤镜, 滤镜图.音频输出来自滤镜, 输入文件, 输出文件)
+        Dim 编码参数 = 生成编码参数(a, 阶段, 滤镜图.编码视频选择器, 滤镜图.编码音频选择器, 滤镜图.请求视频输出, 滤镜图.请求音频输出, 滤镜图.视频输出来自滤镜, 滤镜图.音频输出来自滤镜, 输入文件, 输出文件, 仅视频:=基准测试, 合并分段:=分段清单 <> "")
         AddRaw(输出前, 编码参数)
-        If 阶段 = 预设数据_v6.命令行阶段.二次编码第一遍 Then 输出前.Add("-an")
+        If 基准测试 OrElse 阶段 = 预设数据_v6.命令行阶段.二次编码第一遍 Then 输出前.Add("-an")
 
-        If 阶段 <> 预设数据_v6.命令行阶段.二次编码第一遍 Then
+        If Not 基准测试 AndAlso 阶段 <> 预设数据_v6.命令行阶段.二次编码第一遍 Then
             Dim 附加片段 = 生成元数据章节附件片段(a, 滤镜图.视频输出数量, 输入文件, 输出文件, 滤镜图.字幕输出数量)
             If 附加片段.包含显式流映射 AndAlso String.IsNullOrWhiteSpace(滤镜图.映射参数) Then
                 Dim 视频编码器 = 视频编码器数据库_v6.获取编码器数据(a.视频参数_编码器_具体编码)
@@ -225,13 +258,23 @@ Partial Public Class 预设管理_v6
             额外输入.AddRange(附加片段.额外输入)
             输出前.AddRange(附加片段.输出前)
         End If
-        Dim 丢弃输出 = 阶段 = 预设数据_v6.命令行阶段.二次编码第一遍 OrElse a.输出_输出文件参数使用方法 = 预设数据_v6.输出文件参数使用方法.声明丢弃输出
+        If 分段清单 <> "" Then
+            ' 原片固定为输入 0，附加字幕、章节等的索引也保持不变。
+            Dim index = 1 + 额外输入.Where(Function(x) x = "-i").Count()
+            额外输入.Add("-f concat -safe 0 -i " & Q(应用转译模式路径(分段清单)))
+            Dim pos = 输出前.IndexOf(滤镜图.映射参数)
+            结果.映射参数 = 滤镜图.映射参数.Replace("<分段输入>", index.ToString(Globalization.CultureInfo.InvariantCulture))
+            输出前(pos) = 结果.映射参数
+        End If
+        Dim 丢弃输出 = 基准测试 OrElse 阶段 = 预设数据_v6.命令行阶段.二次编码第一遍 OrElse a.输出_输出文件参数使用方法 = 预设数据_v6.输出文件参数使用方法.声明丢弃输出
         If Not 丢弃输出 AndAlso a.输出_MP4索引前置 AndAlso If(a.输出容器, "").Trim().ToLowerInvariant() = ".mp4" Then
             输出前.Add("-movflags +faststart")
         End If
-        AddRaw(输出前, 应用自定义参数通配字符串(a.自定义参数_之后参数, 输入文件, 输出文件))
-        添加插件命令参数(输出前, pluginArguments, Ext插件命令参数位置_v2.输出之前, 输入文件, 输出文件)
-        添加插件命令参数(输出后, pluginArguments, Ext插件命令参数位置_v2.输出之后, 输入文件, 输出文件)
+        If Not 基准测试 Then
+            AddRaw(输出前, 应用自定义参数通配字符串(a.自定义参数_之后参数, 输入文件, 输出文件))
+            添加插件命令参数(输出前, pluginArguments, Ext插件命令参数位置_v2.输出之前, 输入文件, 输出文件)
+            添加插件命令参数(输出后, pluginArguments, Ext插件命令参数位置_v2.输出之后, 输入文件, 输出文件)
+        End If
 
         Dim 输出目标 = If(丢弃输出, "NUL", 输出文件)
         Dim 命令 As New List(Of String)
@@ -254,6 +297,7 @@ Partial Public Class 预设管理_v6
         End If
         命令.AddRange(输出后.Where(Function(x) x <> ""))
         结果.命令行 = String.Join(" ", 命令.Where(Function(x) Not String.IsNullOrWhiteSpace(x)))
+        If 基准测试 Then Return 结果
         Return 完成插件命令行处理(结果, a, 输入文件, 输出文件, 帧服务器脚本后缀)
     End Function
 
@@ -344,7 +388,7 @@ Partial Public Class 预设管理_v6
         Return 应用自定义参数通配字符串(result, inputPath, outputPath)
     End Function
 
-    Private Shared Function 合并插件命令步骤(nativeSteps As List(Of 预设数据_v6.命令行生成结果),
+    Friend Shared Function 合并插件命令步骤(nativeSteps As List(Of 预设数据_v6.命令行生成结果),
                                      preset As 预设数据_v6,
                                      inputPath As String,
                                      outputPath As String,

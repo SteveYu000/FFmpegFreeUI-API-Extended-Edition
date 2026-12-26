@@ -215,19 +215,19 @@ internal static partial class Program
         var originals = menu.Items.ToArray();
         apply.Invoke(queue, [entries]);
         Check(menu.Items.Select(x => x.Text).SequenceEqual([
-            "打开任务日志", "定位输出", "Fixture before", "Primary copy", "Fixture after", "查看任务参数", "Fixture append"]),
+            "打开任务日志", "定位输入", "定位输出", "Fixture before", "Primary copy", "Fixture after", "查看任务参数", "Fixture append"]),
             "Compose before, replacement, after and append with native entries");
         var click = typeof(ModernContextMenu.ModernMenuItem).GetMethod("PerformClick", PrivateInstance)!;
         second.状态 = 编码任务状态_v6.错误;
-        click.Invoke(menu.Items[2], null);
-        click.Invoke(menu.Items[5], null);
+        click.Invoke(menu.Items.Single(x => x.Text == "Fixture before"), null);
+        click.Invoke(menu.Items.Single(x => x.Text == "查看任务参数"), null);
         Check(events!.TakeLast(2).SequenceEqual(["menu:second/first,second/succeeded", "menu:replacement"]),
             "Click callbacks receive the original snapshot and execute the replacement");
 
         插件管理.保存插件处理顺序([alternateKey, mainKey]);
         Check(Resolve([first], first).Any(x => x.Text == "Alternate copy"), "Menu priority follows manager reordering");
         fixture.GetMethod("Unregister")!.Invoke(null, null);
-        click.Invoke(menu.Items[2], null);
+        click.Invoke(menu.Items.Single(x => x.Text == "Fixture before"), null);
         Check(events!.Last() == "menu:replacement", "A disposed action in the previous popup cannot execute again");
         alternate.Dispose();
         apply.Invoke(queue, [Resolve([first], first)]);

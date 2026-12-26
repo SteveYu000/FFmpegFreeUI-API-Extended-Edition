@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Text.Json;
 using FFmpegFreeUI;
 
@@ -36,14 +37,15 @@ internal static partial class Program
 
             编码队列_v6.立即保存队列();
             var journal = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "QueueTasks.json"));
-            Check(journal[0] == "3FUI Queue Journal v1", "The queue writes the incremental journal format");
+            Check(journal[0] == "3FUI Queue Journal v3", "The queue writes the incremental journal format");
             JsonElement saved = default;
             foreach (var line in journal.Skip(2))
             {
-                using var record = JsonDocument.Parse(line);
-                var data = record.RootElement;
-                if (data.TryGetProperty("ID", out var id) && id.GetString() == utility.ID) saved = data.Clone();
-                if (!data.TryGetProperty("更新", out var updates)) continue;
+                using var compressed = new MemoryStream(Convert.FromBase64String(line));
+                using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+                using var record = JsonDocument.Parse(gzip);
+                var updates = record.RootElement;
+                if (updates.ValueKind == JsonValueKind.Object && !updates.TryGetProperty("更新", out updates)) continue;
                 foreach (var task in updates.EnumerateArray())
                 {
                     if (task.GetProperty("ID").GetString() == utility.ID) saved = task.Clone();

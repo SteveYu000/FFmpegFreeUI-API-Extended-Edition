@@ -28,6 +28,8 @@ Public Class Form_v6_编码队列_查看参数
         End If
 
         实际命令行快照 = 编码队列_v6.获取任务执行命令行文本(task)
+        MTB_命令行模板.SyntaxHighlighter = FFmpeg输出语法高亮器_v6.默认实例
+        MTB_命令行模板.EnableSyntaxHighlight = True
         MTB_命令行模板.Text = 实际命令行快照
         Text = If(任务显示名称 = "", "查看任务参数", "查看任务参数 - " & 任务显示名称)
     End Sub
@@ -46,14 +48,14 @@ Public Class Form_v6_编码队列_查看参数
         Me.Icon = FormMain_v6.Icon
         SetControlFont(设置_v6.实例对象.字体, Me, , True)
         If FormMain_v6.ThisIsYourWindow1.AttachedForms.Count > 0 Then
-            FormMain_v6.ThisIsYourWindow1.Attach(Me)
+            弹出窗口布局_v6.附加窗口样式(FormMain_v6.ThisIsYourWindow1, Me, ModernPanel1)
             ModernPanel1.BackColor = Color.Transparent
             ModernPanel1.BackColor1 = Color.Transparent
         End If
     End Sub
 
     Private Sub Form_v6_编码队列_查看参数_SizeChanged(sender As Object, e As EventArgs) Handles Me.SizeChanged
-        Panel1.Width = CInt(Math.Round(ClientSize.Width * 0.5))
+        Panel1.DeviceLayout.Width = CInt(Math.Round(ClientSize.Width * 0.5))
     End Sub
 
     Private Sub MB_复制参数总览_Click(sender As Object, e As EventArgs) Handles MB_复制参数总览.Click

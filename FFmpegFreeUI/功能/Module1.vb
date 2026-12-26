@@ -297,11 +297,16 @@ Module Module1
         Dim unused = SetThreadExecutionState(EXECUTION_STATE.ES_CONTINUOUS)
     End Sub
 
+    ' 列宽、文本测量和原生窗口定位均使用设备像素。
+    Public Function 获取内容像素宽度(控件 As Control) As Integer
+        Return 控件.ClientSize.Width - 控件.Padding.Horizontal
+    End Function
+
     Public Sub 根据文本设置标签高度(标签控件 As Control)
         Using g As Graphics = 标签控件.CreateGraphics()
             Dim availableWidth As Integer = 标签控件.Width - 标签控件.Padding.Left - 标签控件.Padding.Right
             Dim size As SizeF = g.MeasureString(标签控件.Text, 标签控件.Font, availableWidth)
-            Dim dpiScale = If(标签控件.FindForm() IsNot Nothing, 标签控件.FindForm().DeviceDpi / 96.0F, 1.0F)
+            Dim dpiScale = LakeUI.D3D_D2DInterop.GetCurrentDpiScale(标签控件)
             标签控件.Height = CInt(Math.Ceiling(size.Height)) + 标签控件.Padding.Top + 标签控件.Padding.Bottom + CInt(2 * dpiScale)
         End Using
     End Sub
@@ -414,6 +419,14 @@ Module Module1
         Return New IntPtr(mask)
     End Function
 
+    Friend Sub 应用控件动画设置(ctrl As Control)
+        Dim 控件类型 = ctrl.GetType()
+        Dim 设置 = 设置_v6.实例对象
+        控件类型.GetProperty("AnimationFPS")?.SetValue(ctrl, 设置.图形动画帧率)
+        控件类型.GetProperty("DropDownAnimationFPS")?.SetValue(ctrl, 设置.图形动画帧率)
+        控件类型.GetProperty("AllowSmoothScroll")?.SetValue(ctrl, 设置.图形平滑滚动)
+    End Sub
+
     Public Sub SetControlFont(FontName As String, c As Control, Optional ExcludeContorl As Control() = Nothing, Optional Self As Boolean = False)
         If Self Then c.Font = New Font(FontName, c.Font.Size)
         For Each ctrl As Control In c.Controls
@@ -427,8 +440,7 @@ Module Module1
                 Catch ex As Exception
                 End Try
             End If
-            ctrl.GetType().GetProperty("AnimationFPS", BindingFlags.Public Or BindingFlags.NonPublic)?.SetValue(ctrl, 设置_v6.实例对象.图形动画帧率)
-            ctrl.GetType().GetProperty("DropDownAnimationFPS", BindingFlags.Public Or BindingFlags.NonPublic)?.SetValue(ctrl, 设置_v6.实例对象.图形动画帧率)
+            应用控件动画设置(ctrl)
             If ctrl.HasChildren Then SetControlFont(FontName, ctrl, ExcludeContorl)
         Next
     End Sub
@@ -609,7 +621,7 @@ Module Module1
 
     Public Function 识别FF单行输出并调整文字颜色(单行输出 As String, 默认颜色 As Color) As Color
         If String.IsNullOrEmpty(单行输出) Then Return 默认颜色
-        If 编码队列_v6.错误输出匹配字符串列表.Any(Function(keyword) 单行输出.Contains(keyword, StringComparison.OrdinalIgnoreCase)) Then
+        If 编码队列_v6.是否错误输出(单行输出) Then
             Return 界面配色_v6.错误文本色
         End If
         Select Case True

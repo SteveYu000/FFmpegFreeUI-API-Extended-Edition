@@ -189,9 +189,9 @@ Public Class Form_v6_参数面板_质量
             Ext插件界面锚点位置_v2.在目标之前)
         Ext插件扩展桥接_v2.注册界面锚点(
             Ext插件界面锚点_v2.视频质量页底部,
-            JustEmptyControl8,
+            ModernPanel1,
             所属参数面板对象,
-            Ext插件界面锚点位置_v2.在目标之后)
+            Ext插件界面锚点位置_v2.容器底部)
     End Sub
 
     Private Sub 初始化质量参数名下拉框()
@@ -299,7 +299,7 @@ Public Class Form_v6_参数面板_质量
             正在同步质量控制方式 = False
         End Try
 
-        通知参数面板刷新()
+        通知参数面板刷新
     End Sub
 
     Private Sub 执行原生质量模式联动(context As Ext插件行为上下文_v2)

@@ -39,12 +39,13 @@ Public Class FormMain_v6
         刷新任务数量选项卡()
         应用窗口样式()
         窗口布局_v6.恢复主窗口(Me)
+        同步主页面内容区域()
 
         ' 先恢复旧任务，再允许插件和远程接口添加新任务。
         Try
             编码队列_v6.恢复持久化队列()
         Catch 异常 As Exception
-            队列恢复错误 = 异常.Message
+            队列恢复错误 = If(设置_v6.实例对象.启用编码队列自恢复, "恢复编码队列失败：", "删除编码队列缓存失败：") & 异常.Message
         End Try
         ModernTabListControl1.SelectedIndex = 0
         ModernTextBox1.Parent = ModernTabListControl1
@@ -55,10 +56,30 @@ Public Class FormMain_v6
             插件管理.启动时加载插件()
         End If
         If 设置_v6.实例对象.是否监听端口 Then 端口监听_v6.启动客户端()
+    End Sub
 
+    Private Sub FormMain_v6_Layout(sender As Object, e As LayoutEventArgs) Handles Me.Layout
+        同步主页面内容区域()
+    End Sub
+
+    Private Sub 同步主页面内容区域()
+        If ModernTabListControl1 Is Nothing OrElse ModernTabListControl1.IsDisposed Then Return
+
+        Dim 圆角额外底部预留 = ThisIsYourWindow1.GetRoundedBottomExtraInset(Me)
+        ModernTabListControl1.BottomCornerRadius = ThisIsYourWindow1.GetRoundedBottomCornerRadius(Me)
+        ModernTabListControl1.Dock = DockStyle.None
+        ModernTabListControl1.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+
+        Dim 左侧 = Padding.Left
+        Dim 顶部 = Padding.Top
+        Dim 右侧 = Math.Max(左侧, ClientSize.Width - Padding.Right)
+        Dim 底部 = Math.Max(顶部, ClientSize.Height - Padding.Bottom + 圆角额外底部预留)
+        ' 窗体客户区、Padding 和圆角预留都是设备像素。
+        ModernTabListControl1.DeviceLayout.Bounds = Rectangle.FromLTRB(左侧, 顶部, 右侧, 底部)
     End Sub
 
     Private Sub FormMain_v6_FormClosed(发送者 As Object, 事件参数 As FormClosedEventArgs) Handles Me.FormClosed
+        Form_v6_参数面板.私有界面_视频编码器.停止基准测试()
         窗口布局_v6.记录主窗口(Me, 最近非最小化窗口状态)
         设置_v6.退出时保存设置()
         RemoveHandler 编码队列_v6.队列已变化, AddressOf 请求刷新任务数量选项卡
@@ -70,20 +91,26 @@ Public Class FormMain_v6
         If WindowState <> FormWindowState.Minimized Then 最近非最小化窗口状态 = WindowState
     End Sub
 
+    Private Async Sub 后台加载基准测试配置()
+        Dim 配置 = Await Task.Run(AddressOf 视频编码器基准测试_v6.获取当前配置显示)
+        If IsDisposed OrElse Disposing Then Return
+        Form_v6_参数面板.私有界面_视频编码器.HCL_当前配置显示.Text = 配置
+    End Sub
+
     <CodeAnalysis.SuppressMessage("Performance", "CA1861:不要将常量数组作为参数", Justification:="<挂起>")>
     Private Async Sub FormMain_v6_Shown(发送者 As Object, 事件参数 As EventArgs) Handles Me.Shown
         Await 首帧显示准备
         If IsDisposed OrElse Not Visible Then Return
         Form_v6_设置_LakeUI性能选项.同步DX版本()
         ModernTabListControl1.Focus()
+        后台加载基准测试配置()
         If 队列恢复错误 IsNot Nothing Then
-            ExOverlayMsgBox(Me, "恢复编码队列失败：" & 队列恢复错误, MsgBoxStyle.Critical, "恢复失败")
+            ExOverlayMsgBox(Me, 队列恢复错误, MsgBoxStyle.Critical, "编码队列自恢复")
         End If
         启动参数响应_v6.处理首次启动参数()
 
         网络功能_v6_自动更新.检查上次更新结果()
         网络功能.启动时检查新版本()
-        网络功能.获取新闻列表()
 
         If 设置_v6.实例对象.启用性能计数器 = 0 Then
             MainAppUsageCounter.Start()
@@ -98,7 +125,7 @@ Public Class FormMain_v6
             End If
         End If
 
-        If Not 设置_v6.实例对象.不再提示列表.Contains("编码队列自恢复机制说明") Then
+        If 设置_v6.实例对象.启用编码队列自恢复 AndAlso Not 设置_v6.实例对象.不再提示列表.Contains("编码队列自恢复机制说明") Then
             If ExOverlayMsgBox(
                 Me,
                 $"{vbCrLf}编码队列会将任务状态写入磁盘，程序意外中断后可在下次启动时恢复队列。{vbCrLf}" &

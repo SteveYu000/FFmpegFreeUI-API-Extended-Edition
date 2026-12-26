@@ -86,12 +86,18 @@ Public Class Form_v6_插件管理
         Dim height = 管理内容布局.ClientSize.Height
         If width <= 0 OrElse height <= 0 Then Return
 
-        Dim gap = 缩放界面值(10)
-        Dim minimumListWidth = 缩放界面值(470)
-        Dim minimumDetailWidth = 缩放界面值(280)
-        Dim preferredDetailWidth = Math.Max(minimumDetailWidth, CInt(Math.Round(width * 0.31R)))
-        Dim detailWidth = Math.Min(preferredDetailWidth, Math.Max(minimumDetailWidth, width - gap - minimumListWidth))
-        detailWidth = Math.Min(detailWidth, Math.Max(1, width - gap - 1))
+        Dim gap = 10
+        Const minimumListWidth = 470
+        Const minimumDetailWidth = 280
+        If width < minimumListWidth + gap + minimumDetailWidth Then
+            ' 放大后可用逻辑宽度不足时，上下排列，两个区域均可独立滚动。
+            Dim listHeight = Math.Max(1, CInt((height - gap) * 0.42R))
+            P_插件列表区域.SetBounds(0, 0, width, listHeight)
+            MP_插件详情.SetBounds(0, listHeight + gap, width, Math.Max(1, height - listHeight - gap))
+            Return
+        End If
+
+        Dim detailWidth = Math.Max(minimumDetailWidth, CInt(Math.Round(width * 0.31R)))
         Dim listWidth = Math.Max(1, width - gap - detailWidth)
 
         P_插件列表区域.SetBounds(0, 0, listWidth, height)
@@ -103,21 +109,28 @@ Public Class Form_v6_插件管理
         Dim clientHeight = 管理工具栏.ClientSize.Height
         If clientWidth <= 0 OrElse clientHeight <= 0 Then Return
 
-        Dim gap = 缩放界面值(10)
-        Dim x = 0
+        Const gap = 10
+        Dim x = 0, y = 0
         Dim buttons = {MB_打开目录, MB_刷新, MB_切换启用, MB_上移, MB_下移, MB_重启应用}
+        Dim rowHeight = MB_打开目录.Height
         For Each button In buttons
-            button.Location = New Point(x, 0)
+            If x > 0 AndAlso x + button.Width > clientWidth Then
+                x = 0
+                y += rowHeight + gap
+            End If
+            button.Location = New Point(x, y)
             x += button.Width + gap
         Next
-        If buttons.Length > 0 Then x -= gap
-
-        FLP_管理操作.SetBounds(0, 管理工具栏.Padding.Top, Math.Max(1, x), Math.Max(1, clientHeight - 管理工具栏.Padding.Vertical))
-        Dim overviewLeft = Math.Min(clientWidth, x + gap)
-        HCL_概览.SetBounds(overviewLeft,
-                          管理工具栏.Padding.Top,
-                          Math.Max(1, clientWidth - overviewLeft),
-                          Math.Max(1, clientHeight - 管理工具栏.Padding.Vertical))
+        Dim contentHeight = y + rowHeight
+        Dim barHeight = contentHeight + 管理工具栏.Padding.Vertical
+        If 管理工具栏.Height <> barHeight Then 管理工具栏.Height = barHeight
+        FLP_管理操作.SetBounds(0, 管理工具栏.Padding.Top, If(y > 0, clientWidth, x - gap), contentHeight)
+        Dim compact = y > 0 OrElse clientWidth - x < 260
+        HCL_概览.Visible = Not compact
+        If Not compact Then HCL_概览.SetBounds(x, 管理工具栏.Padding.Top, clientWidth - x, rowHeight)
+        If 当前插件设置页 Is Nothing Then
+            HCL_页面标题.Text = If(compact, "<span style=""font-size:13; color:Silver"">插件管理</span>   " & HCL_概览.Text, 页面标题文本)
+        End If
     End Sub
 
     Private Sub 更新空状态布局()
@@ -125,17 +138,13 @@ Public Class Form_v6_插件管理
         Dim height = TLP_空状态.ClientSize.Height
         If width <= 0 OrElse height <= 0 Then Return
 
-        Dim titleHeight = 缩放界面值(44)
-        Dim descriptionHeight = 缩放界面值(38)
+        Dim titleHeight = 44
+        Dim descriptionHeight = 38
         Dim y = Math.Max(0, (height - titleHeight - descriptionHeight) \ 2)
 
         L_空状态标题.SetBounds(0, y, width, titleHeight)
         L_空状态说明.SetBounds(0, y + titleHeight, width, descriptionHeight)
     End Sub
-
-    Private Function 缩放界面值(value As Integer) As Integer
-        Return Math.Max(1, CInt(Math.Round(value * CDbl(DeviceDpi) / 96.0R)))
-    End Function
 
     Private Shared Function 是设计器宿主() As Boolean
         If LicenseManager.UsageMode = LicenseUsageMode.Designtime Then Return True
@@ -240,6 +249,7 @@ Public Class Form_v6_插件管理
             "<span style=""color:DarkGray"">无需重启</span>",
             $"<span style=""color:Goldenrod"">{pendingCount} 项待重启</span>")
         HCL_概览.Text = $"<span style=""color:Silver"">{plugins.Count} 个插件</span>   <span style=""color:YellowGreen"">{enabledCount} 个已启用</span>   {restartText}"
+        更新管理工具栏布局()
     End Sub
 
     Private Function 创建列表项(plugin As 插件信息_v6, displayOrder As Integer) As UltraDetailListView.ListItem
@@ -437,7 +447,7 @@ Public Class Form_v6_插件管理
         End If
         If 管理工具栏 IsNot Nothing Then 管理工具栏.Visible = True
         HCL_说明.Visible = True
-        HCL_页面标题.Text = 页面标题文本
+        更新管理工具栏布局()
         显示选中插件详情()
     End Sub
 
@@ -704,9 +714,18 @@ Public Class Form_v6_插件管理
     End Sub
 
     Private Sub 调整列宽()
-        If UDLV_插件列表.Columns.Count < 5 OrElse UDLV_插件列表.ClientSize.Width <= 0 Then Exit Sub
-        Dim fixedWidth = 70 + 80 + 115 + 180
-        Dim available = UDLV_插件列表.ClientSize.Width - UDLV_插件列表.Padding.Left - UDLV_插件列表.Padding.Right - 50
-        UDLV_插件列表.Columns(2).Width = Math.Max(160, available - fixedWidth)
+        If UDLV_插件列表.Columns.Count < 5 Then Return
+        ' LakeUI 容器按逻辑单位布局，列表列宽与可用内容宽度都按设备像素计算。
+        Dim scale = LakeUI.D3D_D2DInterop.GetCurrentDpiScale(UDLV_插件列表)
+        Dim available = 获取内容像素宽度(UDLV_插件列表) - CInt(24 * scale)
+        If available <= 0 Then Return
+        With UDLV_插件列表.Columns
+            .Item(0).Width = CInt(48 * scale)
+            .Item(1).Width = CInt(56 * scale)
+            .Item(3).Width = CInt(84 * scale)
+            .Item(4).Width = CInt(100 * scale)
+            Dim fixedWidth = .Item(0).Width + .Item(1).Width + .Item(3).Width + .Item(4).Width
+            .Item(2).Width = Math.Max(CInt(135 * scale), available - fixedWidth)
+        End With
     End Sub
 End Class

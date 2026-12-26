@@ -1,6 +1,7 @@
 Imports LakeUI
 
 Public Class Form_v6_媒体流选择器
+    Private ReadOnly FFmpeg功能 As FFmpeg功能_v6
     Private 视频目标 As Object
     Private 音频目标 As Object
     Private 字幕目标 As Object
@@ -31,8 +32,10 @@ Public Class Form_v6_媒体流选择器
                    Optional 文件索引 As String = "0",
                    Optional 视频流已选 As String = "",
                    Optional 音频流已选 As String = "",
-                   Optional 字幕流已选 As String = "")
+                   Optional 字幕流已选 As String = "",
+                   Optional 功能 As FFmpeg功能_v6 = FFmpeg功能_v6.主要编码任务)
         InitializeComponent()
+        FFmpeg功能 = 功能
         视频目标 = 视频流文本目标对象
         音频目标 = 音频流文本目标对象
         字幕目标 = 字幕流文本目标对象
@@ -115,8 +118,7 @@ Public Class Form_v6_媒体流选择器
         Using cancellationLifetime = cancellation, ffprobe As New Process
             Try
                 ffprobe.StartInfo = New ProcessStartInfo With {
-                    .FileName = 设置_v6.获取FFprobe进程文件名(),
-                    .WorkingDirectory = 设置_v6.获取有效工作目录(),
+                    .FileName = 设置_v6.获取FFprobe进程文件名(FFmpeg功能),
                     .UseShellExecute = False, .CreateNoWindow = True,
                     .RedirectStandardOutput = True, .RedirectStandardError = True,
                     .StandardOutputEncoding = System.Text.Encoding.UTF8,
@@ -316,12 +318,12 @@ Public Class Form_v6_媒体流选择器
     End Sub
 
     Private Sub 调整列宽()
-        If UltraDetailListView1.Columns.Count = 0 OrElse UltraDetailListView1.ClientSize.Width <= 0 Then Exit Sub
-        Dim dpi = CSng(UltraDetailListView1.DeviceDpi) / 96.0F
+        If UltraDetailListView1.Columns.Count = 0 OrElse UltraDetailListView1.DeviceLayout.ClientSize.Width <= 0 Then Exit Sub
+        Dim dpi = LakeUI.D3D_D2DInterop.GetCurrentDpiScale(UltraDetailListView1)
         Dim scrollBarWidth = CInt(UltraDetailListView1.ScrollBarWidth * dpi)
         ' 列表项右缘与滚动条之间保留 10 个逻辑像素，避免选中背景和内容紧贴滚动条。
         Dim scrollBarGap = CInt(10 * dpi)
-        Dim available = UltraDetailListView1.ClientSize.Width - UltraDetailListView1.Padding.Horizontal - scrollBarWidth - D3D_ScrollBarRenderer.Margin - scrollBarGap
+        Dim available = 获取内容像素宽度(UltraDetailListView1) - scrollBarWidth - D3D_ScrollBarRenderer.Margin - scrollBarGap
         UltraDetailListView1.Columns(0).Width = Math.Max(1, available)
     End Sub
 
@@ -356,7 +358,7 @@ Public Class Form_v6_媒体流选择器
         设置选择器字体(Me, 设置_v6.实例对象.字体)
         If FormMain_v6.ThisIsYourWindow1.AttachedForms.Count > 0 Then
             窗口样式 = FormMain_v6.ThisIsYourWindow1
-            窗口样式.Attach(Me)
+            弹出窗口布局_v6.附加窗口样式(窗口样式, Me, ModernPanel1)
             ModernPanel1.BackColor = Color.Transparent
             ModernPanel1.BackColor1 = Color.Transparent
         End If
@@ -370,8 +372,7 @@ Public Class Form_v6_媒体流选择器
             自有字体.Add(key, ownedFont)
         End If
         control.Font = ownedFont
-        control.GetType().GetProperty("AnimationFPS")?.SetValue(control, 设置_v6.实例对象.图形动画帧率)
-        control.GetType().GetProperty("DropDownAnimationFPS")?.SetValue(control, 设置_v6.实例对象.图形动画帧率)
+        应用控件动画设置(control)
         For Each child As Control In control.Controls
             设置选择器字体(child, fontName)
         Next

@@ -18,7 +18,7 @@ Partial Class Form_v6_参数面板_章节
     Private components As System.ComponentModel.IContainer
 
     '注意: 以下过程是 Windows 窗体设计器所必需的
-    '可以使用 Windows 窗体设计器修改它。  
+    '可以使用 Windows 窗体设计器修改它。
     '不要使用代码编辑器修改它。
     <System.Diagnostics.DebuggerStepThrough()> _
     Private Sub InitializeComponent()
@@ -46,7 +46,7 @@ Partial Class Form_v6_参数面板_章节
         HCL_章节说明.Name = "HCL_章节说明"
         HCL_章节说明.Size = New Size(743, 23)
         HCL_章节说明.TabIndex = 11
-        HCL_章节说明.Text = "<span style=""font-size:13; color:Silver"">章节</span>   <span style=""font-size:10pt; color:Gray"">向输出文件中写入自定义章节，请自行编辑并准备好符合标准的章节文本文档</span>"
+        HCL_章节说明.Text = "<span style=""font-size:13; color:Silver"">章节</span>   向输出文件中写入自定义章节，请自行编辑并准备好符合标准的章节文本文档"
         '
         ' Panel1
         '

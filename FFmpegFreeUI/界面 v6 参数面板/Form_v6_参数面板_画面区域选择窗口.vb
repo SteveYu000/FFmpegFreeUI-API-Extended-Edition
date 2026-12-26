@@ -20,7 +20,7 @@ Public Class Form_v6_参数面板_画面区域选择窗口
         SetControlFont(设置_v6.实例对象.字体, Me, , True)
         绑定文件拖放(Me)
         If FormMain_v6.ThisIsYourWindow1.AttachedForms.Count > 0 Then
-            FormMain_v6.ThisIsYourWindow1.Attach(Me)
+            弹出窗口布局_v6.附加窗口样式(FormMain_v6.ThisIsYourWindow1, Me, 面板_窗口内容)
         End If
     End Sub
 
@@ -54,7 +54,6 @@ Public Class Form_v6_参数面板_画面区域选择窗口
         Try
             Using 截图进程 As New Process()
                 截图进程.StartInfo.FileName = 设置_v6.获取FFmpeg进程文件名()
-                截图进程.StartInfo.WorkingDirectory = 设置_v6.获取有效工作目录()
                 截图进程.StartInfo.UseShellExecute = False
                 截图进程.StartInfo.CreateNoWindow = True
                 If 时间戳 IsNot Nothing Then

@@ -150,7 +150,7 @@ Friend NotInheritable Class 插件详情视图_v6
         If 背景来源 Is Nothing OrElse Not context.DrawBackgroundSource(背景来源, ClientRectangle) Then
             context.FillRectangle(ClientRectangle, Color.FromArgb(48, 48, 48))
         End If
-        绘制详情(New 详情画布(context, CSng(DeviceDpi) / 96.0F))
+        绘制详情(New 详情画布(context, 有效比例))
     End Sub
 
     Private Sub 绘制详情(context As 详情画布)
@@ -236,7 +236,7 @@ Friend NotInheritable Class 插件详情视图_v6
         y += 资料高度
 
         Dim separatorHeight = 缩放(12)
-        context.FillRectangle(New RectangleF(0, y + separatorHeight / 2.0F, width, Math.Max(1.0F, CSng(DeviceDpi) / 96.0F)), Color.FromArgb(80, 220, 220, 220))
+        context.FillRectangle(New RectangleF(0, y + separatorHeight / 2.0F, width, Math.Max(1.0F, 有效比例)), Color.FromArgb(80, 220, 220, 220))
         y += separatorHeight
 
         Dim rows = If(数据.信息行, Array.Empty(Of KeyValuePair(Of String, String))())
@@ -526,7 +526,10 @@ Friend NotInheritable Class 插件详情视图_v6
         MyBase.Dispose(disposing)
     End Sub
 
+    Private 有效比例 As Single = 1.0F
+
     Private Sub 更新布局测量()
+        有效比例 = D3D_D2DInterop.GetCurrentDpiScale(Me)
         Dim width = Math.Max(缩放(120), 获取内容宽度())
         名称高度 = 测量多行高度(数据.名称, 名称字体, width, 缩放(38), 缩放(62))
 
@@ -546,7 +549,7 @@ Friend NotInheritable Class 插件详情视图_v6
 
         Dim pathWidth = 获取内容宽度()
         Dim measuredPath = D3D_TextInterop.MeasureText(数据.文件路径, 正文字体,
-            New Size(pathWidth, Integer.MaxValue), 路径文字标志, CSng(DeviceDpi) / 96.0F)
+            New Size(pathWidth, Integer.MaxValue), 路径文字标志, 有效比例)
         Dim pathTop = 名称高度 + 缩放(28) + 资料高度 + 缩放(12) + 信息行高度.Sum() + 缩放(30)
         路径区域 = New Rectangle(0, pathTop, pathWidth, Math.Max(缩放(24), measuredPath.Height + 缩放(4)))
         路径下划线 = 测量路径下划线(pathWidth)
@@ -557,7 +560,7 @@ Friend NotInheritable Class 插件详情视图_v6
     Private Function 测量路径下划线(width As Integer) As RectangleF()
         If Not 可打开文件位置 Then Return {}
 
-        Dim dpiScale = CSng(DeviceDpi) / 96.0F
+        Dim dpiScale = 有效比例
         Dim size = D3D_D2DInterop.GetDWriteFontSizePx(正文字体, dpiScale)
         Dim lineHeight = CSng(Math.Ceiling(D3D_D2DInterop.GetDWriteLineHeightPx(正文字体, dpiScale)))
         Dim family = 正文字体.FontFamily
@@ -651,14 +654,14 @@ Friend NotInheritable Class 插件详情视图_v6
 
     Private Function 测量多行高度(text As String, font As Font, width As Integer, minimum As Integer, maximum As Integer) As Integer
         Dim proposedSize As New Size(Math.Max(1, width), 10000)
-        Dim measured = TextRenderer.MeasureText(If(text, "-"), font, proposedSize,
-                                                TextFormatFlags.NoPrefix Or TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl)
+        Dim measured = D3D_TextInterop.MeasureText(If(text, "-"), font, proposedSize,
+                                                TextFormatFlags.NoPrefix Or TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl, 有效比例)
         Return Math.Max(minimum, Math.Min(maximum, measured.Height + 缩放(2)))
     End Function
 
-    Private Shared Function 测量单行宽度(text As String, font As Font) As Integer
-        Return TextRenderer.MeasureText(If(text, ""), font, Size.Empty,
-                                        TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine).Width
+    Private Function 测量单行宽度(text As String, font As Font) As Integer
+        Return D3D_TextInterop.MeasureText(If(text, ""), font, New Size(Integer.MaxValue, Integer.MaxValue),
+                                        TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine, 有效比例).Width
     End Function
 
     ''' <summary>仅用于 VS 设计器或 V5 设备不可用时的静态预览；正常运行不进入此路径。</summary>
@@ -742,6 +745,6 @@ Friend NotInheritable Class 插件详情视图_v6
     End Structure
 
     Private Function 缩放(value As Integer) As Integer
-        Return Math.Max(1, CInt(Math.Round(value * CDbl(DeviceDpi) / 96.0R)))
+        Return Math.Max(1, CInt(Math.Round(value * 有效比例)))
     End Function
 End Class

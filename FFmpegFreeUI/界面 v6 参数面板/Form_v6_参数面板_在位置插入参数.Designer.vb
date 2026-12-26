@@ -31,8 +31,6 @@ Partial Class Form_v6_参数面板_在位置插入参数
         MTB_最后参数 = New LakeUI.ModernTextBox()
         HCL_最后参数说明 = New LakeUI.HtmlColorLabel()
         ModernPanel1 = New LakeUI.ModernPanel()
-        ModernPanel1.BackColor = Color.Transparent
-        ModernPanel1.BackColor1 = Color.Transparent
         ModernPanel1.SuspendLayout()
         SuspendLayout()
         ' 
@@ -46,7 +44,7 @@ Partial Class Form_v6_参数面板_在位置插入参数
         HCL_开头参数说明.Margin = New Padding(2)
         HCL_开头参数说明.Name = "HCL_开头参数说明"
         HCL_开头参数说明.Padding = New Padding(0, 0, 0, 10)
-        HCL_开头参数说明.Size = New Size(726, 35)
+        HCL_开头参数说明.Size = New Size(726, 33)
         HCL_开头参数说明.TabIndex = 10
         HCL_开头参数说明.Text = "<span style=""font-size:13; color:Silver"">开头参数</span>   拼接在输入文件之前（ffmpeg 之后，-i 之前）"
         ' 
@@ -60,11 +58,14 @@ Partial Class Form_v6_参数面板_在位置插入参数
         MTB_开头参数.Dock = DockStyle.Top
         MTB_开头参数.LineNumberBackColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_开头参数.LineNumberForeColor = Color.Silver
-        MTB_开头参数.Location = New Point(20, 55)
+        MTB_开头参数.Location = New Point(20, 53)
         MTB_开头参数.Margin = New Padding(2)
         MTB_开头参数.MultiLine = True
         MTB_开头参数.Name = "MTB_开头参数"
         MTB_开头参数.Padding = New Padding(10, 8, 10, 8)
+        MTB_开头参数.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_开头参数.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_开头参数.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_开头参数.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_开头参数.ShowLineNumbers = True
         MTB_开头参数.Size = New Size(726, 89)
@@ -77,11 +78,11 @@ Partial Class Form_v6_参数面板_在位置插入参数
         HCL_之前参数说明.AutoSizeMode = AutoSizeMode.GrowAndShrink
         HCL_之前参数说明.Dock = DockStyle.Top
         HCL_之前参数说明.ForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
-        HCL_之前参数说明.Location = New Point(20, 144)
+        HCL_之前参数说明.Location = New Point(20, 142)
         HCL_之前参数说明.Margin = New Padding(2)
         HCL_之前参数说明.Name = "HCL_之前参数说明"
         HCL_之前参数说明.Padding = New Padding(0, 20, 0, 10)
-        HCL_之前参数说明.Size = New Size(726, 55)
+        HCL_之前参数说明.Size = New Size(726, 53)
         HCL_之前参数说明.TabIndex = 12
         HCL_之前参数说明.Text = "<span style=""font-size:13; color:Silver"">之前参数</span>   拼接在第一个 -i 的文件之后，通常用来导入更多文件"
         ' 
@@ -95,11 +96,14 @@ Partial Class Form_v6_参数面板_在位置插入参数
         MTB_之前参数.Dock = DockStyle.Top
         MTB_之前参数.LineNumberBackColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_之前参数.LineNumberForeColor = Color.Silver
-        MTB_之前参数.Location = New Point(20, 199)
+        MTB_之前参数.Location = New Point(20, 195)
         MTB_之前参数.Margin = New Padding(2)
         MTB_之前参数.MultiLine = True
         MTB_之前参数.Name = "MTB_之前参数"
         MTB_之前参数.Padding = New Padding(10, 8, 10, 8)
+        MTB_之前参数.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_之前参数.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_之前参数.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_之前参数.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_之前参数.ShowLineNumbers = True
         MTB_之前参数.Size = New Size(726, 89)
@@ -112,11 +116,11 @@ Partial Class Form_v6_参数面板_在位置插入参数
         HCL_之后参数说明.AutoSizeMode = AutoSizeMode.GrowAndShrink
         HCL_之后参数说明.Dock = DockStyle.Top
         HCL_之后参数说明.ForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
-        HCL_之后参数说明.Location = New Point(20, 288)
+        HCL_之后参数说明.Location = New Point(20, 284)
         HCL_之后参数说明.Margin = New Padding(2)
         HCL_之后参数说明.Name = "HCL_之后参数说明"
         HCL_之后参数说明.Padding = New Padding(0, 20, 0, 10)
-        HCL_之后参数说明.Size = New Size(726, 55)
+        HCL_之后参数说明.Size = New Size(726, 53)
         HCL_之后参数说明.TabIndex = 14
         HCL_之后参数说明.Text = "<span style=""font-size:13; color:Silver"">之后参数</span>   拼接在输出文件之前，在前面所有参数之后"
         ' 
@@ -130,11 +134,14 @@ Partial Class Form_v6_参数面板_在位置插入参数
         MTB_之后参数.Dock = DockStyle.Top
         MTB_之后参数.LineNumberBackColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_之后参数.LineNumberForeColor = Color.Silver
-        MTB_之后参数.Location = New Point(20, 343)
+        MTB_之后参数.Location = New Point(20, 337)
         MTB_之后参数.Margin = New Padding(2)
         MTB_之后参数.MultiLine = True
         MTB_之后参数.Name = "MTB_之后参数"
         MTB_之后参数.Padding = New Padding(10, 8, 10, 8)
+        MTB_之后参数.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_之后参数.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_之后参数.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_之后参数.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_之后参数.ShowLineNumbers = True
         MTB_之后参数.Size = New Size(726, 89)
@@ -151,11 +158,14 @@ Partial Class Form_v6_参数面板_在位置插入参数
         MTB_最后参数.Dock = DockStyle.Top
         MTB_最后参数.LineNumberBackColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_最后参数.LineNumberForeColor = Color.Silver
-        MTB_最后参数.Location = New Point(20, 487)
+        MTB_最后参数.Location = New Point(20, 479)
         MTB_最后参数.Margin = New Padding(2)
         MTB_最后参数.MultiLine = True
         MTB_最后参数.Name = "MTB_最后参数"
         MTB_最后参数.Padding = New Padding(10, 8, 10, 8)
+        MTB_最后参数.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        MTB_最后参数.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        MTB_最后参数.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         MTB_最后参数.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         MTB_最后参数.ShowLineNumbers = True
         MTB_最后参数.Size = New Size(726, 89)
@@ -168,16 +178,18 @@ Partial Class Form_v6_参数面板_在位置插入参数
         HCL_最后参数说明.AutoSizeMode = AutoSizeMode.GrowAndShrink
         HCL_最后参数说明.Dock = DockStyle.Top
         HCL_最后参数说明.ForeColor = Color.FromArgb(CByte(120), CByte(255), CByte(255), CByte(255))
-        HCL_最后参数说明.Location = New Point(20, 432)
+        HCL_最后参数说明.Location = New Point(20, 426)
         HCL_最后参数说明.Margin = New Padding(2)
         HCL_最后参数说明.Name = "HCL_最后参数说明"
         HCL_最后参数说明.Padding = New Padding(0, 20, 0, 10)
-        HCL_最后参数说明.Size = New Size(726, 55)
+        HCL_最后参数说明.Size = New Size(726, 53)
         HCL_最后参数说明.TabIndex = 16
         HCL_最后参数说明.Text = "<span style=""font-size:13; color:Silver"">最后参数</span>   拼接在输出文件之后，也就是最末尾的位置"
         ' 
         ' ModernPanel1
         ' 
+        ModernPanel1.BackColor = Color.Transparent
+        ModernPanel1.BackColor1 = Color.Transparent
         ModernPanel1.BorderSize = 0
         ModernPanel1.Controls.Add(MTB_最后参数)
         ModernPanel1.Controls.Add(HCL_最后参数说明)

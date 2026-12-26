@@ -18,8 +18,6 @@ Partial Class Form_v6_编码队列_任务日志
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         ModernPanel1 = New LakeUI.ModernPanel()
-        ModernPanel1.BackColor = Color.Transparent
-        ModernPanel1.BackColor1 = Color.Transparent
         ModernTextBox1 = New LakeUI.ModernTextBox()
         Panel3 = New LakeUI.ModernPanel()
         Panel3.BackColor = Color.Transparent
@@ -27,14 +25,8 @@ Partial Class Form_v6_编码队列_任务日志
         Panel3.BorderSize = 0
         MB_插件结果 = New LakeUI.ModernButton()
         Panel2 = New LakeUI.ModernPanel()
-        Panel2.BackColor = Color.Transparent
-        Panel2.BackColor1 = Color.Transparent
-        Panel2.BorderSize = 0
         MB_任务性能计数器 = New LakeUI.ModernButton()
         Panel1 = New LakeUI.ModernPanel()
-        Panel1.BackColor = Color.Transparent
-        Panel1.BackColor1 = Color.Transparent
-        Panel1.BorderSize = 0
         ModernCheckBox1 = New LakeUI.ModernCheckBox()
         MB_复制当前视图 = New LakeUI.ModernButton()
         MCB_显示模式 = New LakeUI.ModernComboBox()
@@ -46,6 +38,8 @@ Partial Class Form_v6_编码队列_任务日志
         '
         ' ModernPanel1
         '
+        ModernPanel1.BackColor = Color.Transparent
+        ModernPanel1.BackColor1 = Color.Transparent
         ModernPanel1.BorderSize = 0
         ModernPanel1.Controls.Add(ModernTextBox1)
         ModernPanel1.Controls.Add(Panel3)
@@ -74,6 +68,9 @@ Partial Class Form_v6_编码队列_任务日志
         ModernTextBox1.Name = "ModernTextBox1"
         ModernTextBox1.Padding = New Padding(10, 8, 10, 8)
         ModernTextBox1.ReadOnly = True
+        ModernTextBox1.ScrollBarColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
+        ModernTextBox1.ScrollBarHoverColor = Color.FromArgb(CByte(120), CByte(220), CByte(220), CByte(220))
+        ModernTextBox1.ScrollBarTrackColor = Color.FromArgb(CByte(20), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.SelectionColor = Color.FromArgb(CByte(40), CByte(220), CByte(220), CByte(220))
         ModernTextBox1.Size = New Size(614, 315)
         ModernTextBox1.TabIndex = 3
@@ -101,9 +98,12 @@ Partial Class Form_v6_编码队列_任务日志
         MB_插件结果.Size = New Size(614, 32)
         MB_插件结果.TabIndex = 5
         MB_插件结果.Text = ""
-        ' 
+        '
         ' Panel2
         '
+        Panel2.BackColor = Color.Transparent
+        Panel2.BackColor1 = Color.Transparent
+        Panel2.BorderSize = 0
         Panel2.Controls.Add(MB_任务性能计数器)
         Panel2.Dock = DockStyle.Bottom
         Panel2.Location = New Point(10, 409)
@@ -127,6 +127,9 @@ Partial Class Form_v6_编码队列_任务日志
         '
         ' Panel1
         '
+        Panel1.BackColor = Color.Transparent
+        Panel1.BackColor1 = Color.Transparent
+        Panel1.BorderSize = 0
         Panel1.Controls.Add(ModernCheckBox1)
         Panel1.Controls.Add(MB_复制当前视图)
         Panel1.Controls.Add(MCB_显示模式)

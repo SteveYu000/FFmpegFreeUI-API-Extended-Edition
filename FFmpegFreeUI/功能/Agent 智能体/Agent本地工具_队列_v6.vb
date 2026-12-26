@@ -19,6 +19,10 @@ Partial Public Class AgentLocalTools
     End Sub
 
     Private Shared Function GetQueueSummary(args As JsonElement) As String
+        ' 单独查询开关时不枚举队列，也不返回任务路径。
+        If String.Equals(Agent通用工具_v6.GetJsonString(args, "target").Trim(), "recovery", StringComparison.OrdinalIgnoreCase) Then
+            Return JsonSerializer.Serialize(New With {.auto_recovery_enabled = 设置_v6.实例对象.启用编码队列自恢复}, ToolJsonOptions)
+        End If
         Dim snapshot = 编码队列_v6.获取队列快照()
         Dim resolution = ResolveQueueTarget(args, snapshot, True)
         Dim includeCommands = Agent通用工具_v6.GetJsonBoolean(args, "include_commands", False)
@@ -41,6 +45,7 @@ Partial Public Class AgentLocalTools
 
         Dim payload As New Dictionary(Of String, Object) From {
             {"queue_count", snapshot.Count},
+            {"auto_recovery_enabled", 设置_v6.实例对象.启用编码队列自恢复},
             {"returned_count", items.Count},
             {"offset", offset},
             {"limit", limit},
@@ -206,6 +211,7 @@ Partial Public Class AgentLocalTools
                                                   includePerformance As Boolean) As Dictionary(Of String, Object)
         Dim item = BuildQueueTaskSummary(task, index)
         If task Is Nothing Then Return item
+        If task.恢复进程仍在运行 OrElse detail Then item("recovered_process_running") = task.恢复进程仍在运行
         If includePerformance Then item("performance") = 任务性能统计_v6.获取快照(task)
         If Not detail AndAlso Not includeCommands AndAlso Not includePresetJson Then Return item
 
@@ -214,20 +220,21 @@ Partial Public Class AgentLocalTools
         item("command_line_task") = task.预设数据 Is Nothing
         item("allow_auto_start") = task.允许自动启动
         item("can_start") = task.状态 = 编码任务状态_v6.未处理
-        item("can_pause") = task.状态 = 编码任务状态_v6.正在处理
+        item("can_pause") = IsQueueActionAvailable(task, "pause")
         item("can_resume") = task.状态 = 编码任务状态_v6.已暂停
         item("can_stop") = task.可停止 OrElse task.可自动开始
         item("can_remove") = task.可移除
         item("can_reset") = task.可重置
         item("can_sort") = task.可排序
-        item("elapsed_seconds") = Math.Round(task.任务耗时计时器.Elapsed.TotalSeconds, 3)
-        item("elapsed_text") = 编码进度_v6.格式化秒(task.任务耗时计时器.Elapsed.TotalSeconds)
+        Dim elapsed = task.总耗时.TotalSeconds
+        item("elapsed_seconds") = Math.Round(elapsed, 3)
+        item("elapsed_text") = 编码进度_v6.格式化秒(elapsed)
         item("input_size_bytes") = task.输入文件大小
         item("media_duration_seconds") = task.媒体总时长
         item("current_step_index") = task.当前步骤索引 + 1
         item("step_count") = task.步骤.Count
-        item("current_step") = If(task.当前步骤 Is Nothing, Nothing, BuildQueueStepPayload(task.当前步骤, task.当前步骤索引 + 1, False))
-        item("steps") = task.步骤.Select(Function(s, i) BuildQueueStepPayload(s, i + 1, includeCommands)).ToList()
+        item("current_step") = If(task.当前步骤 Is Nothing, Nothing, BuildQueueStepPayload(task.当前步骤, task.当前步骤索引 + 1, False, task.FFmpeg功能))
+        item("steps") = task.步骤.Select(Function(s, i) BuildQueueStepPayload(s, i + 1, includeCommands, task.FFmpeg功能)).ToList()
         item("progress_detail") = BuildQueueProgressPayload(task.进度)
         item("process") = New Dictionary(Of String, Object) From {
             {"id", task.当前进程ID},
@@ -272,7 +279,7 @@ Partial Public Class AgentLocalTools
         }
     End Function
 
-    Private Shared Function BuildQueueStepPayload(stepItem As 编码步骤_v6, index As Integer, includeCommand As Boolean) As Dictionary(Of String, Object)
+    Private Shared Function BuildQueueStepPayload(stepItem As 编码步骤_v6, index As Integer, includeCommand As Boolean, feature As FFmpeg功能_v6) As Dictionary(Of String, Object)
         If stepItem Is Nothing Then Return New Dictionary(Of String, Object)
         Dim item As New Dictionary(Of String, Object) From {
             {"index", index},
@@ -290,9 +297,9 @@ Partial Public Class AgentLocalTools
             item("plugin_step_id") = stepItem.插件步骤ID
         End If
         If includeCommand Then
-            item("process") = 预设管理_v6.获取命令行进程名(stepItem.阶段, stepItem.进程文件名)
+            item("process") = 预设管理_v6.获取命令行进程名(stepItem.阶段, stepItem.进程文件名, feature)
             item("arguments") = stepItem.命令行
-            item("command_line") = 预设管理_v6.获取命令行进程名(stepItem.阶段, stepItem.进程文件名) & " " & stepItem.命令行
+            item("command_line") = 预设管理_v6.获取命令行进程名(stepItem.阶段, stepItem.进程文件名, feature) & " " & stepItem.命令行
             If Not String.IsNullOrWhiteSpace(stepItem.实际执行文件名) Then
                 item("actual_process") = stepItem.实际执行文件名
                 item("actual_arguments") = stepItem.实际执行参数
@@ -315,11 +322,12 @@ Partial Public Class AgentLocalTools
                         stepItem.命令行,
                         plannedProcess:=stepItem.进程文件名,
                         actualProcess:=stepItem.实际执行文件名,
-                        actualArguments:=stepItem.实际执行参数))
+                        actualArguments:=stepItem.实际执行参数,
+                        feature:=task.FFmpeg功能))
                 Next
             ElseIf task.预设数据 IsNot Nothing Then
                 Dim output = If(task.输出文件 <> "", task.输出文件, 编码队列_v6.计算输出位置_v6(task.输入文件, task.预设数据))
-                Dim generated = 预设管理_v6.生成阶段化命令行(task.预设数据, task.输入文件, output, 帧服务器脚本后缀:=task.ID)
+                Dim generated = 预设管理_v6.生成预览步骤(task.预设数据, task.输入文件, output, 帧服务器脚本后缀:=task.ID)
                 For i = 0 To generated.Count - 1
                     Dim command = generated(i)
                     result.Add(BuildQueueCommandItem(
@@ -327,10 +335,11 @@ Partial Public Class AgentLocalTools
                         command.阶段,
                         If(String.IsNullOrWhiteSpace(command.显示名称), command.阶段.ToString(), command.显示名称),
                         command.命令行,
-                        plannedProcess:=command.进程文件名))
+                        plannedProcess:=command.进程文件名,
+                        feature:=task.FFmpeg功能))
                 Next
             ElseIf task.命令行 <> "" Then
-                result.Add(BuildQueueCommandItem(1, 预设数据_v6.命令行阶段.普通单次, "命令行", task.命令行))
+                result.Add(BuildQueueCommandItem(1, 预设数据_v6.命令行阶段.普通单次, "命令行", task.命令行, feature:=task.FFmpeg功能))
             End If
         Catch ex As Exception
             result.Add(New Dictionary(Of String, Object) From {{"error", ex.Message}})
@@ -344,8 +353,9 @@ Partial Public Class AgentLocalTools
                                                   arguments As String,
                                                   Optional actualProcess As String = "",
                                                   Optional actualArguments As String = "",
-                                                  Optional plannedProcess As String = "") As Dictionary(Of String, Object)
-        Dim processName = 预设管理_v6.获取命令行进程名(stage, plannedProcess)
+                                                  Optional plannedProcess As String = "",
+                                                  Optional feature As FFmpeg功能_v6 = FFmpeg功能_v6.主要编码任务) As Dictionary(Of String, Object)
+        Dim processName = 预设管理_v6.获取命令行进程名(stage, plannedProcess, feature)
         Dim item As New Dictionary(Of String, Object) From {
             {"index", index},
             {"stage", stage.ToString()},
@@ -376,7 +386,6 @@ Partial Public Class AgentLocalTools
             Case "start"
                 编码队列_v6.开始任务(ids)
             Case "pause"
-                编码队列_v6.取消自动开始任务(ids)
                 编码队列_v6.暂停任务(ids)
             Case "resume"
                 编码队列_v6.恢复任务(ids)
@@ -384,7 +393,6 @@ Partial Public Class AgentLocalTools
                 If requestedAll Then
                     编码队列_v6.停止所有进行中任务()
                 Else
-                    编码队列_v6.取消自动开始任务(ids)
                     编码队列_v6.停止任务(ids)
                 End If
             Case "remove"
