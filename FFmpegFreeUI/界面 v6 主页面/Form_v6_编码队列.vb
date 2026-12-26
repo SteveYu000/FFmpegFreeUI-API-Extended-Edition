@@ -283,26 +283,56 @@ Public Class Form_v6_编码队列
             $"   <span style=""color:{标签颜色}"">错误 </span><span style=""font-size:14pt; font-weight:bold; color:{界面配色_v6.错误文本色Html}"">{errors}</span>"
     End Sub
 
-    Private Sub Panel1_SizeChanged(sender As Object, e As EventArgs) Handles Panel1.SizeChanged
+    Private Sub 顶栏布局变化(sender As Object, e As EventArgs) Handles Panel1.Layout, Panel1.VisibleChanged, HtmlColorLabel1.TextChanged
         调整顶部按钮组居中()
     End Sub
 
     Private Sub 调整顶部按钮组居中()
-        If Panel1 Is Nothing OrElse JustEmptyControl1 Is Nothing Then Exit Sub
+        If Panel1 Is Nothing OrElse JustEmptyControl1 Is Nothing OrElse HtmlColorLabel1 Is Nothing OrElse Not Panel1.Visible Then Return
 
-        Dim leftDocked = Panel1.Controls.Cast(Of Control)().
-            Where(Function(control) control.Dock = DockStyle.Left AndAlso control.Visible).
-            OrderByDescending(Function(control) Panel1.Controls.GetChildIndex(control)).
-            ToList()
-        Dim spacerIndex = leftDocked.IndexOf(JustEmptyControl1)
-        If spacerIndex < 0 Then Exit Sub
+        ' LakeUI 的逻辑尺寸不能与 WinForms 插件槽的像素宽度混算。统一读取、写入设备像素。
+        Dim toolbar As Control = Panel1.DeviceLayout
+        Dim spacer As Control = JustEmptyControl1.DeviceLayout
+        Dim leftWidth = toolbar.Padding.Left
+        Dim groupWidth = 0
+        Dim inGroup = False
+        ' DockStyle.Left 按控件集合的逆序排列。间隔前属于菜单，间隔后属于居中按钮组。
+        For index = toolbar.Controls.Count - 1 To 0 Step -1
+            Dim item As Control = toolbar.Controls(index)
+            If item Is spacer Then
+                inGroup = True
+            ElseIf item.Dock = DockStyle.Left AndAlso item.Visible Then
+                If inGroup Then
+                    groupWidth += item.Width
+                Else
+                    leftWidth += item.Width
+                End If
+            End If
+        Next
+        If Not inGroup Then Return
 
-        Dim 已占用左侧宽度 = Panel1.Padding.Left + leftDocked.Take(spacerIndex).Sum(Function(control) control.Width)
-        Dim 按钮组宽度 = leftDocked.Skip(spacerIndex + 1).Sum(Function(control) control.Width)
-        Dim 按钮组目标左侧 = CInt(Math.Round((Panel1.ClientSize.Width - 按钮组宽度) / 2.0))
-        Dim 新宽度 = Math.Max(0, 按钮组目标左侧 - 已占用左侧宽度)
+        Dim centerGap = (toolbar.ClientSize.Width - groupWidth) \ 2 - leftWidth
+        Dim remaining = toolbar.ClientSize.Width - leftWidth - groupWidth - toolbar.Padding.Right
+        Dim statusWidth = HtmlColorLabel1.GetPreferredSizeForText(HtmlColorLabel1.Text, New Size(Integer.MaxValue, 0)).Width
+        Dim separateRow = remaining < statusWidth
+        Dim gap = Math.Max(0, If(separateRow, centerGap, Math.Min(centerGap, remaining - statusWidth)))
+        If spacer.Width <> gap Then spacer.Width = gap
 
-        If JustEmptyControl1.Width <> 新宽度 Then JustEmptyControl1.Width = 新宽度
+        ' 单行放不下时把统计放在按钮下方，保留左停靠顺序和所有插件控件的父容器。
+        Const rowHeight As Integer = 35 ' 与设计器中顶部按钮的逻辑高度一致。
+        Dim inset = Panel1.Padding.Top
+        Dim bottom = If(separateRow, rowHeight + inset, inset)
+        If Panel1.Padding.Bottom <> bottom Then Panel1.Padding = New Padding(inset, inset, inset, bottom)
+        Dim height = inset + rowHeight + bottom
+        If Panel1.Height <> height Then Panel1.Height = height
+        Dim status As Control = HtmlColorLabel1.DeviceLayout
+        If separateRow Then
+            If status.Dock <> DockStyle.None Then status.Dock = DockStyle.None
+            status.SetBounds(toolbar.Padding.Left, toolbar.ClientSize.Height - toolbar.Padding.Bottom,
+                             Math.Max(1, toolbar.ClientSize.Width - toolbar.Padding.Horizontal), Math.Max(1, toolbar.ClientSize.Height - toolbar.Padding.Vertical))
+        ElseIf status.Dock <> DockStyle.Fill Then
+            status.Dock = DockStyle.Fill
+        End If
     End Sub
 
     Friend Sub 确保注册插件工具栏目标()

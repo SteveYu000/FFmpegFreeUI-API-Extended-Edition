@@ -136,9 +136,9 @@ public sealed partial class SamplePlugin
         var button = new Button
         {
             AutoSize = false,
-            Width = 94,
+            Width = (int)Math.Round(94 * context.DeviceDpi / 96.0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = Color.Transparent,
+            BackColor = PageColor,
             ForeColor = Color.CornflowerBlue,
             Text = "Ext API 状态",
             UseVisualStyleBackColor = false

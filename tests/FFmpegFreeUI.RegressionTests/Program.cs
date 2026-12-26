@@ -70,6 +70,8 @@ internal static partial class Program
             Console.WriteLine("PASS: pending queue persistence");
             TestQueueView();
             Console.WriteLine("PASS: queue multi-selection");
+            TestQueueToolbarLayout();
+            Console.WriteLine("PASS: queue toolbar layout");
             SynchronizationContext.SetSynchronizationContext(null);
             await TestPluginLoading(directory);
             Console.WriteLine("PASS: official plugin fallback without SDK/Host and complete Ext initialization");
@@ -287,6 +289,59 @@ internal static partial class Program
         progress.解析FFmpeg输出("speed=2.0x", TimeSpan.FromHours(1));
         Check(progress.百分比 == 0.5 && progress.输出大小KB == 1024 && progress.时间文本 == "15m0s",
             "Machine-readable progress must update time, size, and ETA");
+    }
+
+    private static void TestQueueToolbarLayout()
+    {
+        using var view = new Form_v6_编码队列();
+        using Control bar = view.Controls.Find("Panel1", true).Single();
+        bar.Parent = null; // Exercise the real toolbar without displaying a test window.
+        var previousScale = LakeUI.GlobalOptions.UIScale;
+        var start = bar.Controls["ModernButton1"]!;
+        var locate = bar.Controls["ModernButton7"]!;
+        var menu = bar.Controls["ModernButton8"]!;
+        var spacer = bar.Controls["JustEmptyControl1"]!;
+        void CheckCenter(Control last)
+        {
+            bar.PerformLayout();
+            Check(Math.Abs(start.Left + last.Right - bar.ClientSize.Width) <= 1,
+                $"Toolbar group [{start.Left}, {last.Right}] must be centered within {bar.ClientSize.Width} px");
+        }
+        try
+        {
+            LakeUI.GlobalOptions.UIScale = 1.5f;
+            bar.Width = 1800;
+            CheckCenter(locate);
+            using var menuSlot = new Panel { Dock = DockStyle.Left, Width = 72 };
+            using var actionSlot = new Panel { Dock = DockStyle.Left, Width = 95 };
+            bar.Controls.Add(menuSlot);
+            bar.Controls.SetChildIndex(menuSlot, bar.Controls.GetChildIndex(menu));
+            bar.Controls.Add(actionSlot);
+            bar.Controls.SetChildIndex(actionSlot, bar.Controls.GetChildIndex(locate));
+            Check(menuSlot.Left == menu.Right && actionSlot.Left == locate.Right, "Slots follow their targets");
+            CheckCenter(actionSlot);
+            bar.Visible = false;
+            bar.Width = 1921;
+            actionSlot.Width = 143;
+            bar.Visible = true;
+            CheckCenter(actionSlot);
+            actionSlot.Visible = false;
+            CheckCenter(locate);
+            var status = bar.Controls["HtmlColorLabel1"]!;
+            status.Text = "数量 0/0   运行 0   错误 0";
+            bar.Width = menuSlot.Right + locate.Right - start.Left + bar.Padding.Right + 1;
+            Check(spacer.Width == 0 && start.Left == menuSlot.Right, "A narrow toolbar must not overlap its menu");
+            Check(status.Dock == DockStyle.None && status.Top >= start.Bottom && status.Bottom <= bar.ClientSize.Height,
+                "When space runs out, the counters must fit below the buttons");
+            bar.Width = 1800;
+            CheckCenter(locate);
+            Check(status.Dock == DockStyle.Fill && status.Left >= locate.Right,
+                "The counters must return to the right when the toolbar is wide again");
+        }
+        finally
+        {
+            LakeUI.GlobalOptions.UIScale = previousScale;
+        }
     }
 
     private static void TestQueueView()
