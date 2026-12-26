@@ -1,6 +1,6 @@
 # FFmpegFreeUI Ext Plugin API v2.6 插件开发指南
 
-> **适用范围**：Ext Plugin API `2.6.0` · 对应宿主 `v6.6.3-ext.1+v2.6` ～ `v6.6.15-ext.1+v2.6`（6.6.15 宿主运行于 .NET 11 + LakeUI `5.606.0` DX11/DX12；SDK 与普通 WinForms 插件继续支持 `.NET 10`） · `AssemblyVersion = 2.0.0.0`（已编译的 v2.2～v2.5 插件可直接在本宿主运行）。
+> **适用范围**：Ext Plugin API `2.6.0` · 对应宿主 `v6.6.3-ext.1+v2.6` ～ `v6.6.16-ext.1+v2.6`（6.6.16 宿主运行于 .NET 11 + LakeUI `5.606.0` DX11/DX12；SDK 与普通 WinForms 插件继续支持 `.NET 10`） · `AssemblyVersion = 2.0.0.0`（已编译的 v2.2～v2.5 插件可直接在本宿主运行）。
 >
 > **返回版本总览**：[Ext Plugin API v2 全版本导航](Ext-Plugin-API-v2.zh-CN.md) · **可运行示例**：[C# v2.6 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [LakeUI 背景测试插件](../Samples/FFmpegFreeUI.Ext.BackgroundTest/README.md) · [VB.NET v2.2 兼容基线示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)
 >
@@ -513,7 +513,7 @@ if (host.EncodingQueueToolbar.AvailableTargets.Any(x =>
 
 #### A.3 编码队列列表右键菜单 (`host.ContextMenus`，v2.6 新增)
 
-6.6.15 宿主在“定位输出”前增加了原生菜单项“定位输入”。SDK 2.6 的 `LocateOutput` 仍对应“定位输出”。“定位输入”暂未列入 SDK 可注册的目标，插件请按 `AvailableTargets` 返回的 ID 判断可用项，避免依赖菜单位置。
+6.6.16 宿主在“定位输出”前增加了原生菜单项“定位输入”。SDK 2.6 的 `LocateOutput` 仍对应“定位输出”。“定位输入”暂未列入 SDK 可注册的目标，插件请按 `AvailableTargets` 返回的 ID 判断可用项，避免依赖菜单位置。
 
 `RegisterItem` 新增菜单项（指定 `TargetId` 按 `Position` 插在原生项上/下方，省略则追加到末尾）；`ReplaceItem` 可修改原生项文字、替换点击回调或同时替换两者（只填 `Text` 保留原生点击操作）：
 
@@ -818,7 +818,7 @@ _registrations.Add(host.Commands.RegisterParameterProvider(
 
 #### C.2 队列托管外部命令步骤 (`RegisterStepProvider`)
 
-6.6.15 宿主启用分段编码时，`BeforeNative` 在探测前执行一次，`AfterNative` 在合并视频和处理音频成功后执行一次。输入短于分段门槛时，两者仍只在普通编码前后各执行一次。预览会列出分段模板，执行时探测、编码各段、校验和最终合并共用一个原生步骤索引。每次启动进程都会触发进程回调，内部探测、分段及校验的 `isFinalStep` 均为 `"false"`。需要等整个任务成功时请订阅 `ext.task.after-complete`。
+6.6.16 宿主启用分段编码时，`BeforeNative` 在探测前执行一次，`AfterNative` 在合并视频和处理音频成功后执行一次。输入短于分段门槛时，两者仍只在普通编码前后各执行一次。预览会列出分段模板，执行时探测、编码各段、校验和最终合并共用一个原生步骤索引。每次启动进程都会触发进程回调，内部探测、分段及校验的 `isFinalStep` 均为 `"false"`。需要等整个任务成功时请订阅 `ext.task.after-complete`。
 
 ```csharp
 _registrations.Add(host.Commands.RegisterStepProvider(
