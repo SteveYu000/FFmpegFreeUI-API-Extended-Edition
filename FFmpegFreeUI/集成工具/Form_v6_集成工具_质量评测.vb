@@ -6,24 +6,22 @@ Imports System.Text.Json
 Imports System.Text.RegularExpressions
 Imports System.Threading
 Imports LakeUI
+Imports FFmpegFreeUI.画质评测引擎
 
 Public Class Form_v6_集成工具_质量评测
 
     Private Const 文件列 As Integer = 0
-    Private Const PSNR列 As Integer = 1
-    Private Const SSIM列 As Integer = 2
-    Private Const VMAF列 As Integer = 3
-    Private Const XPSNR列 As Integer = 4
+    Private Const 码率列 As Integer = 1
+    Private Const PSNR列 As Integer = 2
+    Private Const SSIM列 As Integer = 3
+    Private Const VMAF列 As Integer = 4
+    Private Const XPSNR列 As Integer = 5
     Private Const Vmaf检查结果提示最大宽度 As Integer = 520
     Private Const Vmaf非Hdr源错误 As String = "HDR模型但是是非HDR源"
     Private Const Vmaf奇数边错误 As String = "存在奇数边，且原视频宽、高不是所有对比视频对应宽、高的整数倍"
 
-    Private ReadOnly 进程锁 As New Object()
-    Private 当前进程 As Process = Nothing
     Private 取消令牌源 As CancellationTokenSource = Nothing
     Private 正在评测 As Boolean = False
-    Private 页面状态保存计时器 As System.Windows.Forms.Timer
-    Private 页面宿主窗体 As Form
     Private 最后动态图表刷新Tick As Long = 0
     Private ReadOnly 评测记录锁 As New Object()
     Private 当前评测记录 As StringBuilder = Nothing
@@ -34,13 +32,6 @@ Public Class Form_v6_集成工具_质量评测
     Private 本轮Vmaf模型 As VmafModelDisplayItem
     Private 本轮Vmaf说明 As String = ""
     Private 本轮Vmaf错误 As String = ""
-
-    Private Enum 指标类型
-        PSNR
-        SSIM
-        VMAF
-        XPSNR
-    End Enum
 
     Private Enum 覆盖已有成绩决策
         取消任务
@@ -73,36 +64,12 @@ Public Class Form_v6_集成工具_质量评测
     Private Shared ReadOnly Vmaf简介白名单 As New HashSet(Of String)(
         Vmaf模型描述.Keys.Concat(官方HdrVmaf模型).
             Concat({"vmaf_v0.6.1neg", "vmaf_4k_v0.6.1neg"}), StringComparer.OrdinalIgnoreCase)
-    ' 当两路像素格式不一致时，统一到常见且受全部四个滤镜支持的 10-bit 4:2:0 格式。
-    ' 选择 4:2:0 而非 4:4:4 是为了让原始色度采样率不成为评分差异；同时保留 10-bit 精度。
-    Private Const 统一评测像素格式 As String = "yuv420p10le"
-
     Private Class 评测文件数据
         Public Property 文件路径 As String = ""
+        Public Property 体积或码率 As String = ""
         Public Property 状态 As String = "未评测"
         Public Property 指标结果 As New Dictionary(Of 指标类型, 指标结果数据)
         Public Property 最近错误 As String = ""
-    End Class
-
-    Private Class 指标结果数据
-        Public Property 成功 As Boolean = False
-        Public Property 汇总值 As Double = Double.NaN
-        Public Property 每帧数据 As New List(Of Double)
-        ' 帧号为评测片段内的零基索引；VMAF 子采样时不连续。
-        Public Property 每帧帧号 As New List(Of Integer)
-        Public Property 评测帧率 As Double = 0
-        Public Property 评测起始秒数 As Double = 0
-        Public Property 帧间隔 As Integer = 1
-        Public Property 已处理帧数 As Integer = 0
-        Public Property 错误信息 As String = ""
-        Public ReadOnly Property 数据锁 As New Object()
-        Public Property 实际模型 As String = ""
-        Public Property 模型说明 As String = ""
-    End Class
-
-    Private Class 进程运行结果
-        Public Property ExitCode As Integer = -1
-        Public Property Output As String = ""
     End Class
 
     Private Class Vmaf模型查询结果
@@ -111,114 +78,318 @@ Public Class Form_v6_集成工具_质量评测
         Public Property 错误信息 As String = ""
     End Class
 
-    Private Class 视频流信息
-        Public Property 宽度 As Integer = 0
-        Public Property 高度 As Integer = 0
-        Public Property 像素格式 As String = ""
-        Public Property 帧率 As String = ""
-        Public Property 色彩范围 As String = ""
-        Public Property 色彩矩阵 As String = ""
-        Public Property 色彩原色 As String = ""
-        Public Property 色彩传递 As String = ""
-        Public Property 色度位置 As String = ""
-    End Class
-
     Private Class 图表条目
         Public Property 文件名 As String = ""
         Public Property 序列 As New Form_v6_集成工具_质量评测图表.图表序列数据
         Public Property 成功 As Boolean = False
+        Public Property 误差 As Double?
         Public Property 汇总值 As Double = Double.NaN
     End Class
 
-    Private Class 页面状态结果
-        Public Property 成功 As Boolean
-        Public Property 汇总值 As Double
-        Public Property 每帧数据 As New List(Of Double)
-        Public Property 每帧帧号 As New List(Of Integer)
-        Public Property 评测帧率 As Double = 0
-        Public Property 评测起始秒数 As Double = 0
-        Public Property 帧间隔 As Integer = 0
-        Public Property 已处理帧数 As Integer
-        Public Property 错误信息 As String = ""
-        Public Property 实际模型 As String = ""
-        Public Property 模型说明 As String = ""
-    End Class
-    Private Class 页面状态文件
-        Public Property 文件路径 As String = ""
-        Public Property 状态 As String = "未评测"
-        Public Property 最近错误 As String = ""
-        Public Property 指标结果 As New Dictionary(Of String, 页面状态结果)
-    End Class
-    Private Class 页面状态
-        Public Property 原视频 As String = ""
-        Public Property Vmaf模型 As String = ""
-        Public Property Pooling As String = ""
-        Public Property SubSample As String = ""
-        Public Property VmafCuda As Boolean
-        Public Property 指标 As New Dictionary(Of String, Boolean)
-        Public Property 文件 As New List(Of 页面状态文件)
-    End Class
+#Region "页面设置"
+
+    Private 评测设置已加载 As Boolean
+    Private WithEvents 评测同步计时器 As New System.Windows.Forms.Timer With {.Interval = 600}
+
+    Private Sub 安排同步评测设置() Handles MTB_原视频文件路径.TextChanged, MTB_片头时间戳.TextChanged, MTB_片尾时间戳.TextChanged,
+            MTB_2SE_PSNR.TextChanged, MTB_2SE_SSIM.TextChanged, MTB_2SE_VMAF.TextChanged, MTB_2SE_XPSNR.TextChanged,
+            MCB_掐头去尾.CheckedChanged, MCB_去极值.CheckedChanged, MCB_Pooling.TextChanged, MCB_SubSample.TextChanged,
+            MCB_模型选择.SelectedIndexChanged, UltraDetailListView1.ItemOrderChanged, UltraDetailListView1.SelectedIndexChanged
+        If Not 评测设置已加载 OrElse 正在同步选项 OrElse IsDisposed OrElse Disposing Then Return
+        评测同步计时器.Stop()
+        评测同步计时器.Start()
+    End Sub
+
+    Friend Sub 收集评测设置() Handles 评测同步计时器.Tick
+        If Not 评测设置已加载 OrElse IsDisposed Then Return
+        评测同步计时器.Stop()
+        Dim locked = 抽样项目.Contains(指标类型.VMAF)
+        Dim state As New 质量评测设置 With {
+            .原视频 = MTB_原视频文件路径.Text, .掐头去尾 = MCB_掐头去尾.Checked, .去极值 = MCB_去极值.Checked,
+            .片头 = MTB_片头时间戳.Text, .片尾 = MTB_片尾时间戳.Text,
+            .模型 = MCB_模型选择.SelectedModelValue, .使用Cuda = MCB_模型选择.SelectedUsesCuda,
+            .汇总方式 = If(locked, 上次汇总方式, MCB_Pooling.Text), .抽帧间隔 = If(locked, 上次抽帧间隔, MCB_SubSample.Text)}
+        For Each metric In 全部指标
+            state.指标(metric.ToString()) = New 质量评测设置.指标设置 With {
+                .抽样 = 抽样项目.Contains(metric), .常规 = 指标复选框(metric).Checked, .阈值 = 阈值框(metric).Text}
+        Next
+        For Each item In UltraDetailListView1.Items
+            Dim data = 获取项数据(item)
+            Dim row As New 质量评测设置.文件设置 With {.路径 = data.文件路径, .体积或码率 = data.体积或码率, .选中 = item.Selected}
+            For Each entry In data.指标结果
+                Dim result = entry.Value
+                SyncLock result.数据锁
+                    If Not result.成功 Then
+                        If Not String.IsNullOrEmpty(result.错误信息) Then
+                            row.成绩(entry.Key.ToString()) = New 质量评测设置.最终成绩 With {.状态 = 获取指标文本(entry.Key, result, "失败")}
+                        End If
+                        Continue For
+                    End If
+                    row.成绩(entry.Key.ToString()) = New 质量评测设置.最终成绩 With {
+                        .分数 = result.汇总值, .误差 = result.误差, .抽样 = result.抽样, .实际模型 = result.实际模型,
+                        .已处理帧数 = result.已处理帧数, .总帧数 = result.总帧数, .帧间隔 = result.帧间隔}
+                End SyncLock
+            Next
+            state.对比文件.Add(row)
+        Next
+        设置_v6.实例对象.质量评测 = state
+    End Sub
+
+    Private Sub 恢复评测设置()
+        Dim state = 设置_v6.实例对象.质量评测
+        If state Is Nothing Then Return
+        MTB_原视频文件路径.Text = state.原视频
+        MTB_片头时间戳.Text = state.片头
+        MTB_片尾时间戳.Text = state.片尾
+        MCB_掐头去尾.Checked = state.掐头去尾
+        MCB_去极值.Checked = state.去极值
+        For Each metric In 全部指标
+            Dim saved As 质量评测设置.指标设置 = Nothing
+            If state.指标 Is Nothing OrElse Not state.指标.TryGetValue(metric.ToString(), saved) OrElse saved Is Nothing Then Continue For
+            If saved.抽样 Then
+                抽样项目.Add(metric)
+            Else
+                抽样项目.Remove(metric)
+            End If
+            指标复选框(metric).Checked = saved.常规 AndAlso Not saved.抽样
+            If saved.阈值 IsNot Nothing Then 阈值框(metric).Text = saved.阈值
+        Next
+        上次汇总方式 = If(state.汇总方式, "mean")
+        上次抽帧间隔 = If(state.抽帧间隔, "1")
+        MCB_Pooling.Text = 上次汇总方式
+        MCB_SubSample.Text = 上次抽帧间隔
+        恢复模型选择(state)
+        If state.对比文件 Is Nothing Then Return
+        UltraDetailListView1.BeginUpdate()
+        Try
+            For Each row In state.对比文件
+                If row Is Nothing OrElse String.IsNullOrWhiteSpace(row.路径) Then Continue For
+                ' 恢复成绩不依赖原文件仍在线，实际评测时再检查文件。
+                Dim data As New 评测文件数据 With {.文件路径 = row.路径, .体积或码率 = If(row.体积或码率, "")}
+                Dim item = 创建文件项(data)
+                For Each metric In 全部指标
+                    Dim score As 质量评测设置.最终成绩 = Nothing
+                    If row.成绩 Is Nothing OrElse Not row.成绩.TryGetValue(metric.ToString(), score) OrElse score Is Nothing Then Continue For
+                    If Not score.分数.HasValue Then
+                        ' 只恢复列表短状态，不保存 FFmpeg 错误输出。
+                        Dim reason = score.状态
+                        Select Case reason
+                            Case "非HDR" : reason = Vmaf非Hdr源错误
+                            Case "ERROR" : reason = Vmaf奇数边错误
+                            Case "已取消", "对齐失败", "失败"
+                            Case Else : Continue For
+                        End Select
+                        data.指标结果(metric) = New 指标结果数据 With {.错误信息 = reason}
+                        恢复指标文本(item, metric)
+                        Continue For
+                    End If
+                    If Double.IsNaN(score.分数.Value) Then Continue For
+                    data.指标结果(metric) = New 指标结果数据 With {
+                        .成功 = True, .汇总值 = score.分数.Value, .误差 = score.误差, .抽样 = score.抽样, .实际模型 = If(score.实际模型, ""),
+                        .已处理帧数 = score.已处理帧数, .总帧数 = score.总帧数, .帧间隔 = Math.Max(1, score.帧间隔)}
+                    data.状态 = "完成"
+                    恢复指标文本(item, metric)
+                Next
+                If data.指标结果.Values.Any(Function(r) Not r.成功) Then
+                    data.状态 = If(data.指标结果.Values.Any(Function(r) r.错误信息 = "已取消"), "已取消", If(data.状态 = "完成", "部分失败", "失败"))
+                End If
+                item.Selected = row.选中
+                UltraDetailListView1.Items.Add(item)
+            Next
+        Finally
+            UltraDetailListView1.EndUpdate()
+        End Try
+        刷新全部评分颜色()
+    End Sub
+
+    Private Sub 恢复模型选择(state As 质量评测设置)
+        Dim name = state.模型
+        If String.IsNullOrWhiteSpace(name) Then Return
+        Dim index = MCB_模型选择.FindModelIndex(name, state.使用Cuda)
+        If index >= 0 Then
+            MCB_模型选择.SelectedIndex = index
+        ElseIf name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) Then
+            ' 离线模型仍保留路径，开始评测时由参数验证提示，不能静默换成 AUTO。
+            选中本地Vmaf模型(name)
+        Else
+            ' 首次扫描前仅恢复显示，不能把上次检测到的模型当作本次已安装。
+            Dim model = 解析Vmaf模型显示项(name)
+            If model Is Nothing OrElse model.IsNonNeg Then model = New VmafModelDisplayItem With {.ModelValue = name, .IsOtherModel = True}
+            model.UseCuda = state.使用Cuda
+            model.IsRuntimeDetected = False
+            MCB_模型选择.AddDisplayItem(model)
+        End If
+    End Sub
+
+#End Region
+
+#Region "评测选项与抽样状态"
+
+    Private 指标复选框 As ModernCheckBox()
+    Private 阈值框 As ModernTextBox()
+    Private 横线 As ExcellentProgressBar()
+    Private ReadOnly 抽样项目 As New HashSet(Of 指标类型) From {指标类型.SSIM, 指标类型.VMAF, 指标类型.XPSNR}
+    Private 指标提示窗 As FloatingToolTipForm
+    Private 正在同步选项 As Boolean = True
+    Private 上次汇总方式 As String = "mean"
+    Private 上次抽帧间隔 As String = "1"
+
+    Private Sub 显示选项说明(sender As Object, e As MouseEventArgs) Handles HCL_评测项目和掐头去尾说明.请求提示, HCL_极值说明.请求提示
+        Dim label = DirectCast(sender, HtmlColorLabel)
+        显示评测提示(label, label.ToolTipText, label.PointToScreen(New Point(0, e.Y)), FloatingToolTipSide.Left)
+    End Sub
+
+    Private Sub 隐藏选项说明() Handles HCL_评测项目和掐头去尾说明.MouseLeave, HCL_极值说明.MouseLeave
+        指标提示窗?.Hide()
+    End Sub
+
+    Private Sub 初始化评测选项()
+        ' 按指标类型的枚举顺序关联设计器控件。对勾表示全量，横线表示抽样。
+        指标复选框 = {MCB_PSNR, MCB_SSIM, MCB_VMAF, MCB_XPSNR}
+        阈值框 = {MTB_2SE_PSNR, MTB_2SE_SSIM, MTB_2SE_VMAF, MTB_2SE_XPSNR}
+        横线 = {EPB_抽样_PSNR, EPB_抽样_SSIM, EPB_抽样_VMAF, EPB_抽样_XPSNR}
+        恢复评测设置()
+        For Each metric In 全部指标
+            Dim current = metric
+            Dim box = 指标复选框(current)
+            Dim input = 阈值框(current)
+            AddHandler box.CheckedChanged, Sub() 切换评测状态(current)
+            AddHandler box.MouseMove, Sub(sender, e) 显示指标说明(current, box.PointToScreen(e.Location))
+            AddHandler box.MouseLeave, Sub() 指标提示窗?.Hide()
+            AddHandler input.Leave, Sub() 整理阈值(input)
+            更新指标外观(current, False)
+        Next
+        刷新Vmaf附加状态()
+        正在同步选项 = False
+        评测设置已加载 = True
+    End Sub
+
+    Private Sub 更新掐头去尾提示() Handles MCB_掐头去尾.CheckedChanged
+        MTB_片头时间戳.WaterText = If(MCB_掐头去尾.Checked, "留空自动判断起点", "留空则从头评测")
+        MTB_片尾时间戳.WaterText = If(MCB_掐头去尾.Checked, "留空自动判断终点", "留空则评至共同终点")
+    End Sub
+
+    Private Sub 刷新评测配色() Handles Me.Shown
+        For Each metric In 全部指标
+            更新指标配色(metric)
+        Next
+    End Sub
+
+    Private Sub 更新指标配色(metric As 指标类型)
+        Dim box = 指标复选框(metric)
+        Dim sample = 抽样项目.Contains(metric)
+        ' 横线时 Checked 为 False。保持动画两端同色，直至下一次关闭才恢复未选底色。
+        box.BoxUncheckedBackColor = If(sample OrElse box.Checked, box.BoxCheckedBackColor, MCB_掐头去尾.BoxUncheckedBackColor)
+        横线(metric).BackColor1 = box.BoxCheckedBackColor
+        横线(metric).FillColor = box.CheckMarkColor
+        Dim normal = MTB_片头时间戳.ForeColor
+        阈值框(metric).ForeColor = If(sample, normal, Color.FromArgb(128, normal))
+    End Sub
+
+    Private Sub 更新指标外观(metric As 指标类型, animate As Boolean)
+        Dim sample = 抽样项目.Contains(metric)
+        Dim mark = 横线(metric)
+        更新指标配色(metric)
+        阈值框(metric).Enabled = sample
+        mark.Visible = sample
+        mark.AnimationDuration = If(sample AndAlso animate, 指标复选框(metric).AnimationDuration, 0)
+        mark.Value = If(sample, mark.Maximum, mark.Minimum)
+    End Sub
+
+    Private Sub 切换评测状态(metric As 指标类型)
+        If 正在同步选项 OrElse 正在评测 Then Return
+        Dim box = 指标复选框(metric)
+        正在同步选项 = True
+        Try
+            If 抽样项目.Remove(metric) Then
+                box.Checked = True
+                If metric = 指标类型.VMAF Then
+                    MCB_Pooling.Text = 上次汇总方式
+                    MCB_SubSample.Text = 上次抽帧间隔
+                End If
+            ElseIf box.Checked Then
+                If metric = 指标类型.VMAF Then
+                    上次汇总方式 = 获取下拉框文本(MCB_Pooling, "mean")
+                    上次抽帧间隔 = 获取下拉框文本(MCB_SubSample, "1")
+                End If
+                抽样项目.Add(metric)
+                box.Checked = False
+            End If
+            更新指标外观(metric, True)
+            If metric = 指标类型.VMAF Then 刷新Vmaf附加状态()
+            If 指标提示窗 IsNot Nothing AndAlso 指标提示窗.Visible Then 显示指标说明(metric, Cursor.Position)
+        Finally
+            正在同步选项 = False
+        End Try
+        安排同步评测设置()
+    End Sub
+
+    Private Sub 刷新Vmaf附加状态()
+        Dim locked = 抽样项目.Contains(指标类型.VMAF)
+        If locked Then
+            MCB_Pooling.SelectedIndex = 0
+            MCB_SubSample.SelectedIndex = 0
+        End If
+        MCB_Pooling.Enabled = Not locked AndAlso Not 正在评测
+        MCB_SubSample.Enabled = MCB_Pooling.Enabled
+    End Sub
+
+    Private Shared Function 整理阈值(input As ModernTextBox) As Boolean
+        Dim value As Double
+        If Not Double.TryParse(input.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, value) OrElse
+            Not Double.IsFinite(value) OrElse value < 0 Then Return False
+        Dim formatted = 阈值文本(value)
+        If Not Double.TryParse(formatted, NumberStyles.Float, CultureInfo.InvariantCulture, value) OrElse Not Double.IsFinite(value) Then Return False
+        input.Text = formatted
+        Return True
+    End Function
+
+    Private Sub 显示指标说明(metric As 指标类型, position As Point)
+        If 正在评测 OrElse IsDisposed Then Return
+        Dim message As String
+        If 抽样项目.Contains(metric) Then
+            message = $"{metric}：自适应抽样。2SE 上限填 0 则逐帧计分。点击切换为常规评测。"
+        ElseIf 指标复选框(metric).Checked Then
+            Dim stride = If(metric = 指标类型.VMAF, 获取Vmaf帧间隔(获取下拉框文本(MCB_SubSample, "1")), 1)
+            message = If(stride > 1, $"{metric}：每 {stride} 帧计 1 帧。", $"{metric}：逐帧评测。") & "点击关闭。"
+        Else
+            message = $"{metric}：已关闭。点击启用自适应抽样。"
+        End If
+        显示评测提示(HtmlColorLabel9, message, position, FloatingToolTipSide.Right)
+    End Sub
+
+    Private Sub 显示评测提示(label As HtmlColorLabel, message As String, position As Point, side As FloatingToolTipSide)
+        If 正在评测 OrElse IsDisposed OrElse String.IsNullOrEmpty(message) Then Return
+        If 指标提示窗 Is Nothing OrElse 指标提示窗.IsDisposed Then 指标提示窗 = New FloatingToolTipForm(Me)
+        Dim style As New FloatingToolTipStyle With {
+            .Font = label.Font, .BackColor = label.ToolTipBackColor, .ForeColor = label.ToolTipForeColor,
+            .BorderColor = label.ToolTipBorderColor, .BorderSize = label.ToolTipBorderSize,
+            .BorderRadius = label.ToolTipBorderRadius, .Padding = label.ToolTipPadding, .MaxWidth = label.ToolTipMaxWidth}
+        Dim gap = Math.Max(1, CInt(label.ToolTipGap * 获取Dpi比例()))
+        position.Offset(gap, gap)
+        指标提示窗.ShowTip(message, position, style, gap * 2, side)
+    End Sub
+
+#End Region
 
     Private Sub Form_v6_集成工具_质量评测_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        最后评测记录 = ""
-        初始化控件()
-        绑定文件拖入(Me, False)
-        绑定文件拖入(ModernPanel1, False)
-        绑定文件拖入(Panel1, True)
-        绑定文件拖入(MTB_原视频文件路径, True)
-        绑定文件拖入(UltraDetailListView1, False)
-        绑定文件拖入(Panel6, False)
+        可用Vmaf模型 = 构建Vmaf模型显示项(Nothing, False)
+        MCB_模型选择.ReplaceDisplayItems(可用Vmaf模型)
+        绑定路径下拉框拖拽(MCB_模型选择, 路径下拉框拖拽模式.文件路径,
+                         Sub(combo, path) 添加本地Vmaf模型(path))
+        初始化评测选项()
+        更新Vmaf模型提示()
         调整列宽()
         调整底部按钮布局()
-        Dim parentControl = Parent
-        While parentControl IsNot Nothing
-            If TypeOf parentControl Is Form Then 页面宿主窗体 = DirectCast(parentControl, Form)
-            parentControl = parentControl.Parent
-        End While
-        If 页面宿主窗体 IsNot Nothing Then
-            AddHandler 页面宿主窗体.FormClosing, AddressOf 页面宿主窗体_FormClosing
-        End If
-        恢复页面状态()
         AddHandler 界面主题_v6.主题已更改, AddressOf 刷新全部评分颜色
+        AddHandler 界面主题_v6.主题已更改, AddressOf 刷新评测配色
     End Sub
 
     Private Sub 质量评测关闭(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
+        评测同步计时器.Dispose()
+        指标提示窗?.Dispose()
         RemoveHandler 界面主题_v6.主题已更改, AddressOf 刷新全部评分颜色
-        If 页面宿主窗体 IsNot Nothing Then
-            RemoveHandler 页面宿主窗体.FormClosing, AddressOf 页面宿主窗体_FormClosing
-            页面宿主窗体 = Nothing
-        End If
-    End Sub
-
-    <CodeAnalysis.SuppressMessage("Performance", "CA1861:不要将常量数组作为参数", Justification:="<挂起>")>
-    Private Sub 初始化控件()
-        UltraDetailListView1.MultiSelect = True
-        UltraDetailListView1.AllowDragReorder = True
-        For Each column In UltraDetailListView1.Columns
-            column.WordWrapHeightFixed = True
-        Next
-        If UltraDetailListView1.Columns.Count > VMAF列 Then UltraDetailListView1.Columns(VMAF列).Text = "VMAF"
-        HtmlColorLabel4.ToolTipText = String.Join(vbCrLf & vbCrLf, {
-            "PSNR（峰值信噪比）：逐像素计算误差并以 dB 表示，数值越高越接近原视频，完全一致时为无穷大。经验参考：低于 30 dB 通常失真明显；30～35 dB 尚可；35～40 dB 良好；40～50 dB 优秀；高于 50 dB 接近无损。它对位移、亮度变化很敏感，也不能充分反映人眼感知，只有在分辨率、位深和色彩处理一致时才适合横向比较。",
-            "SSIM（结构相似性）：从亮度、对比度和结构三方面比较画面，通常取值为 0～1，越接近 1 越好，1 表示完全一致。经验参考：低于 0.90 差异明显；0.90～0.95 尚可；0.95～0.98 良好；0.98～0.99 优秀；高于 0.99 接近无损。它比 PSNR 更贴近视觉感受，但仍可能忽略局部伪影，且不同分辨率或不同预处理结果不宜直接比较。",
-            "VMAF（视频多方法评估融合）：通过模型融合多种画质特征来预测主观观感，通常为 0～100 分，越高越好。经验参考：低于 70 较差；70～80 一般；80～90 良好；90～95 高质量；95 分及以上通常接近视觉无损。分数会受模型、Pooling、抽样比例、内容类型和观看条件影响；比较多个文件时应使用相同模型与设置，100 分也不代表所有场景下绝对无差异。",
-            "XPSNR（扩展感知峰值信噪比）：在 PSNR 基础上按局部纹理和人眼可见度对误差加权，以 dB 表示，数值越高越好，完全一致时为无穷大。经验参考：低于 30 dB 通常较差；30～35 dB 尚可；35～40 dB 良好；40～50 dB 优秀；高于 50 dB 接近无损。它通常比普通 PSNR 更符合感知质量，但没有跨内容通用的绝对门槛，应主要用于同一原片、相同处理条件下的方案对比。"
-        })
-
-        For Each metric In 全部指标
-            Dim checkBox = 获取指标复选框(metric)
-            If checkBox Is Nothing Then Continue For
-            checkBox.Checked = True
-            checkBox.ClickAnywhere = True
-        Next
-
-        可用Vmaf模型 = 构建Vmaf模型显示项(Nothing, False)
-        MCB_模型选择.ReplaceDisplayItems(可用Vmaf模型)
-        更新Vmaf模型提示()
-        填充下拉框(MCB_Pooling, "mean", "harmonic_mean", "min")
-        填充下拉框(MCB_SubSample, "1", "2", "3", "5", "10", "15")
-        绑定路径下拉框拖拽(MCB_模型选择, 路径下拉框拖拽模式.文件路径,
-                         Sub(combo, path) 添加本地Vmaf模型(path))
+        RemoveHandler 界面主题_v6.主题已更改, AddressOf 刷新评测配色
     End Sub
 
     Public Async Function 刷新Vmaf模型列表Async(Optional 检查其他模型 As Boolean = False) As Task
@@ -227,20 +398,21 @@ Public Class Form_v6_集成工具_质量评测
         MCB_模型选择.Enabled = False
         MB_刷新VMAF模型.Enabled = False
         Try
-            Dim previousModel = MCB_模型选择.SelectedModelValue
-            Dim previousCuda = MCB_模型选择.SelectedUsesCuda
             Dim query = Await 获取FFmpegVmaf模型列表Async()
             If IsDisposed Then Return
-            If 检查其他模型 AndAlso query.错误信息 <> "" Then
-                ExFloatingTip(MCB_模型选择, $"检查其他 VMAF 模型失败：{query.错误信息}", 3000)
+            If query.错误信息 <> "" Then
+                If 检查其他模型 Then ExFloatingTip(MCB_模型选择, $"检查其他 VMAF 模型失败：{query.错误信息}", 3000)
                 Return
             End If
 
+            Dim previousModel = MCB_模型选择.SelectedModelValue
+            Dim previousCuda = MCB_模型选择.SelectedUsesCuda
             Dim displayItems = 构建Vmaf模型显示项(query.模型, query.支持Cuda)
             可用Vmaf模型 = displayItems.ToList()
             Dim otherCount = 0
-            If 检查其他模型 Then
+            If 检查其他模型 OrElse MCB_模型选择.SelectedModel?.IsOtherModel Then
                 For Each model In 获取其他Vmaf候选模型(query.模型, displayItems)
+                    If Not 检查其他模型 AndAlso Not String.Equals(model, previousModel, StringComparison.OrdinalIgnoreCase) Then Continue For
                     If IsDisposed Then Return
                     If Not Await 验证其他Vmaf模型Async(model) Then Continue For
                     displayItems.Add(New VmafModelDisplayItem With {
@@ -553,10 +725,6 @@ Public Class Form_v6_集成工具_质量评测
         Return info IsNot Nothing AndAlso info.宽度 > 0 AndAlso info.高度 > 0
     End Function
 
-    Private Shared Function 有奇数边(info As 视频流信息) As Boolean
-        Return info.宽度 Mod 2 <> 0 OrElse info.高度 Mod 2 <> 0
-    End Function
-
     Private Shared Function 是已探测非Hdr源(info As 视频流信息) As Boolean
         Return 有视频尺寸(info) AndAlso Not 是Hdr视频(info)
     End Function
@@ -643,15 +811,6 @@ Public Class Form_v6_集成工具_质量评测
         Return result
     End Function
 
-    Private Shared Sub 填充下拉框(combo As ModernComboBox, ParamArray values() As String)
-        If combo Is Nothing OrElse values Is Nothing Then Exit Sub
-        combo.Items.Clear()
-        For Each value In values
-            combo.Items.Add(value)
-        Next
-        If combo.Items.Count > 0 Then combo.SelectedIndex = 0
-    End Sub
-
     Private Async Sub MCB_模型选择_CheckOtherModelsRequested(sender As Object, e As EventArgs) Handles MCB_模型选择.CheckOtherModelsRequested
         If 正在选择本地模型 Then Return
         Await 刷新Vmaf模型列表Async(True)
@@ -683,6 +842,10 @@ Public Class Form_v6_集成工具_质量评测
             Exit Sub
         End If
 
+        选中本地Vmaf模型(modelPath)
+    End Sub
+
+    Private Sub 选中本地Vmaf模型(modelPath As String)
         MCB_模型选择.AddDisplayItem(New VmafModelDisplayItem With {
             .ModelValue = modelPath,
             .IsLocal = True,
@@ -711,25 +874,17 @@ Public Class Form_v6_集成工具_质量评测
         MCB_SubSample.SelectedIndex = If(MCB_SubSample.Items.Count > 0, 0, -1)
     End Sub
 
-    Private Sub 绑定文件拖入(target As Control, 写入原视频 As Boolean)
-        If target Is Nothing Then Exit Sub
-        target.AllowDrop = True
-        RemoveHandler target.DragEnter, AddressOf 文件拖入事件
-        RemoveHandler target.DragDrop, AddressOf 文件放下事件
-        target.Tag = 写入原视频
-        AddHandler target.DragEnter, AddressOf 文件拖入事件
-        AddHandler target.DragDrop, AddressOf 文件放下事件
-    End Sub
-
-    Private Sub 文件拖入事件(sender As Object, e As DragEventArgs)
+    Private Sub 文件拖入事件(sender As Object, e As DragEventArgs) Handles MyBase.DragEnter, ModernPanel1.DragEnter, Panel1.DragEnter,
+            MTB_原视频文件路径.DragEnter, UltraDetailListView1.DragEnter, Panel6.DragEnter
         e.Effect = If(获取拖入文件(e).Count > 0, DragDropEffects.Copy, DragDropEffects.None)
     End Sub
 
-    Private Sub 文件放下事件(sender As Object, e As DragEventArgs)
+    Private Sub 文件放下事件(sender As Object, e As DragEventArgs) Handles MyBase.DragDrop, ModernPanel1.DragDrop, Panel1.DragDrop,
+            MTB_原视频文件路径.DragDrop, UltraDetailListView1.DragDrop, Panel6.DragDrop
+        If 正在评测 Then Return
         Dim files = 获取拖入文件(e)
         If files.Count = 0 Then Exit Sub
-        Dim target = TryCast(sender, Control)
-        If target IsNot Nothing AndAlso TypeOf target.Tag Is Boolean AndAlso CBool(target.Tag) Then
+        If sender Is Panel1 OrElse sender Is MTB_原视频文件路径 Then
             MTB_原视频文件路径.Text = files(0)
         Else
             添加文件(files)
@@ -775,21 +930,24 @@ Public Class Form_v6_集成工具_质量评测
         Try
             For Each file In fileList
                 If Not existingPaths.Add(file) Then Continue For
-                UltraDetailListView1.Items.Add(创建文件项(file))
+                Dim data As New 评测文件数据 With {.文件路径 = file}
+                If 是图片扩展名(file) Then data.体积或码率 = 大小文本(New FileInfo(file).Length, True)
+                UltraDetailListView1.Items.Add(创建文件项(data))
             Next
         Finally
             UltraDetailListView1.EndUpdate()
         End Try
 
+        安排同步评测设置()
         If UltraDetailListView1.Items.Count > 0 Then UltraDetailListView1.SelectedIndex = UltraDetailListView1.Items.Count - 1
         调整列宽()
         刷新图表()
     End Sub
 
-    Private Function 创建文件项(file As String) As UltraDetailListView.ListItem
-        Dim data As New 评测文件数据 With {.文件路径 = file}
+    Private Function 创建文件项(data As 评测文件数据) As UltraDetailListView.ListItem
         Return New UltraDetailListView.ListItem(
-            New UltraDetailListView.ListSubItem(Path.GetFileName(file)),
+            New UltraDetailListView.ListSubItem(Path.GetFileName(data.文件路径)),
+            New UltraDetailListView.ListSubItem(If(data.体积或码率 = "", "—", data.体积或码率)),
             New UltraDetailListView.ListSubItem("未评测"),
             New UltraDetailListView.ListSubItem("未评测"),
             New UltraDetailListView.ListSubItem("未评测"),
@@ -823,12 +981,9 @@ Public Class Form_v6_集成工具_质量评测
             取消当前评测()
             Exit Sub
         End If
-        If Not 验证评测参数() Then
-            Exit Sub
-        End If
-        If 正在刷新Vmaf模型列表 Then Return
+        Dim metrics = 全部指标.Where(Function(metric) 指标复选框(metric).Checked OrElse 抽样项目.Contains(metric)).ToList()
+        If Not 验证评测参数(metrics) OrElse 正在刷新Vmaf模型列表 Then Return
 
-        Dim metrics = 获取选中指标()
         Dim itemsToRun = 获取待评测项()
         Dim overwriteDecision = 获取覆盖已有成绩决策(itemsToRun, metrics)
         If overwriteDecision = 覆盖已有成绩决策.取消任务 Then Exit Sub
@@ -840,26 +995,36 @@ Public Class Form_v6_集成工具_质量评测
         Dim runStatus = "完成"
         Try
             Await 开始评测Async(取消令牌源.Token, metrics, itemsToRun, overwriteDecision)
+            If itemsToRun.Any(Function(item) 获取项数据(item).状态 <> "完成") Then
+                runStatus = If(itemsToRun.All(Function(item) 获取项数据(item).状态 = "失败"), "失败", "部分失败")
+            End If
         Catch ex As OperationCanceledException
             runStatus = "已取消"
             追加评测记录("评测已取消")
             标记未完成项为已取消(metrics)
+            刷新全部评分颜色()
         Catch ex As Exception
             runStatus = "失败"
+            For Each item In itemsToRun
+                If 获取项数据(item).状态 = "等待" OrElse 获取项数据(item).状态 = "处理中" Then
+                    标记文件失败(item, metrics, overwriteDecision = 覆盖已有成绩决策.覆盖, ex.Message)
+                End If
+            Next
+            ExFloatingTip(MB_开始评测, ex.Message, 2800)
             追加评测记录($"评测异常：{ex.Message}")
         Finally
             结束当前评测记录(runStatus, metrics, itemsToRun)
-            清理当前进程()
             取消令牌源?.Dispose()
             取消令牌源 = Nothing
             正在评测 = False
             设置运行状态(False)
+            安排同步评测设置()
             调整列宽()
             刷新图表()
         End Try
     End Sub
 
-    Private Function 验证评测参数() As Boolean
+    Private Function 验证评测参数(metrics As List(Of 指标类型)) As Boolean
         If String.IsNullOrWhiteSpace(MTB_原视频文件路径.Text) Then
             ExFloatingTip(MTB_原视频文件路径, "请先选择原视频", 1800)
             Return False
@@ -872,11 +1037,11 @@ Public Class Form_v6_集成工具_质量评测
             ExFloatingTip(UltraDetailListView1, "请先添加对比文件", 1800)
             Return False
         End If
-        If 获取选中指标().Count = 0 Then
+        If metrics.Count = 0 Then
             ExFloatingTip(Panel3, "请至少选择一个评测项目", 1800)
             Return False
         End If
-        If 获取选中指标().Contains(指标类型.VMAF) Then
+        If metrics.Contains(指标类型.VMAF) Then
             Dim selectedModel = MCB_模型选择.SelectedModelValue
             If selectedModel.EndsWith(".json", StringComparison.OrdinalIgnoreCase) AndAlso Not 是否有效本地Vmaf模型(selectedModel) Then
                 ExFloatingTip(MCB_模型选择, "本地 VMAF 模型文件不存在或不是 JSON 文件", 2200)
@@ -890,8 +1055,18 @@ Public Class Form_v6_集成工具_质量评测
                 Return False
             End If
         Next
-        If Not 验证时间文本(MTB_评测时长.Text, "评测长度", MTB_评测时长) Then Return False
-        If Not 验证时间文本(MTB_从头开始.Text, "开始时间", MTB_从头开始) Then Return False
+        If Not 验证时间文本(MTB_片头时间戳.Text, "片头时间戳", MTB_片头时间戳) Then Return False
+        If Not 验证时间文本(MTB_片尾时间戳.Text, "片尾时间戳", MTB_片尾时间戳) Then Return False
+        If MTB_片尾时间戳.Text.Trim() <> "" AndAlso 解析秒数(MTB_片尾时间戳.Text) <= 解析秒数(MTB_片头时间戳.Text) Then
+            ExFloatingTip(MTB_片尾时间戳, "片尾时间戳必须晚于片头时间戳", 2000)
+            Return False
+        End If
+        For Each metric In 抽样项目
+            If Not 整理阈值(阈值框(metric)) Then
+                ExFloatingTip(阈值框(metric), "2SE 上限必须是非负数，0 表示逐帧评测", 2000)
+                Return False
+            End If
+        Next
         Return True
     End Function
 
@@ -902,15 +1077,6 @@ Public Class Form_v6_集成工具_质量评测
         If 尝试解析时间秒数(text, seconds) Then Return True
         ExFloatingTip(target, $"{label}格式无效，可填写秒数、分:秒 或 时:分:秒", 2200)
         Return False
-    End Function
-
-    Private Function 获取选中指标() As List(Of 指标类型)
-        Return 全部指标.
-            Where(Function(metric)
-                      Dim checkBox = 获取指标复选框(metric)
-                      Return checkBox IsNot Nothing AndAlso checkBox.Checked
-                  End Function).
-            ToList()
     End Function
 
     Private Function 获取评测起始索引() As Integer
@@ -986,6 +1152,13 @@ Public Class Form_v6_集成工具_质量评测
         sb.AppendLine($"开始时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}")
         sb.AppendLine($"原视频：{MTB_原视频文件路径.Text.Trim()}")
         sb.AppendLine($"评测项目：{String.Join(", ", metrics.Select(Function(metric) 获取指标名称(metric)))}")
+        For Each metric In metrics
+            If 抽样项目.Contains(metric) Then sb.AppendLine($"{metric} 2SE 上限：{阈值框(metric).Text}")
+        Next
+        sb.AppendLine($"掐头去尾：{If(MCB_掐头去尾.Checked, "开启", "关闭")}，剔除最高、最低各 5%：{If(MCB_去极值.Checked, "开启", "关闭")}")
+        If metrics.Contains(指标类型.VMAF) Then
+            sb.AppendLine($"VMAF 汇总方式：{获取下拉框文本(MCB_Pooling, "mean")}，SubSample：{获取下拉框文本(MCB_SubSample, "1")}")
+        End If
         sb.AppendLine("待评测文件：")
         For Each item In items
             sb.AppendLine($"  {获取项数据(item).文件路径}")
@@ -1005,17 +1178,13 @@ Public Class Form_v6_集成工具_质量评测
         End SyncLock
     End Sub
 
-    Private Sub 追加FFmpeg输出记录(line As String)
-        If line Is Nothing Then Exit Sub
-        追加评测记录(line)
-    End Sub
-
     Private Sub 追加最终成绩记录(metrics As IEnumerable(Of 指标类型), items As IEnumerable(Of UltraDetailListView.ListItem))
         追加评测记录("")
         追加评测记录("最终成绩")
         For Each item In items
             Dim data = 获取项数据(item)
             追加评测记录($"文件：{data.文件路径}")
+            追加评测记录($"码率/体积：{data.体积或码率}")
             追加评测记录($"状态：{data.状态}")
             For Each metric In metrics
                 Dim result As 指标结果数据 = Nothing
@@ -1035,152 +1204,10 @@ Public Class Form_v6_集成工具_质量评测
             最后评测记录 = 当前评测记录.ToString()
             当前评测记录 = Nothing
         End SyncLock
-        ' 每轮评测结束即保存当前列表状态，与是否手动导出无关。
-        保存页面状态()
-    End Sub
-
-    Private Sub 原视频路径已更改(sender As Object, e As EventArgs) Handles MTB_原视频文件路径.TextChanged
-        If 页面状态保存计时器 Is Nothing Then
-            页面状态保存计时器 = New System.Windows.Forms.Timer With {.Interval = 600}
-            AddHandler 页面状态保存计时器.Tick, AddressOf 页面状态保存计时器_Tick
-        End If
-
-        页面状态保存计时器.Stop()
-        页面状态保存计时器.Start()
-    End Sub
-
-    Private Sub 页面状态保存计时器_Tick(sender As Object, e As EventArgs)
-        页面状态保存计时器.Stop()
-        保存页面状态()
-    End Sub
-
-    Private Sub 页面宿主窗体_FormClosing(sender As Object, e As FormClosingEventArgs)
-        保存待处理页面状态()
-    End Sub
-
-    Private Sub 保存待处理页面状态()
-        If 页面状态保存计时器 Is Nothing OrElse Not 页面状态保存计时器.Enabled Then Return
-        页面状态保存计时器.Stop()
-        保存页面状态()
-    End Sub
-
-    Private Sub 保存页面状态()
-        Try
-            Dim state As New 页面状态 With {
-                .原视频 = MTB_原视频文件路径.Text,
-                .Vmaf模型 = MCB_模型选择.SelectedModelValue,
-                .Pooling = MCB_Pooling.Text,
-                .SubSample = MCB_SubSample.Text,
-                .VmafCuda = MCB_模型选择.SelectedUsesCuda
-            }
-
-            For Each metric In 全部指标
-                state.指标(获取指标名称(metric)) = 获取指标复选框(metric).Checked
-            Next
-
-            For Each item In UltraDetailListView1.Items
-                Dim data = 获取项数据(item)
-                Dim savedFile As New 页面状态文件 With {
-                    .文件路径 = data.文件路径,
-                    .状态 = data.状态,
-                    .最近错误 = data.最近错误
-                }
-
-                For Each entry In data.指标结果
-                    Dim result = entry.Value
-                    If result Is Nothing Then Continue For
-
-                    ' 未成功的结果没有可保存的分数，避免 NaN 阻断错误记录的序列化。
-                    Dim savedResult As New 页面状态结果 With {
-                        .成功 = result.成功,
-                        .汇总值 = If(result.成功, result.汇总值, 0.0),
-                        .已处理帧数 = result.已处理帧数,
-                        .错误信息 = result.错误信息,
-                        .实际模型 = result.实际模型,
-                        .模型说明 = result.模型说明
-                    }
-
-                    SyncLock result.数据锁
-                        savedResult.每帧数据 = If(result.每帧数据 Is Nothing, New List(Of Double), New List(Of Double)(result.每帧数据))
-                        savedResult.每帧帧号 = If(result.每帧帧号 Is Nothing, New List(Of Integer), New List(Of Integer)(result.每帧帧号))
-                        savedResult.评测帧率 = result.评测帧率
-                        savedResult.评测起始秒数 = result.评测起始秒数
-                        savedResult.帧间隔 = result.帧间隔
-                    End SyncLock
-
-                    savedFile.指标结果(获取指标名称(entry.Key)) = savedResult
-                Next
-
-                state.文件.Add(savedFile)
-            Next
-
-            设置_v6.实例对象.质量评测页面状态 = JsonSerializer.Serialize(state, JsonSO)
-            设置_v6.后台保存设置()
-        Catch
-        End Try
-    End Sub
-
-    Private Sub 恢复页面状态()
-        Try
-            Dim raw = 设置_v6.实例对象?.质量评测页面状态
-            If String.IsNullOrWhiteSpace(raw) Then Exit Sub
-            Dim state = JsonSerializer.Deserialize(Of 页面状态)(raw, JsonSO)
-            If state Is Nothing Then Exit Sub
-            MTB_原视频文件路径.Text = state.原视频
-            ' 每次打开页面均使用 AUTO；旧设置中的具体模型不能覆盖默认值。
-            MCB_模型选择.SelectedIndex = MCB_模型选择.FirstModelIndex
-            MCB_Pooling.Text = state.Pooling
-            MCB_SubSample.Text = state.SubSample
-            For Each metric In 全部指标
-                Dim isChecked As Boolean
-                If state.指标 IsNot Nothing AndAlso state.指标.TryGetValue(获取指标名称(metric), isChecked) Then
-                    获取指标复选框(metric).Checked = isChecked
-                End If
-            Next
-            For Each savedFile In If(state.文件, New List(Of 页面状态文件))
-                If savedFile Is Nothing OrElse Not File.Exists(savedFile.文件路径) Then Continue For
-
-                Dim item = 创建文件项(savedFile.文件路径)
-                Dim data = 获取项数据(item)
-                data.状态 = savedFile.状态
-                data.最近错误 = savedFile.最近错误
-
-                For Each entry In If(savedFile.指标结果, New Dictionary(Of String, 页面状态结果))
-                    Dim metric As 指标类型
-                    If entry.Value Is Nothing OrElse Not [Enum].TryParse(entry.Key, metric) Then Continue For
-
-                    Dim savedResult = entry.Value
-                    Dim result As New 指标结果数据 With {
-                        .成功 = savedResult.成功,
-                        .汇总值 = If(savedResult.成功, savedResult.汇总值, Double.NaN),
-                        .已处理帧数 = savedResult.已处理帧数,
-                        .错误信息 = savedResult.错误信息,
-                        .每帧数据 = If(savedResult.每帧数据, New List(Of Double)),
-                        .实际模型 = savedResult.实际模型,
-                        .模型说明 = savedResult.模型说明,
-                        .每帧帧号 = If(savedResult.每帧帧号, New List(Of Integer)),
-                        .评测帧率 = savedResult.评测帧率,
-                        .评测起始秒数 = savedResult.评测起始秒数,
-                        .帧间隔 = If(savedResult.帧间隔 > 0,
-                                     savedResult.帧间隔,
-                                     If(metric = 指标类型.VMAF, 获取Vmaf帧间隔(state.SubSample), 1))
-                    }
-
-                    data.指标结果(metric) = result
-                    设置指标文本(item, metric, 获取指标文本(metric, result, "未评测"))
-                Next
-
-                UltraDetailListView1.Items.Add(item)
-            Next
-            刷新列表布局和图表()
-        Catch
-        End Try
     End Sub
 
     Private Async Function 开始评测Async(token As CancellationToken, metrics As List(Of 指标类型), itemsToRun As List(Of UltraDetailListView.ListItem), overwriteDecision As 覆盖已有成绩决策) As Task
         Dim reference = MTB_原视频文件路径.Text.Trim()
-        Dim startTime = MTB_从头开始.Text.Trim()
-        Dim duration = MTB_评测时长.Text.Trim()
         Dim referenceInfo = Await 获取视频流信息Async(reference, token)
         本轮Vmaf模型 = Nothing
         本轮Vmaf说明 = ""
@@ -1217,233 +1244,266 @@ Public Class Form_v6_集成工具_质量评测
         Next
         刷新全部评分颜色()
 
-        Dim 对比视频流 As New Dictionary(Of UltraDetailListView.ListItem, 视频流信息)()
-        Dim 允许奇数边 = False
-        If metrics.Contains(指标类型.VMAF) Then
-            For Each item In itemsToRun
-                token.ThrowIfCancellationRequested()
-                对比视频流(item) = Await 获取视频流信息Async(获取项数据(item).文件路径, token)
-            Next
-            允许奇数边 = 有视频尺寸(referenceInfo) AndAlso
-                对比视频流.Values.All(Function(info) 有视频尺寸(info) AndAlso
-                    referenceInfo.宽度 Mod info.宽度 = 0 AndAlso referenceInfo.高度 Mod info.高度 = 0)
+        Await 评测候选Async(reference, referenceInfo, itemsToRun, metrics, overwriteExisting, token)
+    End Function
+
+#Region "准备评测任务与更新进度"
+
+    Private Function 准备评分项(pair As 候选任务, metric As 指标类型, oddAllowed As Boolean) As 评分项
+        Dim job As New 评分项 With {.文件 = pair, .类型 = metric}
+        Dim result = job.结果
+        Dim primary = If(metric = 指标类型.XPSNR, pair.参考, pair.对比)
+        result.评测帧率 = primary.帧率
+        result.原始首帧号 = If(metric = 指标类型.XPSNR, pair.参考首帧, pair.对比首帧)
+        result.评测起始秒数 = If(primary.仅元数据, pair.起点, primary.相对时间(result.原始首帧号)) / 1000000.0
+        If 抽样项目.Contains(metric) AndAlso Not primary.图片 Then
+            job.上限 = Double.Parse(阈值框(metric).Text, CultureInfo.InvariantCulture)
+            If job.抽样 AndAlso Not pair.同步 Then result.错误信息 = "无法对齐抽样帧，请检查帧率和时间戳，或将 2SE 上限设为 0"
+        End If
+        If metric = 指标类型.VMAF Then
+            job.Pool = 获取下拉框文本(MCB_Pooling, "mean")
+            result.帧间隔 = 获取Vmaf帧间隔(获取下拉框文本(MCB_SubSample, "1"))
+            result.实际模型 = If(本轮Vmaf模型?.IsAuto = False, 本轮Vmaf模型.ModelValue, "")
+            result.模型说明 = 本轮Vmaf说明
+            If 本轮Vmaf错误 <> "" Then
+                result.错误信息 = 本轮Vmaf错误
+            ElseIf Not 有视频尺寸(pair.参考信息) OrElse Not 有视频尺寸(pair.对比信息) Then
+                result.错误信息 = "无法读取原视频或对比视频的尺寸，不能进行 VMAF 对齐"
+            ElseIf Not oddAllowed AndAlso (有奇数边(pair.参考信息) OrElse 有奇数边(pair.对比信息)) Then
+                result.错误信息 = Vmaf奇数边错误
+            ElseIf 本轮Vmaf模型.IsHdr AndAlso (是已探测非Hdr源(pair.参考信息) OrElse 是已探测非Hdr源(pair.对比信息)) Then
+                result.错误信息 = Vmaf非Hdr源错误
+            End If
+        End If
+        Return job
+    End Function
+
+    Private Shared Function 可按帧配对(pair As 候选任务) As Boolean
+        Dim a = pair.参考, b = pair.对比
+        If a.图片 AndAlso b.图片 Then Return True
+        If Not a.可抽样 OrElse Not b.可抽样 OrElse b.下界(pair.终点) - pair.对比首帧 <> pair.帧数 Then Return False
+        Dim tolerance = Math.Min(1500, 250000 / Math.Max(a.帧率, b.帧率))
+        For i = 0 To pair.帧数 - 1
+            If Math.Abs(a.相对时间(i + pair.参考首帧) - b.相对时间(i + pair.对比首帧)) > tolerance Then Return False
+        Next
+        Return True
+    End Function
+
+    ' 时间轴在完成后只读。限制缓存规模，不把逐包索引写进设置文件。
+    Private ReadOnly 时间轴缓存 As New List(Of (轴 As 评测时间轴, 长度 As Long, 修改时间 As DateTime, 探测器 As String))
+
+    Private Async Function 读取时间轴Async(file As String, info As 视频流信息, scan As Boolean, probe As String, token As CancellationToken,
+                                     stage As String, cells As List(Of (项 As UltraDetailListView.ListItem, 指标 As 指标类型))) As Task(Of 评测时间轴)
+        token.ThrowIfCancellationRequested()
+        Dim rate = 解析帧率值(info.帧率)
+        If Not scan Then
+            Return New 评测时间轴(file, rate) With {.可抽样 = False, .时长 = If(info.时长 > 0, info.时长, Long.MaxValue)}
+        End If
+        Dim source As New FileInfo(file)
+        Dim length = source.Length, modified = source.LastWriteTimeUtc
+        Dim index = 时间轴缓存.FindIndex(Function(c) String.Equals(c.轴.路径, file, StringComparison.OrdinalIgnoreCase))
+        If index >= 0 Then
+            Dim cached = 时间轴缓存(index)
+            时间轴缓存.RemoveAt(index)
+            If cached.长度 = length AndAlso cached.修改时间 = modified AndAlso cached.探测器 = probe AndAlso cached.轴.帧率.Equals(rate) Then
+                时间轴缓存.Add(cached)
+                追加评测记录($"复用{stage}时间轴：{file}，{cached.轴.数量} 个视频包")
+                Return cached.轴
+            End If
         End If
 
-        For Each item In itemsToRun
+        Dim active = True, lastText = ""
+        Dim update As Action(Of Long) =
+            Sub(position)
+                If Not active OrElse token.IsCancellationRequested OrElse IsDisposed Then Return
+                Dim text = If(position >= 0 AndAlso length > 0, $"{stage} {Math.Min(99.9, 100.0 * position / length):F1}%", $"扫描{stage}")
+                If text = lastText Then Return
+                lastText = text
+                For Each cell In cells
+                    设置指标文本(cell.项, cell.指标, text)
+                Next
+                刷新列表项显示()
+            End Sub
+        update(-1)
+        Dim timer = Stopwatch.StartNew()
+        Dim axis As 评测时间轴
+        Try
+            axis = Await 评测时间轴.探测Async(file, rate, probe, token, New Progress(Of Long)(update))
+        Finally
+            active = False
+        End Try
+        token.ThrowIfCancellationRequested()
+        追加评测记录($"扫描{stage}时间轴：{file}，{axis.数量} 个视频包，耗时 {timer.Elapsed.TotalSeconds:F1} 秒")
+        source.Refresh()
+        If Not source.Exists OrElse source.Length <> length OrElse source.LastWriteTimeUtc <> modified Then Throw New IOException("扫描期间文件已发生变化，请重新评测")
+        If axis.数量 <= 1000000 Then
+            While 时间轴缓存.Count >= 8 OrElse 时间轴缓存.Sum(Function(c) c.轴.数量) + axis.数量 > 1000000
+                时间轴缓存.RemoveAt(0)
+            End While
+            时间轴缓存.Add((axis, length, modified, probe))
+        End If
+        Return axis
+    End Function
+
+    Private Async Function 探测切点Async(axis As 评测时间轴, offset As Long, stamp As Long, token As CancellationToken) As Task
+        ' 只读切点附近的 GOP，不为自动掐头去尾建立整片索引。
+        Dim time = ((offset + stamp) / 1000000.0).ToString("0.######", CultureInfo.InvariantCulture)
+        Dim result = Await 运行FFprobeAsync($"-v error -select_streams v:0 -read_intervals {time}%+15 -show_entries packet=pts_time,flags -of compact=p=0:nk=1 {引用参数(axis.路径)}", token)
+        If result.ExitCode <> 0 Then Return
+        For Each line In result.Output.Split(ChrW(10))
+            Dim fields = line.Split("|"c)
+            Dim seconds As Double
+            If fields.Length < 2 OrElse Not fields(1).Contains("K"c) OrElse Not Double.TryParse(fields(0), NumberStyles.Float, CultureInfo.InvariantCulture, seconds) Then Continue For
+            axis.添加切点关键帧(CLng(seconds * 1000000) - offset)
+        Next
+    End Function
+
+    Private Async Function 评测候选Async(reference As String, info As 视频流信息, items As List(Of UltraDetailListView.ListItem),
+                                   metrics As List(Of 指标类型), overwrite As Boolean, token As CancellationToken) As Task
+        Dim probe = 获取FFprobe文件名()
+        Dim pending As New List(Of (项 As UltraDetailListView.ListItem, 指标 As 指标类型))
+        For Each item In items
+            Dim data = 获取项数据(item)
+            For Each metric In metrics
+                If overwrite OrElse Not 指标已有成绩(data, metric) Then pending.Add((item, metric))
+            Next
+        Next
+        If pending.Count = 0 Then Return
+        Dim scan = 是图片扩展名(reference) OrElse pending.Any(Function(c) 抽样项目.Contains(c.指标) AndAlso
+            Double.Parse(阈值框(c.指标).Text, CultureInfo.InvariantCulture) > 0)
+        If Not scan Then 追加评测记录("常规连续评测：不扫描逐包索引，码率使用视频流标称值。")
+        Dim src = Await 读取时间轴Async(reference, info, scan, probe, token, "原片", pending)
+        For Each cell In pending
+            设置指标文本(cell.项, cell.指标, "等待")
+        Next
+        Dim pairs As New List(Of 候选任务)
+        Dim 列表项 As New Dictionary(Of 候选任务, UltraDetailListView.ListItem)
+        For Each item In items
             token.ThrowIfCancellationRequested()
             Dim data = 获取项数据(item)
-            data.状态 = "处理中"
-            data.最近错误 = ""
-            刷新列表项显示()
-            Dim distortedInfo As 视频流信息 = Nothing
-            If Not 对比视频流.TryGetValue(item, distortedInfo) Then
-                distortedInfo = Await 获取视频流信息Async(data.文件路径, token)
+            If Not overwrite AndAlso metrics.All(Function(m) 指标已有成绩(data, m)) Then
+                data.状态 = "完成"
+                Continue For
             End If
-
-            For Each metric In metrics
-                token.ThrowIfCancellationRequested()
-                If Not overwriteExisting AndAlso 指标已有成绩(data, metric) Then
-                    恢复指标文本(item, metric)
-                    追加评测记录("")
-                    追加评测记录($"文件：{data.文件路径}")
-                    追加评测记录($"项目：{获取指标名称(metric)}")
-                    追加评测记录("跳过：已有成绩，用户选择不覆盖")
-                    Continue For
-                End If
-
-                设置指标文本(item, metric, "处理中")
+            Try
+                Dim sameFile = String.Equals(Path.GetFullPath(reference), Path.GetFullPath(data.文件路径), StringComparison.OrdinalIgnoreCase)
+                Dim other = If(sameFile, info, Await 获取视频流信息Async(data.文件路径, token))
+                Dim cells = pending.Where(Function(c) c.项 Is item).ToList()
+                If Not scan AndAlso 是图片扩展名(data.文件路径) Then Throw New InvalidDataException("图片与视频不能共用评测区间")
+                Dim dst = If(sameFile, src, Await 读取时间轴Async(data.文件路径, other, scan, probe, token, "对比", cells))
+                For Each cell In cells
+                    设置指标文本(item, cell.指标, "已就绪")
+                Next
                 刷新列表项显示()
-                Dim result As New 指标结果数据()
-                data.指标结果(metric) = result
-                刷新图表()
-                Await 运行单项指标Async(reference, data.文件路径, metric, startTime, duration, referenceInfo, distortedInfo, token, item, result, 允许奇数边)
-                If Not result.成功 Then data.最近错误 = result.错误信息
-                设置指标文本(item, metric, 获取指标文本(metric, result, "失败"))
-                刷新评分颜色(metric)
-                调整列宽()
-                刷新图表()
+                If src.图片 <> dst.图片 Then Throw New InvalidDataException("图片与视频不能共用评测区间")
+                Dim pair As New 候选任务 With {.参考 = src, .对比 = dst, .参考信息 = info, .对比信息 = other}
+                pairs.Add(pair)
+                列表项.Add(pair, item)
+            Catch ex As Exception When Not TypeOf ex Is OperationCanceledException
+                标记文件失败(item, metrics, overwrite, ex.Message)
+            End Try
+        Next
+        If pairs.Count = 0 Then Return
+        Dim oddAllowed = 有视频尺寸(info) AndAlso pairs.All(Function(p) 有视频尺寸(p.对比信息) AndAlso
+            info.宽度 Mod p.对比信息.宽度 = 0 AndAlso info.高度 Mod p.对比信息.高度 = 0)
+        Dim first As Long? = Nothing, last As Long? = Nothing
+        If MTB_片头时间戳.Text.Trim() <> "" Then first = CLng(Decimal.Ceiling(解析秒数(MTB_片头时间戳.Text) * 1000000D))
+        If MTB_片尾时间戳.Text.Trim() <> "" Then last = CLng(Decimal.Ceiling(解析秒数(MTB_片尾时间戳.Text) * 1000000D))
+        Dim axes = pairs.Select(Function(p) p.对比).Prepend(src).Distinct().ToArray()
+        Dim autoTrim = MCB_掐头去尾.Checked AndAlso src.时长 <> Long.MaxValue AndAlso src.时长 >= 1800000000L
+        If Not scan AndAlso autoTrim Then
+            For Each axis In axes
+                Dim offset = If(axis Is src, info.开头, pairs.First(Function(p) p.对比 Is axis).对比信息.开头)
+                If Not first.HasValue Then Await 探测切点Async(axis, offset, 300000000L, token)
+                If Not last.HasValue Then Await 探测切点Async(axis, offset, src.时长 - 300000000L, token)
             Next
-
-            For Each metric In 全部指标
-                If metrics.Contains(metric) Then Continue For
-                Dim retained As 指标结果数据 = Nothing
-                If data.指标结果.TryGetValue(metric, retained) AndAlso retained.成功 Then
-                    设置指标文本(item, metric, 格式化分数(retained.汇总值, metric))
-                ElseIf Not data.指标结果.ContainsKey(metric) Then
-                    设置指标文本(item, metric, "未评测")
-                End If
+        End If
+        Dim bounds = 评测时间轴.公共区间(axes, first, last, autoTrim)
+        Dim start = If(scan, src.下界(bounds.StartUs), src.估算帧号(bounds.StartUs))
+        Dim count = If(scan, src.下界(bounds.EndUs) - start, Math.Max(0, src.估算帧号(bounds.EndUs) - start))
+        Dim trim = MCB_去极值.Checked AndAlso Not src.图片 AndAlso src.时长 <> Long.MaxValue AndAlso src.时长 >= 600000000L
+        Dim seed = Random.Shared.Next()
+        Dim plan As 分层帧表 = Nothing
+        Dim goal = If(抽样项目.Contains(指标类型.VMAF), Double.Parse(阈值框(指标类型.VMAF).Text, CultureInfo.InvariantCulture), 0.1)
+        Dim endText = If(bounds.EndUs = Long.MaxValue, "EOF", (bounds.EndUs / 1000000.0).ToString(CultureInfo.InvariantCulture))
+        追加评测记录($"有效区间 [{bounds.StartUs / 1000000.0}, {endText}) 秒，剔除极值：{If(trim, "是", "否")}")
+        If scan Then 追加评测记录($"{count} 帧，随机种子={seed}")
+        For Each pair In pairs
+            Dim item = 列表项(pair), data = 获取项数据(item)
+            pair.参考首帧 = start
+            pair.起点 = bounds.StartUs
+            pair.对比首帧 = If(scan, pair.对比.下界(bounds.StartUs), pair.对比.估算帧号(bounds.StartUs))
+            pair.帧数 = count
+            pair.终点 = bounds.EndUs
+            pair.截尾 = trim
+            pair.同步 = scan AndAlso 可按帧配对(pair)
+            data.状态 = "处理中"
+            data.体积或码率 = If(src.图片, 大小文本(New FileInfo(data.文件路径).Length, True), 大小文本(If(scan, pair.对比.码率(bounds.StartUs, bounds.EndUs), pair.对比信息.码率), False))
+            item.SubItems(码率列).Text = data.体积或码率
+            For Each metric In metrics
+                If Not overwrite AndAlso 指标已有成绩(data, metric) Then Continue For
+                Dim job = 准备评分项(pair, metric, oddAllowed)
+                If job.抽样 AndAlso job.待处理 AndAlso plan Is Nothing Then plan = New 分层帧表(count, src.帧率, If(goal > 0, goal, 0.1), seed)
+                pair.分层 = plan
+                pair.项目.Add(job)
+                data.指标结果(metric) = job.结果
+                反映进度(item, job)
             Next
-            data.状态 = If(data.指标结果.Values.Any(Function(x) x.成功), "完成", "失败")
-            刷新列表项显示()
+        Next
+        调整列宽()
+        刷新列表项显示()
+        Dim lastRefresh As Long = 0
+        Dim progress As New Progress(Of 评分项)(Sub(job)
+                                                 If IsDisposed OrElse token.IsCancellationRequested OrElse 取消令牌源 Is Nothing OrElse 取消令牌源.Token <> token Then Return
+                                                 反映进度(列表项(job.文件), job)
+                                                 If job.结果.成功 Then 安排同步评测设置()
+                                                 If Environment.TickCount64 - lastRefresh < 150 Then Return
+                                                 lastRefresh = Environment.TickCount64
+                                                 刷新列表项显示()
+                                                 请求动态图表刷新()
+                                             End Sub)
+        Dim exe = 获取FFmpeg文件名()
+        Dim fullPath = 解析可执行文件实际路径(exe)
+        Dim engine As New 画质评测引擎(If(fullPath = "", exe, fullPath), 本轮Vmaf模型, AddressOf 追加评测记录, progress)
+        Try
+            Await Task.Run(Function() engine.调度Async(pairs, token), token)
+        Finally
+            For Each job In pairs.SelectMany(Function(pair) pair.项目)
+                job.结果.预览帧 = Nothing
+            Next
+        End Try
+        For Each pair In pairs
+            Dim item = 列表项(pair), data = 获取项数据(item)
+            For Each job In pair.项目
+                反映进度(item, job)
+            Next
+            data.状态 = If(pair.项目.All(Function(j) j.结果.成功), "完成", If(pair.项目.Any(Function(j) j.结果.成功), "部分失败", "失败"))
         Next
         刷新全部评分颜色()
     End Function
 
-    Private Async Function 运行单项指标Async(reference As String, distorted As String, metric As 指标类型, startTime As String, duration As String, referenceInfo As 视频流信息, distortedInfo As 视频流信息, token As CancellationToken, item As UltraDetailListView.ListItem, result As 指标结果数据, 允许奇数边 As Boolean) As Task(Of 指标结果数据)
-        追加评测记录("")
-        追加评测记录($"文件：{distorted}")
-        追加评测记录($"项目：{获取指标名称(metric)}")
-        Try
-            token.ThrowIfCancellationRequested()
-            Dim primaryInfo = If(metric = 指标类型.XPSNR, referenceInfo, distortedInfo)
-            result.评测帧率 = 解析帧率值(获取FFMetrics帧率参数(primaryInfo))
-            result.评测起始秒数 = 获取评测起始秒数(startTime, result.评测帧率)
-            result.帧间隔 = If(metric = 指标类型.VMAF, 获取Vmaf帧间隔(获取下拉框文本(MCB_SubSample, "0")), 1)
-            If metric = 指标类型.VMAF Then
-                result.实际模型 = If(本轮Vmaf模型?.IsAuto = False, 本轮Vmaf模型.ModelValue, "")
-                result.模型说明 = 本轮Vmaf说明
-                If Not 有视频尺寸(referenceInfo) OrElse Not 有视频尺寸(distortedInfo) Then
-                    result.错误信息 = "无法读取原视频或对比视频的尺寸，不能进行 VMAF 对齐"
-                ElseIf Not 允许奇数边 AndAlso (有奇数边(referenceInfo) OrElse 有奇数边(distortedInfo)) Then
-                    result.错误信息 = Vmaf奇数边错误
-                Else
-                    result.错误信息 = If(本轮Vmaf模型?.IsHdr = True AndAlso
-                                         (是已探测非Hdr源(referenceInfo) OrElse 是已探测非Hdr源(distortedInfo)),
-                                         Vmaf非Hdr源错误, 本轮Vmaf错误)
-                End If
-                If result.错误信息 <> "" Then
-                    追加评测记录($"本项结果：{格式化指标记录(metric, result, "失败")}")
-                    Return result
-                End If
-            End If
-
-            Dim vmafPool = If(metric = 指标类型.VMAF, 获取下拉框文本(MCB_Pooling, "mean"), "")
-            For Each 优先硬解 In {True, False}
-                token.ThrowIfCancellationRequested()
-                Dim tempPath = Path.Combine(Path.GetTempPath(), $"3fui_quality_{Guid.NewGuid():N}_{metric.ToString().ToLowerInvariant()}.log")
-                Try
-                    Dim arguments = 构建指标命令(reference, distorted, metric, startTime, duration, tempPath, referenceInfo, distortedInfo, 优先硬解)
-                    If startTime = "" AndAlso duration = "" Then
-                        追加评测记录($"命令行：{获取FFmpeg文件名()} {arguments}")
-                    End If
-                    追加评测记录("FFmpeg 输出：")
-                    Dim processResult = Await 运行指标进程Async(arguments, tempPath, metric, item, result, token)
-                    token.ThrowIfCancellationRequested()
-                    If processResult.ExitCode <> 0 Then
-                        If 优先硬解 Then
-                            追加评测记录("优先硬解的尝试失败，使用软件解码重试本项")
-                            SyncLock result.数据锁
-                                result.每帧数据.Clear()
-                                result.每帧帧号.Clear()
-                                result.已处理帧数 = 0
-                            End SyncLock
-                            Continue For
-                        End If
-                        result.错误信息 = 提取错误信息(processResult.Output)
-                    Else
-                        Dim parsed = 解析指标结果(metric, tempPath, processResult.Output, vmafPool, result.帧间隔)
-                        If Not parsed.成功 AndAlso String.IsNullOrWhiteSpace(parsed.错误信息) Then parsed.错误信息 = "未能解析评测结果"
-                        覆盖指标结果(result, parsed)
-                    End If
-                    Exit For
-                Finally
-                    Try
-                        File.Delete(tempPath)
-                    Catch
-                    End Try
-                End Try
-            Next
-            追加评测记录($"本项结果：{格式化指标记录(metric, result, "失败")}")
-        Catch ex As OperationCanceledException When token.IsCancellationRequested
-            result.错误信息 = "已取消"
-            追加评测记录("本项结果：已取消")
-            Throw
-        Catch ex As Exception
-            result.错误信息 = ex.Message
-            追加评测记录($"本项结果：失败，{ex.Message}")
-        End Try
-        Return result
-    End Function
-
-    Private Async Function 运行指标进程Async(arguments As String, tempPath As String, metric As 指标类型, item As UltraDetailListView.ListItem, result As 指标结果数据, token As CancellationToken) As Task(Of 进程运行结果)
-        Using pollCts = If(metric = 指标类型.VMAF, Nothing, CancellationTokenSource.CreateLinkedTokenSource(token))
-            Dim pollTask = If(pollCts Is Nothing, Task.CompletedTask, 轮询Stats文件Async(tempPath, metric, item, result, pollCts.Token))
-            Dim processTask = 运行FFmpegAsync(arguments, token,
-                Sub(line)
-                    追加FFmpeg输出记录(line)
-                    处理FFmpeg实时输出(line, metric, item, result)
-                End Sub)
-            ' 即使进程失败或取消，也要等统计轮询停止后才清理文件或开始下一次。
-            Await Task.WhenAny(processTask)
-            pollCts?.Cancel()
-            Try
-                Await pollTask
-            Catch ex As OperationCanceledException
-            End Try
-            Return Await processTask
-        End Using
-    End Function
-
-    Private Sub 覆盖指标结果(target As 指标结果数据, source As 指标结果数据)
-        If target Is Nothing OrElse source Is Nothing Then Exit Sub
-        SyncLock target.数据锁
-            target.成功 = source.成功
-            target.汇总值 = source.汇总值
-            target.每帧数据 = New List(Of Double)(source.每帧数据)
-            target.每帧帧号 = New List(Of Integer)(source.每帧帧号)
-            Dim lastFrameCount = If(target.每帧帧号.Count = 0, target.每帧数据.Count, target.每帧帧号.Max() + 1)
-            target.已处理帧数 = Math.Max(target.已处理帧数, Math.Max(source.已处理帧数, lastFrameCount))
-            target.错误信息 = source.错误信息
-        End SyncLock
+    Private Sub 标记文件失败(item As UltraDetailListView.ListItem, metrics As List(Of 指标类型), overwrite As Boolean, message As String)
+        Dim data = 获取项数据(item)
+        data.状态 = "失败"
+        data.最近错误 = message
+        For Each metric In metrics
+            If Not overwrite AndAlso 指标已有成绩(data, metric) Then Continue For
+            data.指标结果(metric) = New 指标结果数据 With {.错误信息 = message}
+            设置指标文本(item, metric, "失败")
+        Next
+        追加评测记录($"{data.文件路径}：{message}")
     End Sub
 
-    Private Async Function 轮询Stats文件Async(statsPath As String, metric As 指标类型, item As UltraDetailListView.ListItem, result As 指标结果数据, token As CancellationToken) As Task
-        Do While Not token.IsCancellationRequested
-            Try
-                If File.Exists(statsPath) Then
-                    Dim parsed = 解析运行中Stats(metric, statsPath)
-                    If parsed.每帧数据.Count > 0 Then
-                        SyncLock result.数据锁
-                            result.每帧数据 = New List(Of Double)(parsed.每帧数据)
-                            result.每帧帧号 = New List(Of Integer)(parsed.每帧帧号)
-                            result.已处理帧数 = Math.Max(result.已处理帧数, result.每帧数据.Count)
-                        End SyncLock
-                        更新运行中显示(item, metric, result)
-                    End If
-                End If
-            Catch
-            End Try
-            Await Task.Delay(500, token)
-        Loop
-    End Function
-
-    Private Function 解析运行中Stats(metric As 指标类型, path As String) As 指标结果数据
-        Select Case metric
-            Case 指标类型.PSNR
-                Return 解析键值Stats(指标类型.PSNR, path, "", "psnr_avg", "average:")
-            Case 指标类型.SSIM
-                Return 解析键值Stats(指标类型.SSIM, path, "", "All", "All:")
-            Case 指标类型.XPSNR
-                Return 解析XpsnrStats(path, "")
-            Case Else
-                Return New 指标结果数据()
-        End Select
-    End Function
-
-    Private Sub 处理FFmpeg实时输出(line As String, metric As 指标类型, item As UltraDetailListView.ListItem, result As 指标结果数据)
-        If String.IsNullOrWhiteSpace(line) Then Exit Sub
-        Dim frame = 提取进度帧数(line)
-        If frame <= 0 Then Exit Sub
-        SyncLock result.数据锁
-            If frame > result.已处理帧数 Then result.已处理帧数 = frame
-        End SyncLock
-        更新运行中显示(item, metric, result)
+    Private Sub 反映进度(item As UltraDetailListView.ListItem, job As 评分项)
+        If Not job.待处理 Then
+            If Not job.结果.成功 Then 获取项数据(item).最近错误 = job.结果.错误信息
+            设置指标文本(item, job.类型, 获取指标文本(job.类型, job.结果, "失败"))
+        Else
+            设置指标文本(item, job.类型, If(job.进度帧数 > 0, $"帧 {job.进度帧数}", "处理中"))
+        End If
     End Sub
 
-    Private Sub 更新运行中显示(item As UltraDetailListView.ListItem, metric As 指标类型, result As 指标结果数据)
-        Dim frameCount As Integer
-        SyncLock result.数据锁
-            frameCount = Math.Max(result.已处理帧数, result.每帧数据.Count)
-        End SyncLock
-
-        界面线程执行(Sub()
-                   If item IsNot Nothing AndAlso UltraDetailListView1.Items.Contains(item) Then
-                       设置指标文本(item, metric, $"帧 {frameCount}")
-                       刷新列表项显示()
-                   End If
-                   请求动态图表刷新()
-               End Sub)
-    End Sub
+#End Region
 
     Private Sub 请求动态图表刷新()
         Dim nowTicks = Environment.TickCount64
@@ -1452,116 +1512,23 @@ Public Class Form_v6_集成工具_质量评测
         刷新图表()
     End Sub
 
-    Private Shared Function 提取进度帧数(line As String) As Integer
-        Dim m = Regex.Match(line, "^\s*frame\s*=\s*(?<value>\d+)", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
-        If Not m.Success Then Return 0
-        Dim value As Integer
-        If Integer.TryParse(m.Groups("value").Value, NumberStyles.Integer, CultureInfo.InvariantCulture, value) Then Return value
-        Return 0
-    End Function
-
-    Private Function 构建指标命令(reference As String, distorted As String, metric As 指标类型, startTime As String, duration As String, tempPath As String, referenceInfo As 视频流信息, distortedInfo As 视频流信息, 优先硬解 As Boolean) As String
-        Dim distortedFrameRate = 获取FFMetrics帧率参数(distortedInfo)
-        Dim referenceFrameRate = 获取FFMetrics帧率参数(referenceInfo)
-        Dim durationFrameRate = If(String.IsNullOrWhiteSpace(distortedFrameRate), referenceFrameRate, distortedFrameRate)
-        Dim 使用VmafCuda = metric = 指标类型.VMAF AndAlso 本轮Vmaf模型 IsNot Nothing AndAlso 本轮Vmaf模型.UseCuda
-        Dim startPts = CLng(Decimal.Ceiling(解析秒数(startTime) * 1000000D))
-        Dim seekTime = If(startPts > 0, (CDec(startPts) / 1000000D).ToString("0.######", CultureInfo.InvariantCulture), "")
-        Dim arg As New StringBuilder("-hide_banner -nostdin -probesize 50M ")
-        If seekTime <> "" Then arg.Append("-copyts -start_at_zero ")
-        If 使用VmafCuda Then arg.Append("-init_hw_device cuda=vmaf:0 -filter_hw_device vmaf ")
-        追加FFMetrics输入参数(arg, distorted, distortedFrameRate, seekTime, 优先硬解)
-        追加FFMetrics输入参数(arg, reference, referenceFrameRate, seekTime, 优先硬解)
-
-        Dim frameLimit = 获取FFMetrics帧数限制(duration, durationFrameRate)
-        If frameLimit > 0 Then arg.Append("-frames:v ").Append(frameLimit.ToString(CultureInfo.InvariantCulture)).Append(" "c)
-
-        Dim filter As String
-        Dim finalPixelFormat = If(使用VmafCuda,
-                                  获取VmafCuda像素格式(referenceInfo, distortedInfo),
-                                  获取指标像素格式(referenceInfo, distortedInfo))
-        Dim model = If(metric = 指标类型.VMAF, 本轮Vmaf模型.ModelValue, "")
-        Dim scaleDistorted As String
-        Dim scaleReference As String
-        If metric = 指标类型.VMAF Then
-            Dim preprocessing = 构建Vmaf预处理滤镜(referenceInfo, distortedInfo, finalPixelFormat, 使用VmafCuda)
-            scaleDistorted = preprocessing.Distorted
-            scaleReference = preprocessing.Reference
-            If 本轮Vmaf模型.IsHdr Then
-                scaleDistorted &= 构建Hdr色彩标记(distortedInfo)
-                scaleReference &= 构建Hdr色彩标记(referenceInfo)
-            End If
-            If 使用VmafCuda Then
-                scaleDistorted &= ",hwupload"
-                scaleReference &= ",hwupload"
-            End If
-        Else
-            scaleDistorted = 构建视频预处理滤镜(distortedInfo, referenceInfo.宽度, referenceInfo.高度, finalPixelFormat)
-            scaleReference = 构建像素格式滤镜(finalPixelFormat)
-        End If
-        ' 在原始相对 PTS 上裁掉关键帧预滚，首帧可以恰好等于所选时间。
-        Dim trim = If(startPts > 0, $"trim=start_pts={startPts.ToString(CultureInfo.InvariantCulture)},", "")
-        Dim dist = $"[0:v]settb=AVTB,{trim}setpts=PTS-STARTPTS{scaleDistorted}[dist];"
-        Dim ref = $"[1:v]settb=AVTB,{trim}setpts=PTS-STARTPTS{scaleReference}[ref];"
-        Select Case metric
-            Case 指标类型.PSNR
-                filter = $"{dist}{ref}[dist][ref]psnr=eof_action=endall:stats_file={引用过滤器参数(tempPath)}"
-            Case 指标类型.SSIM
-                filter = $"{dist}{ref}[dist][ref]ssim=eof_action=endall:stats_file={引用过滤器参数(tempPath)}"
-            Case 指标类型.XPSNR
-                filter = $"{dist}{ref}[ref][dist]xpsnr=eof_action=endall:stats_file={引用过滤器参数(tempPath)}"
-            Case 指标类型.VMAF
-                Dim pool = 获取下拉框文本(MCB_Pooling, "mean")
-                Dim subsample = 获取下拉框文本(MCB_SubSample, "0")
-                ' libvmaf_cuda currently crashes when n_threads is greater than zero.
-                Dim threads = If(使用VmafCuda, 0, Math.Max(1, Environment.ProcessorCount - 1))
-                Dim subsampleOption = 构建Vmaf子采样参数(subsample)
-                Dim modelOption = 构建Vmaf模型参数(model)
-                Dim modelArgument = If(modelOption = "", "", $":model={转义过滤器值(modelOption)}")
-                Dim vmafFilter = If(使用VmafCuda, "libvmaf_cuda", "libvmaf")
-                filter = $"{dist}{ref}[dist][ref]{vmafFilter}=eof_action=endall:ts_sync_mode=nearest:log_fmt=json:log_path={引用过滤器参数(tempPath)}:n_threads={threads.ToString(CultureInfo.InvariantCulture)}{subsampleOption}:pool={转义过滤器值(pool)}{modelArgument}"
-            Case Else
-                Throw New InvalidOperationException("未知评测项目")
-        End Select
-
-        arg.Append("-lavfi ").Append(引用参数(filter)).Append(" -f null -")
-        Return arg.ToString()
-    End Function
-
-    Private Shared Sub 追加FFMetrics输入参数(arg As StringBuilder, file As String, inputFrameRate As String, seekTime As String, 优先硬解 As Boolean)
-        arg.Append(If(优先硬解, "-hwaccel auto ", "-hwaccel none "))
-        If seekTime <> "" Then
-            arg.Append("-ss ").Append(seekTime).Append(" -noaccurate_seek ")
-        ElseIf Not String.IsNullOrWhiteSpace(inputFrameRate) Then
-            arg.Append("-r ").Append(引用参数(inputFrameRate.Trim())).Append(" "c)
-        End If
-        arg.Append("-i ").Append(引用参数(file)).Append(" "c)
-    End Sub
-
-    Private Shared Function 构建Vmaf子采样参数(subsample As String) As String
-        Dim value As Integer
-        If Not Integer.TryParse(If(subsample, "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, value) OrElse value <= 0 Then Return ""
-        Return $":n_subsample={value.ToString(CultureInfo.InvariantCulture)}"
-    End Function
-
     Private Shared Function 获取Vmaf帧间隔(subsample As String) As Integer
         Dim value As Integer
         If Integer.TryParse(If(subsample, "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, value) AndAlso value > 0 Then Return value
         Return 1
     End Function
 
-    Private Shared Function 构建Vmaf模型参数(model As String) As String
-        Dim value = If(model, "").Trim()
-        If value = "" Then Return ""
-        If value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) Then Return "path=" & value
-        Return "version=" & value
+    Private Shared Function 读取探测数值(obj As JsonElement, key As String) As Double
+        Dim field As JsonElement, value As Double
+        If obj.TryGetProperty(key, field) AndAlso Double.TryParse(field.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, value) AndAlso Double.IsFinite(value) Then Return value
+        Return 0
     End Function
 
     Private Async Function 获取视频流信息Async(file As String, token As CancellationToken) As Task(Of 视频流信息)
         Dim result As New 视频流信息()
         If String.IsNullOrWhiteSpace(file) Then Return result
         Try
-            Dim args = $"-v error -select_streams v:0 -show_entries stream=width,height,pix_fmt,avg_frame_rate,r_frame_rate,color_range,color_space,color_primaries,color_transfer,chroma_location -of json {引用参数(file)}"
+            Dim args = $"-v error -select_streams v:0 -show_entries stream=width,height,pix_fmt,avg_frame_rate,r_frame_rate,color_range,color_space,color_primaries,color_transfer,chroma_location,duration,start_time,bit_rate:stream_tags=BPS,BPS-eng:format=duration -of json {引用参数(file)}"
             Dim probeResult = Await 运行FFprobeAsync(args, token)
             If probeResult.ExitCode <> 0 OrElse String.IsNullOrWhiteSpace(probeResult.Output) Then Return result
 
@@ -1570,6 +1537,14 @@ Public Class Form_v6_集成工具_质量评测
                 If Not doc.RootElement.TryGetProperty("streams", streams) OrElse streams.ValueKind <> JsonValueKind.Array OrElse streams.GetArrayLength() = 0 Then Return result
 
                 Dim stream = streams.EnumerateArray().First()
+                Dim seconds = 读取探测数值(stream, "duration")
+                Dim container, tags As JsonElement
+                If seconds <= 0 AndAlso doc.RootElement.TryGetProperty("format", container) Then seconds = 读取探测数值(container, "duration")
+                If seconds > 0 Then result.时长 = CLng(seconds * 1000000)
+                result.开头 = CLng(读取探测数值(stream, "start_time") * 1000000)
+                result.码率 = 读取探测数值(stream, "bit_rate")
+                If result.码率 <= 0 AndAlso stream.TryGetProperty("tags", tags) Then result.码率 = Math.Max(读取探测数值(tags, "BPS"), 读取探测数值(tags, "BPS-eng"))
+                If result.码率 <= 0 Then result.码率 = Double.NaN
                 Dim width As JsonElement
                 If stream.TryGetProperty("width", width) AndAlso width.ValueKind = JsonValueKind.Number Then width.TryGetInt32(result.宽度)
                 Dim height As JsonElement
@@ -1611,18 +1586,15 @@ Public Class Form_v6_集成工具_质量评测
             process.StartInfo.StandardErrorEncoding = Encoding.UTF8
             process.StartInfo.CreateNoWindow = True
 
-            Using registration = token.Register(Sub()
-                                                    Try
-                                                        If Not process.HasExited Then process.Kill()
-                                                    Catch
-                                                    End Try
-                                                End Sub)
-                process.Start()
-                Dim stdoutTask = process.StandardOutput.ReadToEndAsync(token)
-                Dim stderrTask = process.StandardError.ReadToEndAsync(token)
-                Await process.WaitForExitAsync(token)
-                Dim stdout = Await stdoutTask
-                Dim stderr = Await stderrTask
+            token.ThrowIfCancellationRequested()
+            process.Start()
+            Using registration = token.Register(Sub() 终止工作进程(process))
+                Dim stdoutTask = process.StandardOutput.ReadToEndAsync()
+                Dim stderrTask = process.StandardError.ReadToEndAsync()
+                Await process.WaitForExitAsync().ConfigureAwait(False)
+                Dim stdout = Await stdoutTask.ConfigureAwait(False)
+                Dim stderr = Await stderrTask.ConfigureAwait(False)
+                token.ThrowIfCancellationRequested()
                 Return New 进程运行结果 With {.ExitCode = process.ExitCode, .Output = stdout & vbCrLf & stderr}
             End Using
         End Using
@@ -1656,51 +1628,6 @@ Public Class Form_v6_集成工具_质量评测
         Next
 
         Return ""
-    End Function
-
-    Private Shared Function 获取指标像素格式(referenceInfo As 视频流信息, distortedInfo As 视频流信息) As String
-        Dim referenceFormat = 清理像素格式(If(referenceInfo?.像素格式, ""))
-        Dim distortedFormat = 清理像素格式(If(distortedInfo?.像素格式, ""))
-
-        ' 无需转换时不插入 format 滤镜，保留 FFMetrics 在同格式素材上的原始计分结果。
-        If referenceFormat <> "" AndAlso String.Equals(referenceFormat, distortedFormat, StringComparison.OrdinalIgnoreCase) Then Return ""
-        Return 统一评测像素格式
-    End Function
-
-    Private Shared Function 获取VmafCuda像素格式(referenceInfo As 视频流信息, distortedInfo As 视频流信息) As String
-        Dim formats = {清理像素格式(If(referenceInfo?.像素格式, "")), 清理像素格式(If(distortedInfo?.像素格式, ""))}
-        For Each pixelFormatValue In formats
-            If pixelFormatValue.Contains("10", StringComparison.OrdinalIgnoreCase) OrElse
-               pixelFormatValue.Contains("12", StringComparison.OrdinalIgnoreCase) OrElse
-               pixelFormatValue.Contains("16", StringComparison.OrdinalIgnoreCase) OrElse
-               pixelFormatValue.Contains("p010", StringComparison.OrdinalIgnoreCase) OrElse
-               pixelFormatValue.Contains("p016", StringComparison.OrdinalIgnoreCase) Then
-                Return "yuv444p16le"
-            End If
-        Next
-
-        ' libvmaf_cuda 只接受 yuv420p 或 yuv444p16 的 CUDA 帧。
-        Return "yuv420p"
-    End Function
-
-    Private Shared Function 获取FFMetrics帧率参数(info As 视频流信息) As String
-        Dim rate = 解析帧率值(If(info?.帧率, ""))
-        If rate <= 0 Then Return ""
-        Return rate.ToString("0.##", CultureInfo.InvariantCulture)
-    End Function
-
-    Private Shared Function 获取FFMetrics帧数限制(duration As String, frameRateText As String) As Integer
-        Dim seconds = 解析秒数(duration)
-        Dim frameRate = 解析帧率值(frameRateText)
-        If seconds <= 0 OrElse frameRate <= 0 Then Return 0
-        Return Math.Max(1, CInt(Math.Ceiling(seconds * frameRate)))
-    End Function
-
-    Private Shared Function 获取评测起始秒数(startTime As String, frameRate As Double) As Double
-        Dim seconds = 解析秒数(startTime)
-        If Not Double.IsFinite(frameRate) OrElse frameRate <= 0 Then Return seconds
-        ' trim 保留时间戳不小于开始时间的首帧；开始时间落在两帧之间时向后一帧对齐。
-        Return Math.Ceiling(seconds * frameRate - 0.000000001) / frameRate
     End Function
 
     Private Shared Function 解析秒数(value As String) As Decimal
@@ -1743,13 +1670,6 @@ Public Class Form_v6_集成工具_质量评测
         Return 0
     End Function
 
-    Private Shared Function 清理像素格式(value As String) As String
-        Dim text = If(value, "").Trim()
-        If text = "" OrElse text.Equals("unknown", StringComparison.OrdinalIgnoreCase) Then Return ""
-        If Not Regex.IsMatch(text, "^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant) Then Return ""
-        Return text
-    End Function
-
     Private Shared Function 清理帧率(value As String) As String
         Dim text = If(value, "").Trim()
         If text = "" OrElse text = "0/0" OrElse text = "N/A" Then Return ""
@@ -1763,57 +1683,6 @@ Public Class Form_v6_集成工具_质量评测
         If text = "" OrElse text = "unknown" OrElse text = "unspecified" OrElse text = "reserved" Then Return ""
         If Not Regex.IsMatch(text, "^[a-z0-9_\-]+$", RegexOptions.CultureInvariant) Then Return ""
         Return text
-    End Function
-
-    Private Shared Function 构建Vmaf预处理滤镜(referenceInfo As 视频流信息, distortedInfo As 视频流信息, pixelFormat As String, 使用Cuda As Boolean) As (Distorted As String, Reference As String)
-        Dim distortedWidth = distortedInfo.宽度
-        Dim distortedHeight = distortedInfo.高度
-        If distortedWidth <> referenceInfo.宽度 AndAlso distortedHeight <> referenceInfo.高度 Then
-            distortedHeight = Math.Max(1, CInt(Math.Round(CDbl(distortedHeight) * referenceInfo.宽度 / distortedWidth, MidpointRounding.AwayFromZero)))
-            distortedWidth = referenceInfo.宽度
-        End If
-
-        Dim width = Math.Max(referenceInfo.宽度, distortedWidth)
-        Dim height = Math.Max(referenceInfo.高度, distortedHeight)
-        ' 奇数尺寸或奇数补边偏移不能让 4:2:0 的色度对齐改写位置或画布。
-        If 有奇数边(referenceInfo) OrElse distortedWidth Mod 2 <> 0 OrElse distortedHeight Mod 2 <> 0 OrElse
-            Math.Abs(referenceInfo.宽度 - distortedWidth) Mod 4 <> 0 OrElse Math.Abs(referenceInfo.高度 - distortedHeight) Mod 4 <> 0 Then
-            Dim depthMatch = Regex.Match(If(pixelFormat = "", referenceInfo.像素格式, pixelFormat), "(?:p|gray)(9|10|12|14|16)(?:le|be)$", RegexOptions.CultureInvariant)
-            Dim depth As Integer
-            Integer.TryParse(depthMatch.Groups(1).Value, depth)
-            pixelFormat = If(使用Cuda OrElse depth > 12, "yuv444p16le", If(depth > 10, "yuv444p12le", If(depth > 8, "yuv444p10le", "yuv444p")))
-        End If
-
-        Dim distorted = 构建视频预处理滤镜(distortedInfo, distortedWidth, distortedHeight, pixelFormat) & 构建补边滤镜(distortedWidth, distortedHeight, width, height)
-        Dim reference = 构建像素格式滤镜(pixelFormat) & 构建补边滤镜(referenceInfo.宽度, referenceInfo.高度, width, height)
-        Return (distorted, reference)
-    End Function
-
-    Private Shared Function 构建补边滤镜(sourceWidth As Integer, sourceHeight As Integer, width As Integer, height As Integer) As String
-        If sourceWidth = width AndAlso sourceHeight = height Then Return ""
-        Return $",pad={width}:{height}:{(width - sourceWidth) \ 2}:{(height - sourceHeight) \ 2}:color=black"
-    End Function
-
-    Private Shared Function 构建视频预处理滤镜(sourceInfo As 视频流信息, targetWidth As Integer, targetHeight As Integer, pixelFormat As String) As String
-        Dim hasScale = targetWidth > 0 AndAlso targetHeight > 0 AndAlso
-                       (sourceInfo Is Nothing OrElse sourceInfo.宽度 <> targetWidth OrElse sourceInfo.高度 <> targetHeight)
-        Return If(hasScale, $",scale={targetWidth}:{targetHeight}:flags=bicubic", "") & 构建像素格式滤镜(pixelFormat)
-    End Function
-
-    Private Shared Function 构建Hdr色彩标记(info As 视频流信息) As String
-        If info Is Nothing OrElse String.IsNullOrWhiteSpace(info.色彩范围) OrElse
-           String.IsNullOrWhiteSpace(info.色彩原色) OrElse String.IsNullOrWhiteSpace(info.色彩传递) OrElse
-           String.IsNullOrWhiteSpace(info.色彩矩阵) Then
-            Throw New InvalidOperationException("HDR VMAF 需要两路视频完整的色彩范围、原色、传递函数和矩阵信息；当前输入缺少标记，不能猜测。请检查源文件和 FFmpeg/libvmaf 的 HDR 支持。")
-        End If
-        Dim range = If(info.色彩范围 = "pc", "full", If(info.色彩范围 = "tv", "limited", info.色彩范围))
-        Return $",setparams=range={range}:color_primaries={info.色彩原色}:color_trc={info.色彩传递}:colorspace={info.色彩矩阵}"
-    End Function
-
-    Private Shared Function 构建像素格式滤镜(pixelFormat As String) As String
-        Dim text = 清理像素格式(pixelFormat)
-        If text = "" Then Return ""
-        Return $",format={text}"
     End Function
 
     Private Function 获取下拉框文本(combo As ModernComboBox, fallback As String) As String
@@ -1848,318 +1717,19 @@ Public Class Form_v6_集成工具_质量评测
         Return ""
     End Function
 
-    Private Async Function 运行FFmpegAsync(arguments As String, token As CancellationToken, onLine As Action(Of String)) As Task(Of 进程运行结果)
-        Dim tcs As New TaskCompletionSource(Of Integer)(TaskCreationOptions.RunContinuationsAsynchronously)
-        Dim stdoutClosed As New TaskCompletionSource(Of Boolean)(TaskCreationOptions.RunContinuationsAsynchronously)
-        Dim stderrClosed As New TaskCompletionSource(Of Boolean)(TaskCreationOptions.RunContinuationsAsynchronously)
-        Dim output As New StringBuilder()
-        Dim process As New Process()
-        process.StartInfo.FileName = 获取FFmpeg文件名()
-        process.StartInfo.Arguments = arguments
-        process.StartInfo.UseShellExecute = False
-        process.StartInfo.RedirectStandardOutput = True
-        process.StartInfo.RedirectStandardError = True
-        process.StartInfo.StandardOutputEncoding = Encoding.UTF8
-        process.StartInfo.StandardErrorEncoding = Encoding.UTF8
-        process.StartInfo.CreateNoWindow = True
-        process.EnableRaisingEvents = True
-        AddHandler process.OutputDataReceived, Sub(sender, e)
-                                                   If e.Data Is Nothing Then
-                                                       stdoutClosed.TrySetResult(True)
-                                                       Return
-                                                   End If
-                                                   SyncLock output
-                                                       output.AppendLine(e.Data)
-                                                   End SyncLock
-                                                   onLine?.Invoke(e.Data)
-                                               End Sub
-        AddHandler process.ErrorDataReceived, Sub(sender, e)
-                                                  If e.Data Is Nothing Then
-                                                      stderrClosed.TrySetResult(True)
-                                                      Return
-                                                  End If
-                                                  SyncLock output
-                                                      output.AppendLine(e.Data)
-                                                  End SyncLock
-                                                  onLine?.Invoke(e.Data)
-                                              End Sub
-        AddHandler process.Exited, Sub()
-                                       Dim code = -1
-                                       Try
-                                           code = process.ExitCode
-                                       Catch
-                                       End Try
-                                       tcs.TrySetResult(code)
-                                   End Sub
-
-        SyncLock 进程锁
-            当前进程 = process
-        End SyncLock
-
-        Using registration = token.Register(Sub()
-                                                Try
-                                                    If Not process.HasExited Then process.Kill()
-                                                Catch
-                                                End Try
-                                                tcs.TrySetCanceled(token)
-                                            End Sub)
-            Try
-                process.Start()
-                process.BeginOutputReadLine()
-                process.BeginErrorReadLine()
-                Dim exitCode = Await tcs.Task
-                Await Task.WhenAll(stdoutClosed.Task, stderrClosed.Task)
-                Return New 进程运行结果 With {.ExitCode = exitCode, .Output = output.ToString()}
-            Finally
-                SyncLock 进程锁
-                    If Object.ReferenceEquals(当前进程, process) Then 当前进程 = Nothing
-                End SyncLock
-                Try
-                    process.Dispose()
-                Catch
-                End Try
-            End Try
-        End Using
-    End Function
-
-    Private Function 解析指标结果(metric As 指标类型, tempPath As String, output As String, vmafPool As String, Optional frameStep As Integer = 1) As 指标结果数据
-        Select Case metric
-            Case 指标类型.PSNR
-                Return 解析键值Stats(指标类型.PSNR, tempPath, output, "psnr_avg", "average:")
-            Case 指标类型.SSIM
-                Return 解析键值Stats(指标类型.SSIM, tempPath, output, "All", "All:")
-            Case 指标类型.XPSNR
-                Return 解析XpsnrStats(tempPath, output)
-            Case 指标类型.VMAF
-                Return 解析VMAFJson(tempPath, vmafPool, frameStep)
-            Case Else
-                Return New 指标结果数据 With {.错误信息 = "未知评测项目"}
-        End Select
-    End Function
-
-    Private Function 解析键值Stats(metric As 指标类型, path As String, output As String, frameKey As String, summaryKey As String) As 指标结果数据
-        Dim result As New 指标结果数据()
-        If File.Exists(path) Then
-            For Each line In File.ReadLines(path)
-                Dim value = 提取键值(line, frameKey)
-                If Double.IsNaN(value) Then Continue For
-                result.每帧帧号.Add(获取Stats帧号(line, result.每帧数据.Count))
-                添加规范化帧值(result.每帧数据, metric, value)
-            Next
-        End If
-
-        result.汇总值 = 获取汇总值或帧平均值(提取摘要值(output, summaryKey), result.每帧数据, True, False)
-        result.成功 = Not Double.IsNaN(result.汇总值)
-        Return result
-    End Function
-
-    Private Function 解析XpsnrStats(path As String, output As String) As 指标结果数据
-        Dim result As New 指标结果数据()
-        If File.Exists(path) Then
-            For Each line In File.ReadLines(path)
-                Dim value = 提取Xpsnr帧值(line)
-                If Double.IsNaN(value) Then Continue For
-                result.每帧帧号.Add(获取Stats帧号(line, result.每帧数据.Count))
-                添加规范化帧值(result.每帧数据, 指标类型.XPSNR, value)
-            Next
-        End If
-
-        result.汇总值 = 获取汇总值或帧平均值(提取Xpsnr摘要值(output), result.每帧数据, True, True)
-        result.成功 = Not Double.IsNaN(result.汇总值)
-        Return result
-    End Function
-
-    Private Shared Function 获取Stats帧号(line As String, fallback As Integer) As Integer
-        Dim match = Regex.Match(line, "\bn\s*:\s*(\d+)", RegexOptions.CultureInvariant)
-        Dim number As Integer
-        If match.Success AndAlso Integer.TryParse(match.Groups(1).Value, NumberStyles.Integer, CultureInfo.InvariantCulture, number) AndAlso number > 0 Then Return number - 1
-        Return fallback
-    End Function
-
-    Private Function 解析VMAFJson(path As String, pool As String, Optional frameStep As Integer = 1) As 指标结果数据
-        Dim result As New 指标结果数据()
-        If Not File.Exists(path) Then
-            result.错误信息 = "VMAF 日志文件不存在"
-            Return result
-        End If
-
-        Using doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8))
-            Dim root = doc.RootElement
-            Dim frames As JsonElement
-            If root.TryGetProperty("frames", frames) Then
-                Dim sampleIndex = 0
-                For Each frame In frames.EnumerateArray()
-                    Dim metrics As JsonElement
-                    If frame.TryGetProperty("metrics", metrics) Then
-                        Dim value = 获取Json数字(metrics, "vmaf")
-                        If Not Double.IsNaN(value) Then
-                            Dim frameNumber = sampleIndex * Math.Max(1, frameStep)
-                            Dim frameNum As JsonElement
-                            Dim loggedFrameNumber As Integer
-                            If frame.TryGetProperty("frameNum", frameNum) AndAlso frameNum.ValueKind = JsonValueKind.Number AndAlso frameNum.TryGetInt32(loggedFrameNumber) AndAlso loggedFrameNumber >= 0 Then frameNumber = loggedFrameNumber
-                            result.每帧帧号.Add(frameNumber)
-                            添加规范化帧值(result.每帧数据, 指标类型.VMAF, value)
-                        End If
-                    End If
-                    sampleIndex += 1
-                Next
-            End If
-
-            Dim pooled As JsonElement
-            If root.TryGetProperty("pooled_metrics", pooled) Then
-                Dim vmaf As JsonElement
-                If pooled.TryGetProperty("vmaf", vmaf) Then
-                    Dim poolKeys = If(String.IsNullOrWhiteSpace(pool),
-                                      {"mean", "harmonic_mean", "min"},
-                                      {pool.Trim(), "mean", "harmonic_mean", "min"})
-                    For Each key In poolKeys.Distinct(StringComparer.OrdinalIgnoreCase)
-                        Dim value = 获取Json数字(vmaf, key)
-                        If Not Double.IsNaN(value) Then
-                            result.汇总值 = value
-                            Exit For
-                        End If
-                    Next
-                End If
-            End If
-        End Using
-
-        result.汇总值 = 获取汇总值或帧平均值(result.汇总值, result.每帧数据, False, False)
-        result.成功 = Not Double.IsNaN(result.汇总值)
-        Return result
-    End Function
-
-    Private Shared Function 获取汇总值或帧平均值(summary As Double, frameValues As List(Of Double), fallbackWhenInfinite As Boolean, allowPositiveInfinityFallback As Boolean) As Double
-        If frameValues Is Nothing OrElse frameValues.Count = 0 Then Return summary
-        If Not Double.IsNaN(summary) AndAlso (Not fallbackWhenInfinite OrElse Not Double.IsInfinity(summary)) Then Return summary
-
-        Dim finite = frameValues.Where(Function(v) Not Double.IsNaN(v) AndAlso Not Double.IsInfinity(v)).ToList()
-        If finite.Count > 0 Then Return finite.Average()
-        If allowPositiveInfinityFallback AndAlso frameValues.Any(Function(v) Double.IsPositiveInfinity(v)) Then Return Double.PositiveInfinity
-        Return summary
-    End Function
-
-    Private Shared Function 获取Json数字(element As JsonElement, propertyName As String) As Double
-        Dim value As JsonElement
-        If element.TryGetProperty(propertyName, value) AndAlso value.ValueKind = JsonValueKind.Number Then
-            Dim number As Double
-            If value.TryGetDouble(number) Then Return number
-        End If
-        Return Double.NaN
-    End Function
-
-    Private Shared Function 提取键值(line As String, key As String) As Double
-        If String.IsNullOrWhiteSpace(line) Then Return Double.NaN
-        Dim pattern = Regex.Escape(key) & "[:=](?<value>[+\-]?(?:Infinity|inf|nan|\d+(?:\.\d+)?))"
-        Dim match = Regex.Match(line, pattern, RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
-        If Not match.Success Then Return Double.NaN
-        Return 解析浮点(match.Groups("value").Value)
-    End Function
-
-    Private Shared Function 提取摘要值(text As String, key As String) As Double
-        If String.IsNullOrWhiteSpace(text) Then Return Double.NaN
-        Dim pattern = Regex.Escape(key) & "\s*(?<value>[+\-]?(?:Infinity|inf|nan|\d+(?:\.\d+)?))"
-        Dim matches = Regex.Matches(text, pattern, RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
-        If matches.Count = 0 Then Return Double.NaN
-        Return 解析浮点(matches(matches.Count - 1).Groups("value").Value)
-    End Function
-
-    Private Shared Function 提取Xpsnr帧值(line As String) As Double
-        If String.IsNullOrWhiteSpace(line) Then Return Double.NaN
-        Return 计算Xpsnr加权值(提取Xpsnr通道值(line))
-    End Function
-
-    Private Shared Function 提取Xpsnr摘要值(output As String) As Double
-        If String.IsNullOrWhiteSpace(output) Then Return Double.NaN
-        Dim lines = output.Split({vbCrLf, vbLf}, StringSplitOptions.RemoveEmptyEntries)
-        For i = lines.Length - 1 To 0 Step -1
-            Dim value = 计算Xpsnr加权值(提取Xpsnr通道值(lines(i)))
-            If Not Double.IsNaN(value) Then Return value
-        Next
-        Return Double.NaN
-    End Function
-
-    Private Shared Function 提取Xpsnr通道值(line As String) As Dictionary(Of String, Double)
-        Dim result As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
-        If String.IsNullOrWhiteSpace(line) Then Return result
-
-        For Each match As Match In Regex.Matches(line, "XPSNR\s+(?<channel>[a-z0-9]+):\s*(?<value>[+\-]?(?:Infinity|inf|nan|\d+(?:\.\d+)?))", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
-            Dim channel = match.Groups("channel").Value
-            Dim value = 解析浮点(match.Groups("value").Value)
-            If Not Double.IsNaN(value) Then result(channel) = value
-        Next
-
-        ' FFmpeg 的最终汇总行只有首个通道带有 "XPSNR" 前缀，例如：
-        ' "XPSNR y: 43.5788  u: 47.0558  v: 46.2689"。必须在该行中继续解析无前缀通道。
-        If result.Count < 3 AndAlso Regex.IsMatch(line, "\bXPSNR\b", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant) Then
-            For Each match As Match In Regex.Matches(line, "(?<channel>[yuvrgb])\s*:\s*(?<value>[+\-]?(?:Infinity|inf|nan|\d+(?:\.\d+)?))", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
-                Dim channel = match.Groups("channel").Value
-                Dim value = 解析浮点(match.Groups("value").Value)
-                If Not Double.IsNaN(value) Then result(channel) = value
-            Next
-        End If
-        Return result
-    End Function
-
-    Private Shared Function 计算Xpsnr加权值(values As Dictionary(Of String, Double)) As Double
-        If values Is Nothing OrElse values.Count = 0 Then Return Double.NaN
-        Dim y As Double
-        If values.TryGetValue("y", y) Then
-            Dim u As Double
-            Dim v As Double
-            If values.TryGetValue("u", u) AndAlso values.TryGetValue("v", v) Then Return (4 * y + u + v) / 6
-            Return y
-        End If
-
-        Dim finite = values.Values.Where(Function(v) Not Double.IsNaN(v) AndAlso Not Double.IsInfinity(v)).ToList()
-        If finite.Count > 0 Then Return finite.Average()
-        If values.Values.Any(Function(v) Double.IsPositiveInfinity(v)) Then Return Double.PositiveInfinity
-        Return Double.NaN
-    End Function
-
-    Private Shared Function 解析浮点(value As String) As Double
-        If String.IsNullOrWhiteSpace(value) Then Return Double.NaN
-        If value.Equals("inf", StringComparison.OrdinalIgnoreCase) OrElse value.Equals("infinity", StringComparison.OrdinalIgnoreCase) Then Return Double.PositiveInfinity
-        If value.Equals("nan", StringComparison.OrdinalIgnoreCase) Then Return Double.NaN
-        Dim result As Double
-        If Double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, result) Then Return result
-        Return Double.NaN
-    End Function
-
-    Private Shared Sub 添加规范化帧值(values As List(Of Double), metric As 指标类型, value As Double)
-        If values Is Nothing OrElse Double.IsNaN(value) Then Exit Sub
-        values.Add(规范化FFMetrics帧值(metric, value))
-    End Sub
-
-    Private Shared Function 规范化FFMetrics帧值(metric As 指标类型, value As Double) As Double
-        Dim minimum = 0.0
-        Dim maximum = If(metric = 指标类型.SSIM, 1.0, 100.0)
-        If Double.IsPositiveInfinity(value) Then Return maximum
-        If Double.IsNegativeInfinity(value) Then Return minimum
-        Return Math.Max(minimum, Math.Min(maximum, value))
-    End Function
-
-    Private Shared Function 提取错误信息(output As String) As String
-        If String.IsNullOrWhiteSpace(output) Then Return "FFmpeg 执行失败"
-        Dim lines = output.Split({vbCrLf, vbLf}, StringSplitOptions.RemoveEmptyEntries).
-            Select(Function(x) x.Trim()).
-            Where(Function(x) x <> "").
-            ToList()
-        If lines.Count = 0 Then Return "FFmpeg 执行失败"
-        Return lines(Math.Max(0, lines.Count - 1))
-    End Function
-
-    Private Shared Function 格式化分数(value As Double, metric As 指标类型) As String
-        If Double.IsPositiveInfinity(value) Then Return "∞"
-        If Double.IsNaN(value) Then Return "失败"
-        Select Case metric
-            Case 指标类型.SSIM
-                Return value.ToString("0.000000", CultureInfo.InvariantCulture)
-            Case Else
-                Return value.ToString("0.000", CultureInfo.InvariantCulture)
-        End Select
-    End Function
-
     Private Sub 设置运行状态(running As Boolean)
+        If running Then 指标提示窗?.Hide()
+        For Each metric In 全部指标
+            指标复选框(metric).Enabled = Not running
+            阈值框(metric).Enabled = Not running AndAlso 抽样项目.Contains(metric)
+        Next
+        MCB_掐头去尾.Enabled = Not running
+        MCB_去极值.Enabled = Not running
+        MTB_片头时间戳.Enabled = Not running
+        MTB_片尾时间戳.Enabled = Not running
+        MB_添加对比视频.Enabled = Not running
+        MTB_原视频文件路径.ReadOnly = running
+        刷新Vmaf附加状态()
         MCB_模型选择.Enabled = Not running AndAlso Not 正在刷新Vmaf模型列表
         MB_刷新VMAF模型.Enabled = Not running AndAlso Not 正在刷新Vmaf模型列表
         MB_开始评测.Text = If(running, "取消评测", "开始评测")
@@ -2174,25 +1744,7 @@ Public Class Form_v6_集成工具_质量评测
     End Sub
 
     Private Sub 取消当前评测()
-        Try
-            取消令牌源?.Cancel()
-            SyncLock 进程锁
-                If 当前进程 IsNot Nothing AndAlso Not 当前进程.HasExited Then 当前进程.Kill()
-            End SyncLock
-        Catch
-        End Try
-    End Sub
-
-    Private Sub 清理当前进程()
-        SyncLock 进程锁
-            Try
-                If 当前进程 IsNot Nothing AndAlso Not 当前进程.HasExited Then 当前进程.Kill()
-                当前进程?.Dispose()
-            Catch
-            Finally
-                当前进程 = Nothing
-            End Try
-        End SyncLock
+        取消令牌源?.Cancel()
     End Sub
 
     Private Sub 标记未完成项为已取消(metrics As IEnumerable(Of 指标类型))
@@ -2204,7 +1756,10 @@ Public Class Form_v6_集成工具_质量评测
                 data.最近错误 = "已取消"
                 For Each metric In metricList
                     Dim result As 指标结果数据 = Nothing
-                    If Not data.指标结果.TryGetValue(metric, result) OrElse result Is Nothing OrElse (Not result.成功 AndAlso String.IsNullOrWhiteSpace(result.错误信息)) OrElse String.Equals(result.错误信息, "已取消", StringComparison.Ordinal) Then
+                    If data.指标结果.TryGetValue(metric, result) AndAlso result IsNot Nothing Then
+                        If Not result.成功 AndAlso String.IsNullOrWhiteSpace(result.错误信息) Then result.错误信息 = "已取消"
+                        设置指标文本(item, metric, 获取指标文本(metric, result, "已取消"))
+                    Else
                         设置指标文本(item, metric, "已取消")
                     End If
                 Next
@@ -2235,19 +1790,29 @@ Public Class Form_v6_集成工具_质量评测
 
     Private Shared Function 获取指标文本(metric As 指标类型, result As 指标结果数据, fallback As String, Optional 用于日志 As Boolean = False) As String
         If result Is Nothing Then Return fallback
-        If result.成功 Then Return 格式化分数(result.汇总值, metric)
+        If result.成功 Then Return 成绩文本(result.汇总值, result.误差)
+        If If(result.错误信息, "").Contains("对齐") Then Return "对齐失败"
+        If result.错误信息 = "已取消" Then Return "已取消"
         If metric = 指标类型.VMAF Then
             If String.Equals(result.错误信息, Vmaf非Hdr源错误, StringComparison.Ordinal) Then Return "非HDR"
             If Not 用于日志 AndAlso String.Equals(result.错误信息, Vmaf奇数边错误, StringComparison.Ordinal) Then Return "ERROR"
         End If
-        Return fallback
+        Return If(String.IsNullOrWhiteSpace(result.错误信息), fallback, "失败")
     End Function
 
     Private Shared Function 格式化指标记录(metric As 指标类型, result As 指标结果数据, Optional fallback As String = "未评测") As String
         If result IsNot Nothing AndAlso Not result.成功 AndAlso Not String.IsNullOrWhiteSpace(result.错误信息) Then
             Return $"{获取指标文本(metric, result, "失败", 用于日志:=True)}，{result.错误信息}"
         End If
-        Return 获取指标文本(metric, result, fallback, 用于日志:=True)
+        Dim text = 获取指标文本(metric, result, fallback, 用于日志:=True)
+        If result IsNot Nothing AndAlso result.成功 Then
+            If result.抽样 Then
+                text &= $"（抽样 {result.已处理帧数}/{result.总帧数} 帧）"
+            ElseIf result.帧间隔 > 1 Then
+                text &= $"（SubSample {result.帧间隔}，{result.已处理帧数} 帧）"
+            End If
+        End If
+        Return text
     End Function
 
     Private Sub 刷新全部评分颜色()
@@ -2325,21 +1890,6 @@ Public Class Form_v6_集成工具_质量评测
         End Select
     End Function
 
-    Private Function 获取指标复选框(metric As 指标类型) As ModernCheckBox
-        Select Case metric
-            Case 指标类型.PSNR
-                Return MCB_PSNR
-            Case 指标类型.SSIM
-                Return MCB_SSIM
-            Case 指标类型.VMAF
-                Return MCB_VMAF
-            Case 指标类型.XPSNR
-                Return MCB_XPSNR
-            Case Else
-                Return Nothing
-        End Select
-    End Function
-
     Private Shared Function 获取指标名称(metric As 指标类型) As String
         Return metric.ToString()
     End Function
@@ -2353,6 +1903,7 @@ Public Class Form_v6_集成工具_质量评测
     End Sub
 
     Private Sub 刷新列表布局和图表()
+        安排同步评测设置()
         刷新全部评分颜色()
         调整列宽()
         刷新图表()
@@ -2377,7 +1928,6 @@ Public Class Form_v6_集成工具_质量评测
             If d.ShowDialog(Me) <> DialogResult.OK Then Exit Sub
             File.WriteAllText(d.FileName, report, New UTF8Encoding(False))
             最后评测记录 = report
-            保存页面状态()
             ExFloatingTip(MB_导出记录, "已导出记录", 1200)
         End Using
     End Sub
@@ -2393,6 +1943,7 @@ Public Class Form_v6_集成工具_质量评测
             Dim data = 获取项数据(item)
             sb.AppendLine($"文件：{data.文件路径}")
             sb.AppendLine($"状态：{data.状态}")
+            sb.AppendLine($"码率/体积：{data.体积或码率}")
             For Each metric In 全部指标
                 Dim result As 指标结果数据 = Nothing
                 data.指标结果.TryGetValue(metric, result)
@@ -2426,6 +1977,10 @@ Public Class Form_v6_集成工具_质量评测
         data.状态 = "未评测"
         data.最近错误 = ""
         data.指标结果.Clear()
+        If Not 是图片扩展名(data.文件路径) Then
+            data.体积或码率 = ""
+            item.SubItems(码率列).Text = "—"
+        End If
         For Each metric In 全部指标
             设置指标文本(item, metric, "未评测")
         Next
@@ -2469,6 +2024,18 @@ Public Class Form_v6_集成工具_质量评测
     Private Sub 复制鼠标位置分数(e As UltraDetailListView.ListItemEventArgs)
         Dim item = If(e?.Item, UltraDetailListView1.SelectedItem)
         If item Is Nothing Then Exit Sub
+        If e.ColumnIndex = 码率列 Then
+            Dim text = item.SubItems(码率列).Text
+            If text <> "" AndAlso text <> "—" Then
+                Try
+                    Clipboard.SetText(text)
+                    ExFloatingTip(UltraDetailListView1, $"已复制：{text}", 1200)
+                Catch ex As Exception
+                    ExFloatingTip(UltraDetailListView1, ex.Message, 1800)
+                End Try
+            End If
+            Return
+        End If
 
         Dim metric As 指标类型
         If Not 尝试获取指标列类型(e.ColumnIndex, metric) Then Exit Sub
@@ -2479,7 +2046,7 @@ Public Class Form_v6_集成工具_质量评测
             Exit Sub
         End If
 
-        Dim scoreText = 格式化分数(result.汇总值, metric)
+        Dim scoreText = 成绩文本(result.汇总值, result.误差)
         If String.IsNullOrWhiteSpace(scoreText) Then
             ExFloatingTip(UltraDetailListView1, "此位置没有可复制的分数", 1200)
             Exit Sub
@@ -2518,15 +2085,7 @@ Public Class Form_v6_集成工具_质量评测
         刷新图表()
     End Sub
 
-    Private Sub UltraDetailListView1_SizeChanged(sender As Object, e As EventArgs) Handles UltraDetailListView1.SizeChanged
-        调整列宽()
-    End Sub
-
-    Private Sub Panel6_SizeChanged(sender As Object, e As EventArgs) Handles Panel6.SizeChanged
-        调整底部按钮布局()
-    End Sub
-
-    Private Sub 调整底部按钮布局()
+    Private Sub 调整底部按钮布局() Handles Panel6.SizeChanged
         If Panel6 Is Nothing Then Exit Sub
 
         Dim buttons As Control() = {
@@ -2550,38 +2109,10 @@ Public Class Form_v6_集成工具_质量评测
 
         Panel6.SuspendLayout()
         Try
-            Dim layoutOrder As Control() = {
-                MB_开始评测,
-                JustEmptyControl6,
-                MB_清除选中记录,
-                JustEmptyControl3,
-                MB_清除全部记录,
-                JustEmptyControl4,
-                MB_移除选中文件,
-                JustEmptyControl7,
-                MB_移除全部文件,
-                JustEmptyControl8,
-                MB_导出记录,
-                JustEmptyControl9,
-                MB_图表窗口
-            }
-            For i = 0 To layoutOrder.Length - 1
-                If layoutOrder(i) IsNot Nothing Then Panel6.Controls.SetChildIndex(layoutOrder(i), layoutOrder.Length - 1 - i)
-            Next
-
-            For Each button In buttons
-                button.Dock = DockStyle.Left
-            Next
-            For Each gap In gaps
-                If gap Is Nothing Then Continue For
-                gap.Dock = DockStyle.Left
-                gap.Width = CInt(10 * 获取Dpi比例())
-            Next
-
-            Dim gapWidth = gaps.Where(Function(gap) gap IsNot Nothing AndAlso gap.Visible).Sum(Function(gap) gap.Width)
+            Dim gapWidth = gaps.Where(Function(gap) gap IsNot Nothing).Sum(Function(gap) gap.Width)
             Dim available = Math.Max(0, 获取内容像素宽度(Panel6) - gapWidth)
-            Dim baseWidth = If(buttons.Length = 0, 0, available \ buttons.Length)
-            Dim remainder = If(buttons.Length = 0, 0, available Mod buttons.Length)
+            Dim baseWidth = available \ buttons.Length
+            Dim remainder = available Mod buttons.Length
 
             For i = 0 To buttons.Length - 1
                 buttons(i).Width = baseWidth + If(i < remainder, 1, 0)
@@ -2591,14 +2122,17 @@ Public Class Form_v6_集成工具_质量评测
         End Try
     End Sub
 
-    Private Sub 调整列宽()
-        If UltraDetailListView1.Columns.Count < 5 OrElse UltraDetailListView1.DeviceLayout.ClientSize.Width <= 0 Then Exit Sub
+    Private Sub 调整列宽() Handles UltraDetailListView1.SizeChanged
+        If UltraDetailListView1.Columns.Count <= XPSNR列 OrElse UltraDetailListView1.DeviceLayout.ClientSize.Width <= 0 Then Exit Sub
         Dim scale = 获取Dpi比例()
         Dim available = 获取内容像素宽度(UltraDetailListView1) - CInt(30 * scale)
         If available <= 280 Then Exit Sub
 
         Dim scoreMin = CInt(80 * scale)
-        Dim scoreMax = CInt(150 * scale)
+        Dim scoreMax = CInt(210 * scale)
+        Dim sizeWidth = 限制宽度(测量列宽(码率列), CInt(96 * scale), CInt(180 * scale))
+        UltraDetailListView1.Columns(码率列).Width = sizeWidth
+        available -= sizeWidth
         Dim scoreWidths = 全部指标.ToDictionary(
             Function(metric) metric,
             Function(metric) 限制宽度(测量列宽(获取指标列(metric)), scoreMin, scoreMax))
@@ -2652,14 +2186,14 @@ Public Class Form_v6_集成工具_质量评测
     Private Function 获取图表分数文本(metricName As String) As Dictionary(Of String, String)
         Dim metric = 解析图表指标(metricName)
         Dim result As New Dictionary(Of String, String)(StringComparer.CurrentCultureIgnoreCase)
-        For Each entry In 获取图表条目(metric)
+        For Each entry In 获取图表条目(metric, False)
             If Not entry.成功 Then Continue For
-            result(entry.文件名) = 格式化分数(entry.汇总值, metric)
+            result(entry.文件名) = 成绩文本(entry.汇总值, entry.误差)
         Next
         Return result
     End Function
 
-    Private Function 获取图表条目(metric As 指标类型) As List(Of 图表条目)
+    Private Function 获取图表条目(metric As 指标类型, Optional includeSeries As Boolean = True) As List(Of 图表条目)
         Dim result As New List(Of 图表条目)
         Dim nameCounts As New Dictionary(Of String, Integer)(StringComparer.CurrentCultureIgnoreCase)
         For Each item In UltraDetailListView1.Items
@@ -2668,14 +2202,28 @@ Public Class Form_v6_集成工具_质量评测
             If Not data.指标结果.TryGetValue(metric, metricResult) Then Continue For
             Dim entry As New 图表条目 With {.文件名 = 获取唯一图表文件名(data.文件路径, nameCounts)}
             SyncLock metricResult.数据锁
-                entry.序列.每帧数据 = New List(Of Double)(metricResult.每帧数据)
-                entry.序列.每帧帧号 = If(metricResult.每帧帧号.Count = metricResult.每帧数据.Count,
-                                      New List(Of Integer)(metricResult.每帧帧号),
-                                      Enumerable.Range(0, metricResult.每帧数据.Count).Select(Function(i) i * metricResult.帧间隔).ToList())
-                entry.序列.评测帧率 = metricResult.评测帧率
-                entry.序列.评测起始秒数 = metricResult.评测起始秒数
+                If includeSeries Then
+                    entry.序列.原始首帧号 = metricResult.原始首帧号
+                    entry.序列.评测帧率 = metricResult.评测帧率
+                    entry.序列.评测起始秒数 = metricResult.评测起始秒数
+                    If metricResult.预览帧 IsNot Nothing AndAlso String.IsNullOrEmpty(metricResult.错误信息) Then
+                        ' 运行中限制预览点数。最终发布完整序列，预览不参与汇总或停止判断。
+                        Dim rows = metricResult.预览帧
+                        Dim stride = Math.Max(1, (rows.Count + 8191) \ 8192)
+                        For i = 0 To rows.Count - 1 Step stride
+                            entry.序列.每帧帧号.Add(rows(i).帧号)
+                            entry.序列.每帧数据.Add(规范化FFMetrics帧值(metric, rows(i).分数))
+                        Next
+                    Else
+                        entry.序列.每帧数据 = metricResult.每帧数据
+                        entry.序列.每帧帧号 = If(metricResult.每帧帧号.Count = metricResult.每帧数据.Count,
+                                              metricResult.每帧帧号,
+                                              Enumerable.Range(0, metricResult.每帧数据.Count).Select(Function(i) i * metricResult.帧间隔).ToList())
+                    End If
+                End If
                 entry.成功 = metricResult.成功
                 entry.汇总值 = metricResult.汇总值
+                entry.误差 = metricResult.误差
             End SyncLock
             result.Add(entry)
         Next
@@ -2707,22 +2255,21 @@ Public Class Form_v6_集成工具_质量评测
         Return $"""{If(value, "").Replace("""", "\""")}"""
     End Function
 
-    Private Shared Function 引用过滤器参数(value As String) As String
-        Return "'" & 转义过滤器值(value) & "'"
-    End Function
-
-    Private Shared Function 转义过滤器值(value As String) As String
-        Return If(value, "").Replace("\", "\\").Replace(":", "\:").Replace("'", "\'")
-    End Function
-
     Private Sub Form_v6_集成工具_质量评测_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
-        If 页面状态保存计时器 IsNot Nothing Then
-            保存待处理页面状态()
-            页面状态保存计时器.Dispose()
-            页面状态保存计时器 = Nothing
-        End If
         取消当前评测()
         Form_v6_集成工具_质量评测图表.关闭当前图表()
     End Sub
 
+End Class
+
+' 使用 HtmlColorLabel 的说明图标，但让整块区域触发左侧提示，不再触发基类的右侧提示。
+<System.ComponentModel.DesignerCategory("")>
+Public NotInheritable Class 评测说明标签
+    Inherits HtmlColorLabel
+
+    Public Event 请求提示 As MouseEventHandler
+
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        RaiseEvent 请求提示(Me, e)
+    End Sub
 End Class

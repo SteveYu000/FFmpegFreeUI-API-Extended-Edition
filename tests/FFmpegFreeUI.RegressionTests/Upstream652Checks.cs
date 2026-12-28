@@ -8,8 +8,7 @@ internal static partial class Program
     private static async Task TestUtilityTaskScheduling()
     {
         var settings = 设置_v6.实例对象;
-        var previousAutoStart = settings.自动开始任务选项;
-        var previousParallelism = settings.自动同时运行任务数量选项;
+        var previousAutoStart = settings.自动开始任务数量;
         var starts = new ConcurrentDictionary<string, int>();
         var startNumber = 0;
         var tasks = new List<编码任务_v6>();
@@ -23,15 +22,13 @@ internal static partial class Program
         编码队列_v6.任务已更新 += ObserveStart;
         try
         {
-            settings.自动同时运行任务数量选项 = 0;
-            settings.自动开始任务选项 = 1;
+            settings.自动开始任务数量 = 0;
             var older = 编码队列_v6.添加命令行任务("--output-fixture", "Older queued task", "");
             tasks.Add(older);
 
-            settings.自动开始任务选项 = 0;
+            设置_v6.设置自动开始任务数量(1);
             var utility = 编码队列_v6.添加命令行任务("--output-fixture", "Manual utility task", "", "", false);
             tasks.Add(utility);
-            编码队列_v6.应用自动开始任务设置(true);
             Check(older.允许自动启动 && !utility.允许自动启动 && utility.状态 == 编码任务状态_v6.未处理,
                 "Tool tasks stay manual when automatic start is enabled");
 
@@ -77,8 +74,7 @@ internal static partial class Program
             await WaitUntil(() => tasks.All(task => !task.正在执行), "Utility scheduling test left a running task");
             编码队列_v6.移除任务(tasks.Select(task => task.ID));
             编码队列_v6.立即保存队列();
-            settings.自动开始任务选项 = previousAutoStart;
-            settings.自动同时运行任务数量选项 = previousParallelism;
+            settings.自动开始任务数量 = previousAutoStart;
         }
     }
 }

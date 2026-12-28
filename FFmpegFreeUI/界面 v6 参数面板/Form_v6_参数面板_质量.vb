@@ -299,7 +299,7 @@ Public Class Form_v6_参数面板_质量
             正在同步质量控制方式 = False
         End Try
 
-        通知参数面板刷新
+        通知参数面板刷新()
     End Sub
 
     Private Sub 执行原生质量模式联动(context As Ext插件行为上下文_v2)

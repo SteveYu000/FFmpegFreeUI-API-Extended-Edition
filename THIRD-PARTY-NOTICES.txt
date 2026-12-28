@@ -6,18 +6,18 @@
 根目录 LICENSE.txt 的 MIT 许可只覆盖 3FUI 自身的源代码，不覆盖下列组件。
 下列组件各自保留原始许可，再分发本软件时必须同时保留它们的许可声明。
 
-范围：FFmpegFreeUI.vbproj 的 7 个直接 NuGet 依赖，以及 LakeUI 引入的
-Vortice.Direct3D12。本扩展版固定使用官方 LakeUI 5.502.0 NuGet 包。
+范围为 FFmpegFreeUI.vbproj 的 8 个直接 NuGet 依赖。
+本扩展版主程序和 PluginHost 均通过 NuGet 引用 LakeUI 5.608.0。
 其余传递依赖的许可随各自的包分发。
 
 
-LakeUI 5.502.0
+LakeUI 5.608.0
 --------------
   许可证    GPL-3.0-only
   作用      界面主框架，DirectX 渲染
   源码仓库  https://github.com/Lake1059/LakeUI
-  包源码    https://github.com/Lake1059/LakeUI/tree/831d58465f0e36acefd8639b55cc1693c0afd374
-  包页面    https://www.nuget.org/packages/LakeUI/5.502.0
+  包源码    https://github.com/Lake1059/LakeUI/tree/3f5eac8898b9dbee90e22e9dcfba802572f5e608
+  包页面    https://www.nuget.org/packages/LakeUI/5.608.0
   许可全文  https://github.com/Lake1059/LakeUI/blob/master/LICENSE.txt
   备注      著作权由 LakeUI 作者保留。3FUI 的 MIT 许可不覆盖 LakeUI，对
             LakeUI 的使用与再分发按 GPL-3.0-only 执行。
@@ -41,13 +41,13 @@ LibreHardwareMonitorLib 0.9.6
   备注      按 MPL-2.0 第 3.3 条，以可执行形式分发时须告知接收者如何取得
             覆盖源码的副本：完整源码可从上述源码仓库获取。
 
-System.Management 10.0.12
+System.Management 11.0.1
 -------------------------
   许可证    MIT
   作用      通过 WMI 读取 CPU、内存、显卡信息
   源码仓库  https://github.com/dotnet/runtime/tree/main/src/libraries/System.Management
   许可全文  https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
-  包页面    https://www.nuget.org/packages/System.Management/10.0.12
+  包页面    https://www.nuget.org/packages/System.Management/11.0.1
 
 Vortice.Direct2D1 3.8.3
 Vortice.Direct3D11 3.8.3
@@ -77,3 +77,4 @@ Vortice.DirectComposition 3.8.3
 2026-11-12 核对 LakeUI 5.301.0 包仍声明 GPL-3.0-only，源码提交与 5.201 相同，目标改为 .NET 11。
 2026-11-28 核对 LakeUI 5.502.0 仍声明 GPL-3.0-only，补记其 Vortice.Direct3D12 依赖。
 其他组件条目沿用原许可核对结果。
+2026-12-28 核对 LakeUI 5.608.0（GPL-3.0-only）与 System.Management 11.0.1（MIT），更新包源码和依赖版本。

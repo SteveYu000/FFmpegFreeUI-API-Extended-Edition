@@ -46,9 +46,9 @@ internal static partial class Program
         {
             设置_v6.实例对象 = new 设置_v6
             {
-                自动开始任务选项 = 1,
-                提示音选项 = 1,
-                任务失败自动删除输出文件 = 2,
+                自动开始任务数量 = 0,
+                启用提示音 = false,
+                自动删除报废MP4到回收站 = false,
                 用户统计_首次成功提示已显示 = true,
                 替代进程文件名 = Environment.ProcessPath!
             };
@@ -56,6 +56,7 @@ internal static partial class Program
             TestQueuePresetTools(directory);
             Console.WriteLine("PASS: Agent presentation and queue preset tools");
             if (args.Contains("--agent-only")) { Console.WriteLine($"PASS: {checks} checks"); return 0; }
+            TestLegacyQueueOptions();
             TestPresetCopies(directory);
             TestBitrateArgumentsAcrossQualityModes();
             TestWindowLayout();
@@ -520,6 +521,36 @@ internal static partial class Program
         }
     }
 
+    private static void TestLegacyQueueOptions()
+    {
+        var previous = 设置_v6.实例对象;
+        var migrate = typeof(设置_v6).GetMethod("迁移旧设置字段", BindingFlags.Static | BindingFlags.NonPublic)!;
+        设置_v6 Read(string json)
+        {
+            设置_v6.实例对象 = JsonSerializer.Deserialize<设置_v6>(json)!;
+            migrate.Invoke(null, [json]);
+            return 设置_v6.实例对象;
+        }
+
+        try
+        {
+            var manual = Read("""
+                {"自动开始任务选项":1,"自动同时运行任务数量选项":3,"提示音选项":1,
+                 "任务失败自动删除输出文件":2,"编码队列显示最新日志行":1,"任务日志性能计数器":1}
+                """);
+            Check(manual.自动开始任务数量 == 0 && !manual.启用提示音 && !manual.自动删除报废MP4到回收站
+                  && !manual.在任务底部显示最新日志 && !manual.在日志窗口显示性能计数器,
+                  "Legacy manual scheduling and disabled settings survive migration");
+            var auto = Read("""{"自动开始任务选项":0,"自动同时运行任务数量选项":3,"任务失败自动删除输出文件":1}""");
+            Check(auto.自动开始任务数量 == 4 && auto.自动删除报废MP4到回收站,
+                  "Legacy parallel count is zero based and cleanup now uses the recycle bin");
+            var current = Read("""{"自动开始任务数量":2,"自动开始任务选项":1,"启用提示音":false,"自动删除报废MP4到回收站":false}""");
+            Check(current.自动开始任务数量 == 2 && !current.启用提示音 && !current.自动删除报废MP4到回收站,
+                  "Current options take precedence over legacy fields");
+        }
+        finally { 设置_v6.实例对象 = previous; }
+    }
+
     private static async Task TestScheduler(string directory)
     {
         var invalid = 编码队列_v6.添加预设任务("invalid\0input.mp4",
@@ -534,7 +565,8 @@ internal static partial class Program
         var pending = 编码队列_v6.添加命令行任务("--output-fixture", "pending", "");
         编码队列_v6.开始任务([first.ID]);
         await WaitUntil(() => first.当前进程ID > 0, "First task did not start");
-        pending.允许自动启动 = true;
+        // 6.6.17 的自动开始数量同时决定已有任务能否自动补位。先排队，再开放一个执行位。
+        设置_v6.设置自动开始任务数量(1);
         编码队列_v6.停止任务([first.ID]);
         await WaitUntil(() => !first.正在执行, "Stopped task did not release its execution slot");
         await Task.Delay(100);
@@ -545,7 +577,7 @@ internal static partial class Program
             "A later task finishing naturally did not advance the queue");
         Check(pending.当前进程ID == 0, "Completed scheduled task must release its process");
         编码队列_v6.移除任务([first.ID, second.ID, pending.ID]);
-        编码队列_v6.应用自动开始任务设置(false);
+        设置_v6.设置自动开始任务数量(0);
     }
 
     private static void BenchmarkPresetCopies()
