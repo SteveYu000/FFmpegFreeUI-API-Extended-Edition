@@ -70,11 +70,3 @@ Vortice.DirectComposition 3.8.3
   MIT     https://spdx.org/licenses/MIT.html
   MPL-2.0 https://spdx.org/licenses/MPL-2.0.html
 各包声明的许可标识以 nuget.org 上对应版本的包页面为准。
-
-许可标识原核对日期：2026-09-26，对照 main 分支 30e7406。
-2026-11-03 核对官方 LakeUI 5.117.0 NuGet 包的许可标识，并按扩展版纯 NuGet 引用方式调整发布说明；
-2026-11-09 核对 LakeUI 5.201.0 包仍声明 GPL-3.0-only，并移除已不在项目依赖中的 Microsoft.Agents.AI.OpenAI 条目；
-2026-11-12 核对 LakeUI 5.301.0 包仍声明 GPL-3.0-only，源码提交与 5.201 相同，目标改为 .NET 11。
-2026-11-28 核对 LakeUI 5.502.0 仍声明 GPL-3.0-only，补记其 Vortice.Direct3D12 依赖。
-其他组件条目沿用原许可核对结果。
-2026-12-28 核对 LakeUI 5.608.0（GPL-3.0-only）与 System.Management 11.0.1（MIT），更新包源码和依赖版本。
