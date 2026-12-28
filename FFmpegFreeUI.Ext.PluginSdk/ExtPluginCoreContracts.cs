@@ -30,6 +30,10 @@ public interface IExtFFmpegFreeUIHost
     IExtPluginPresetOverviewRegistry PresetOverview { get; }
     /// <summary>v2.6：编码队列列表的右键菜单。宿主不提供此能力时为 null。</summary>
     IExtPluginContextMenuRegistry? ContextMenus => null;
+    /// <summary>v2.7 主题控件工厂。兼容旧 SDK 时先检查 ApiVersion，再在独立非内联方法中读取。</summary>
+    IExtPluginControlFactory? ControlFactory => null;
+    /// <summary>v2.7 背景映射服务。页面可以只使用底板，保留自己的布局和控件。</summary>
+    IExtPluginBackdropService? Backdrop => null;
     IExtPluginPipelineRegistry Pipeline { get; }
     IExtPluginBehaviorRegistry Behaviors { get; }
     IExtPluginResourceRegistry Resources { get; }
@@ -364,7 +368,8 @@ public interface IExtPluginUiContext
     /// </summary>
     Control AnchorControl { get; }
 
-    /// <summary>宿主创建的插入容器；仅支持装饰的锚点为 null。</summary>
+    /// <summary>宿主创建的插入容器，装饰型锚点为 null。引用在同一锚点的生命周期内稳定。
+    /// 请返回新控件交给宿主挂载，不要依赖容器的具体类型、手动添加子项或释放容器。</summary>
     Control? ContainerControl { get; }
 
     /// <summary>
@@ -774,7 +779,7 @@ public enum ExtPluginTaskStatus
 /// <summary>稳定的 API 与发现机制常量。</summary>
 public static class ExtFFmpegFreeUIPluginApi
 {
-    public static Version Version { get; } = new(2, 6, 0);
+    public static Version Version { get; } = new(2, 7, 0);
 }
 
 /// <summary>宿主当前提供的 UI 锚点 ID。</summary>

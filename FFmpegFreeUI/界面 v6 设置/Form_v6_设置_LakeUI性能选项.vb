@@ -94,10 +94,12 @@ Public Class Form_v6_设置_LakeUI性能选项
 
     Private Sub MCB_动画帧率_SelectedIndexChanged(sender As Object, e As EventArgs) Handles MCB_全局动画帧率.SelectedIndexChanged
         设置_v6.实例对象.图形动画帧率 = MCB_全局动画帧率.Text
+        界面主题_v6.通知插件字体或动画更改()
     End Sub
 
     Private Sub MCB_全局平滑滚动_SelectedIndexChanged(sender As Object, e As EventArgs) Handles MCB_全局平滑滚动.SelectedIndexChanged
         If MCB_全局平滑滚动.SelectedIndex < 0 Then Return
         设置_v6.实例对象.图形平滑滚动 = (MCB_全局平滑滚动.SelectedIndex = 0)
+        界面主题_v6.通知插件字体或动画更改()
     End Sub
 End Class

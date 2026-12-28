@@ -20,6 +20,8 @@ Public Class Form_v6_编码队列
     Private 上次列宽Dpi As Single = -1
     Private 正在刷新列表 As Boolean = False
     Private 插件工具栏目标已注册 As Boolean
+    Private 正在排列顶栏 As Boolean
+    Private 顶栏按钮已换行 As Boolean
     Private 正在定位文件 As Boolean
     Private 原生右键菜单项 As ModernContextMenu.ModernMenuItem()
     Private 右键菜单已应用插件内容 As Boolean
@@ -288,11 +290,17 @@ Public Class Form_v6_编码队列
     End Sub
 
     Private Sub 调整顶部按钮组居中()
-        If Panel1 Is Nothing OrElse JustEmptyControl1 Is Nothing OrElse HtmlColorLabel1 Is Nothing OrElse Not Panel1.Visible Then Return
+        If 正在排列顶栏 OrElse Panel1 Is Nothing OrElse JustEmptyControl1 Is Nothing OrElse HtmlColorLabel1 Is Nothing OrElse Not Panel1.Visible Then Return
+        正在排列顶栏 = True
+        Try
+            排列顶栏(Panel1.DeviceLayout, JustEmptyControl1.DeviceLayout, HtmlColorLabel1.DeviceLayout)
+        Finally
+            正在排列顶栏 = False
+        End Try
+    End Sub
 
+    Private Sub 排列顶栏(toolbar As Control, spacer As Control, status As Control)
         ' LakeUI 的逻辑尺寸不能与 WinForms 插件槽的像素宽度混算。统一读取、写入设备像素。
-        Dim toolbar As Control = Panel1.DeviceLayout
-        Dim spacer As Control = JustEmptyControl1.DeviceLayout
         Dim leftWidth = toolbar.Padding.Left
         Dim groupWidth = 0
         Dim inGroup = False
@@ -301,7 +309,7 @@ Public Class Form_v6_编码队列
             Dim item As Control = toolbar.Controls(index)
             If item Is spacer Then
                 inGroup = True
-            ElseIf item.Dock = DockStyle.Left AndAlso item.Visible Then
+            ElseIf item IsNot status AndAlso item.Visible Then
                 If inGroup Then
                     groupWidth += item.Width
                 Else
@@ -314,22 +322,46 @@ Public Class Form_v6_编码队列
         Dim centerGap = (toolbar.ClientSize.Width - groupWidth) \ 2 - leftWidth
         Dim remaining = toolbar.ClientSize.Width - leftWidth - groupWidth - toolbar.Padding.Right
         Dim statusWidth = HtmlColorLabel1.GetPreferredSizeForText(HtmlColorLabel1.Text, New Size(Integer.MaxValue, 0)).Width
-        Dim separateRow = remaining < statusWidth
+        Dim separateRow = remaining < statusWidth OrElse remaining < 0
         Dim gap = Math.Max(0, If(separateRow, centerGap, Math.Min(centerGap, remaining - statusWidth)))
         If spacer.Width <> gap Then spacer.Width = gap
 
-        ' 单行放不下时把统计放在按钮下方，保留左停靠顺序和所有插件控件的父容器。
+        ' 先将统计移到下一行。若按钮仍放不下，首行保持 Dock.Left，溢出的项在下方按原顺序排列。
         Const rowHeight As Integer = 35 ' 与设计器中顶部按钮的逻辑高度一致。
         Dim inset = Panel1.Padding.Top
-        Dim bottom = If(separateRow, rowHeight + inset, inset)
+        Dim row = 0
+        Dim x = toolbar.Padding.Left
+        Dim right = toolbar.ClientSize.Width - toolbar.Padding.Right
+        Dim rowPixels = CInt(Math.Round(rowHeight * D3D_D2DInterop.GetCurrentDpiScale(toolbar)))
+        If remaining < 0 OrElse 顶栏按钮已换行 Then
+            For index = toolbar.Controls.Count - 1 To 0 Step -1
+                Dim item = toolbar.Controls(index)
+                If item Is spacer OrElse item Is status Then Continue For
+                If item.Visible AndAlso x > toolbar.Padding.Left AndAlso x + item.Width > right Then
+                    row += 1
+                    x = toolbar.Padding.Left
+                End If
+                If row = 0 OrElse Not item.Visible Then
+                    If item.Dock <> DockStyle.Left Then item.Dock = DockStyle.Left
+                Else
+                    If item.Dock <> DockStyle.None Then item.Dock = DockStyle.None
+                    item.SetBounds(x, toolbar.Padding.Top + row * rowPixels, item.Width, rowPixels)
+                End If
+                If item.Visible Then x += item.Width
+            Next
+            顶栏按钮已换行 = row > 0
+        End If
+        If separateRow AndAlso (row = 0 OrElse x + statusWidth > right) Then
+            row += 1
+            x = toolbar.Padding.Left
+        End If
+        Dim bottom = row * rowHeight + inset
         If Panel1.Padding.Bottom <> bottom Then Panel1.Padding = New Padding(inset, inset, inset, bottom)
         Dim height = inset + rowHeight + bottom
         If Panel1.Height <> height Then Panel1.Height = height
-        Dim status As Control = HtmlColorLabel1.DeviceLayout
         If separateRow Then
             If status.Dock <> DockStyle.None Then status.Dock = DockStyle.None
-            status.SetBounds(toolbar.Padding.Left, toolbar.ClientSize.Height - toolbar.Padding.Bottom,
-                             Math.Max(1, toolbar.ClientSize.Width - toolbar.Padding.Horizontal), Math.Max(1, toolbar.ClientSize.Height - toolbar.Padding.Vertical))
+            status.SetBounds(x, toolbar.Padding.Top + row * rowPixels, Math.Max(1, right - x), rowPixels)
         ElseIf status.Dock <> DockStyle.Fill Then
             status.Dock = DockStyle.Fill
         End If

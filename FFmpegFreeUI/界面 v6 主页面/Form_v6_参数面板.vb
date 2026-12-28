@@ -354,7 +354,7 @@ Public Class Form_v6_参数面板
             Me)
 
         Dim children = control.Controls.Cast(Of Control)().ToList()
-        children.RemoveAll(Function(child) TypeOf child Is Form)
+        children.RemoveAll(Function(child) TypeOf child Is Form OrElse child.Name.StartsWith("PluginSlot_", StringComparison.Ordinal))
         Dim totals = children.
             GroupBy(Function(child) 获取插件控件名称(child), StringComparer.OrdinalIgnoreCase).
             ToDictionary(Function(group) group.Key, Function(group) group.Count(), StringComparer.OrdinalIgnoreCase)

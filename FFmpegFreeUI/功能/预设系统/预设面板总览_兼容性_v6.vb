@@ -23,7 +23,7 @@ Partial Public Class 预设管理_v6
     End Sub
 
     ' 在生成时记录项目所属流，避免按标题猜测类别或把多行参数值识别为项目。
-    Private NotInheritable Class 总览文档
+    Friend NotInheritable Class 总览文档
         Implements ModernTextBox.ISyntaxHighlighter
 
         Public 当前类别 As 总览流

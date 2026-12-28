@@ -64,10 +64,12 @@ public sealed record ExtPluginContextMenuReplacement
 public static class ExtFFmpegFreeUIEncodingQueueMenuTargets
 {
     public const string OpenTaskLog = "ext.context-menu.encoding-queue.open-task-log";
+    /// <summary>定位输入文件。v2.7 新增，用 AvailableTargets 判断宿主是否开放此项。</summary>
+    public const string LocateInput = "ext.context-menu.encoding-queue.locate-input";
     public const string LocateOutput = "ext.context-menu.encoding-queue.locate-output";
     public const string CopyCommandLine = "ext.context-menu.encoding-queue.copy-command-line";
     public const string ViewTaskParameters = "ext.context-menu.encoding-queue.view-task-parameters";
 
     public static IReadOnlyCollection<string> All { get; } = new ReadOnlyCollection<string>(
-        new[] { OpenTaskLog, LocateOutput, CopyCommandLine, ViewTaskParameters });
+        new[] { OpenTaskLog, LocateInput, LocateOutput, CopyCommandLine, ViewTaskParameters });
 }

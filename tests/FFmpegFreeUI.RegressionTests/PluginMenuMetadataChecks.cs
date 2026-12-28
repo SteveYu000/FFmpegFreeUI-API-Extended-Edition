@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.Design;
 using System.Reflection;
 using System.Text.Json;
 using FFmpegFreeUI;
@@ -33,23 +35,29 @@ internal static partial class Program
                 "Only the enabled process loads the fixture from its isolated plugin directory");
 
             using var page = new Form_v6_插件管理();
-            var detail = page.Controls.Find("详情视图", true).Single();
+            var detail = (MarkDownViewer)page.Controls.Find("MDV_文件位置", true).Single();
             // Count link requests at the view boundary so a regression cannot open the user's browser.
-            var linkEvent = detail.GetType().GetEvent("链接点击")!;
-            var openLink = page.GetType().GetMethod("详情视图_链接点击", PrivateInstance)!;
-            linkEvent.RemoveEventHandler(detail, openLink.CreateDelegate(linkEvent.EventHandlerType!, page));
+            var linkEvent = page.GetType().GetEvent("链接点击", PrivateInstance)!;
+            var openLink = page.GetType().GetMethod("打开资料链接", PrivateInstance)!;
+            linkEvent.GetRemoveMethod(true)!.Invoke(page, [openLink.CreateDelegate(linkEvent.EventHandlerType!, page)]);
             var linkRequests = 0;
             Action<Uri> observeLink = _ => linkRequests++;
-            linkEvent.AddEventHandler(detail, observeLink.Method.CreateDelegate(linkEvent.EventHandlerType!, observeLink.Target));
+            linkEvent.GetAddMethod(true)!.Invoke(page, [observeLink.Method.CreateDelegate(linkEvent.EventHandlerType!, observeLink.Target)]);
             Invoke(page, "刷新列表", true);
             var refreshed = 插件管理.获取插件列表().Single();
             Check(refreshed.程序集名称 == fixtureName && refreshed.接口类型 == 插件接口类型_v6.官方与Ext &&
                 refreshed.加载状态 == startup.加载状态 && refreshed.已加载 == enabled &&
                 refreshed.元数据错误 == startup.元数据错误, "Refreshing the manager preserves the startup state and metadata result");
             TestEmbeddedPluginMetadata(refreshed);
+            var managerList = (UltraDetailListView)page.Controls.Find("UDLV_插件列表", true).Single();
+            Check(managerList.SelectedIndex == 0 && Equals(managerList.SelectedItem.Tag, refreshed.插件键),
+                "Initial selection and the detail actions refer to the same plugin after EndUpdate");
             Check(detail.TabStop, "The file location can be reached with the keyboard even when metadata is unavailable");
             if (enabled && refreshed.元数据错误.Length == 0)
+            {
+                TestPluginManagerDesigner();
                 TestPluginDetailFileLocation(page, detail, refreshed);
+            }
 
             插件管理.设置插件启用状态(refreshed.插件键, !enabled);
             var pending = 插件管理.获取插件列表().Single();
@@ -68,48 +76,121 @@ internal static partial class Program
         finally { domain.AssemblyLoad -= ObserveLoad; }
     }
 
-    private static void TestPluginDetailFileLocation(Form_v6_插件管理 page, Control detail, 插件信息_v6 plugin)
+    private static void TestPluginManagerDesigner()
     {
-        var detailType = detail.GetType();
-        var fileEvent = detailType.GetEvent("文件位置点击")!;
-        var openFile = page.GetType().GetMethod("详情视图_文件位置点击", PrivateInstance)!;
-        fileEvent.RemoveEventHandler(detail, openFile.CreateDelegate(fileEvent.EventHandlerType!, page));
+        var type = typeof(Form_v6_插件管理);
+        Check(type.GetCustomAttribute<DesignerCategoryAttribute>(inherit: false)?.Category == "Form",
+            "The plugin manager advertises its own WinForms designer category");
+        using var page = (Form_v6_插件管理)LicenseManager.CreateWithContext(type, new DesigntimeLicenseContext())!;
+        Control Find(string name) => page.Controls.Find(name, true).Single();
+        // VS shows even controls whose runtime Visible property is false. The first sibling is on top.
+        static bool InFront(Control content, Control cover) =>
+            content.Parent is { } parent && parent == cover.Parent &&
+            parent.Controls.GetChildIndex(content) < parent.Controls.GetChildIndex(cover);
+        Check(InFront(Find("管理内容布局"), Find("插件设置布局")) &&
+            InFront(Find("UDLV_插件列表"), Find("P_空状态")),
+            "The designer opens on the plugin list and details, with both placeholders behind them");
+        Check(!page.AllowDrop && Find("MB_资料链接2").Parent == Find("P_详情正文") &&
+            Find("MB_插件设置").Parent == Find("P_详情标题栏"),
+            "Details are editable without starting the runtime drag-and-drop setup");
+    }
+
+    private static void TestPluginDetailFileLocation(Form_v6_插件管理 page, MarkDownViewer pathView, 插件信息_v6 plugin)
+    {
+        var fileEvent = page.GetType().GetEvent("文件位置点击", PrivateInstance)!;
+        var openFile = page.GetType().GetMethod("打开插件位置", PrivateInstance)!;
+        fileEvent.GetRemoveMethod(true)!.Invoke(page, [openFile.CreateDelegate(fileEvent.EventHandlerType!, page)]);
         var opened = new List<string>();
         Action<string> capturePath = opened.Add;
-        fileEvent.AddEventHandler(detail, capturePath.Method.CreateDelegate(fileEvent.EventHandlerType!, capturePath.Target));
+        fileEvent.GetAddMethod(true)!.Invoke(page, [capturePath.Method.CreateDelegate(fileEvent.EventHandlerType!, capturePath.Target)]);
 
         var originalPath = plugin.文件路径;
-        var longPath = Path.Combine(Path.GetDirectoryName(originalPath)!, new string('长', 180), Path.GetFileName(originalPath));
+        var longPath = Path.Combine(Path.GetDirectoryName(originalPath)!, new string('长', 180),
+            "[example](https-example.org) & 测试", Path.GetFileName(originalPath));
+        var originalName = plugin.显示名称;
+        var body = page.Controls.Find("P_详情正文", true).Single();
+        var children = body.Controls.Cast<Control>().ToArray();
+        var viewport = (ModernPanel)page.Controls.Find("P_详情滚动区", true).Single();
+        var label = (HtmlColorLabel)page.Controls.Find("HCL_插件名称", true).Single();
+        var version = (HtmlColorLabel)page.Controls.Find("HCL_插件版本", true).Single();
+        var link = (ModernButton)page.Controls.Find("MB_资料链接2", true).Single();
+        var root = (ModernPanel)page.Controls.Find("MP_插件详情", true).Single();
+        Check(viewport.BackgroundSource == root && ((ModernPanel)body).BackgroundSource == viewport &&
+            pathView.BackgroundSource == body && label.BackgroundSource == body && link.BackgroundSource == body,
+            "The designer detail controls share the actual background chain");
+
+        // Exercise the layout before a form is shown, then with a real handle for DirectWrite measurement.
         plugin.文件路径 = longPath;
-        detail.Dock = DockStyle.None;
-        detail.Size = new Size(460, 360);
+        plugin.显示名称 = "<b>literal</b> &lt; color:red";
         Invoke(page, "显示选中插件详情", plugin);
-        var boundsField = detailType.GetField("路径区域", PrivateInstance)!;
-        var wide = (Rectangle)boundsField.GetValue(detail)!;
+        Check(!label.Text.Contains("<b>") && !label.Text.Contains("color:red") && label.Text.Contains("&lt;b&gt;"),
+            "Metadata cannot inject HTML or theme attributes");
+        var document = pathView.Parser.Parse(longPath);
+        var item = document.Blocks.Single().Inlines.Single();
+        Check(item.Kind == MarkdownViewerCore.InlineKind.Link && item.Text == longPath && item.Url == longPath,
+            "Path containing markup is a single literal link");
+        Check(link.Text == "下载地址" && ((Uri)link.Tag!).AbsoluteUri == "https://example.org/fixture/releases",
+            "The designer links keep their validated destinations");
+        Check(children.SequenceEqual(body.Controls.Cast<Control>()), "Changing selections reuses designer controls");
 
-        detail.Size = new Size(250, 360);
-        var narrow = (Rectangle)boundsField.GetValue(detail)!;
-        var oldHeightLimit = (int)Invoke(detail, "缩放", 100)!;
-        Check(narrow.Height > oldHeightLimit && narrow.Height > wide.Height,
-            "Long path height adapts to width and can exceed the old cap");
+        var previousTheme = 设置_v6.实例对象.界面主题;
+        void Switch(int theme)
+        {
+            设置_v6.实例对象.界面主题 = theme;
+            界面主题_v6.刷新主题(true);
+            界面主题_v6.应用当前主题到窗体(page);
+            Invoke(page, "应用详情配色");
+        }
+        try
+        {
+            Switch(1);
+            var light = label.ForeColor;
+            Check(light.ToArgb() == version.ForeColor.ToArgb() && light.GetBrightness() < 0.5f &&
+                pathView.LinkColor.ToArgb() == link.ForeColor.ToArgb(), "Light theme maps the title, fields and file link");
+            Switch(2);
+            Check(label.ForeColor.GetBrightness() > 0.5f && label.ForeColor != light,
+                "Text returns to the original dark-theme color");
+            Switch(1);
+            Check(label.ForeColor == light, "Repeated theme changes do not invert an already mapped color");
+        }
+        finally { Switch(previousTheme); }
 
-        var scroll = (int)Invoke(detail, "最大滚动偏移")!;
-        var header = (int)Invoke(detail, "缩放", 40)!;
-        Invoke(detail, "设置滚动偏移", scroll);
-        var lastLine = new Point(narrow.Left + 8, narrow.Bottom + header - scroll - 4);
-        Check(lastLine.Y >= header && lastLine.Y < detail.ClientSize.Height,
-            "Scrolling brings the end of a long path into the viewport");
-        var click = new MouseEventArgs(MouseButtons.Left, 1, lastLine.X, lastLine.Y, 0);
-        Invoke(detail, "OnMouseDown", click);
-        Invoke(detail, "OnMouseUp", click);
-        Check(opened.SequenceEqual([longPath]), "Clicking the scrolled path sends the original full file location");
-
-        Check((bool)Invoke(detail, "ProcessDialogKey", Keys.Enter)! && opened.SequenceEqual([longPath, longPath]),
-            "The path action also works from keyboard focus");
-
+        body.Dock = DockStyle.None;
+        _ = pathView.Handle;
+        body.Width = 460;
+        Invoke(page, "更新详情布局");
+        var wide = ((Control)pathView).Height;
+        body.Width = 250;
+        Invoke(page, "更新详情布局");
+        Check(((Control)pathView).Height > 100 && ((Control)pathView).Height > wide &&
+            ((Control)pathView).Height >= pathView.ContentHeight, "The full file path wraps without a height cap");
+        Check(page.Controls.Find("HCL_运行提示标题", true).Single().Top >= ((Control)pathView).Bottom,
+            "The runtime message stays below the multiline path");
+        Invoke(page, "点击文件位置", pathView, new LakeUI.LinkClickedEventArgs(longPath));
+        Invoke(page, "详情操作按键", pathView, new KeyEventArgs(Keys.Enter));
+        Check(opened.SequenceEqual([longPath, longPath]), "Both click and Enter send the original full path");
+        var extraLinks = Enumerable.Range(0, 8).Select(i =>
+            new KeyValuePair<string, Uri>(i == 1 ? "Team & " + new string('长', 110) + " 联系邮箱" : "链接 " + i,
+                new Uri($"https://example.org/test/{i}"))).ToArray();
+        Invoke(page, "绑定资料链接", extraLinks);
+        Invoke(page, "更新详情布局");
+        var more = page.Controls.Find("MB_更多链接", true).Single();
+        var popup = (ModernContextMenu)page.GetType().GetProperty("插件资料菜单", PrivateInstance)!.GetValue(page)!;
+        Check(popup.Items.Select(entry => entry.Text).SequenceEqual(["链接 6", "链接 7"]) &&
+              children.SequenceEqual(body.Controls.Cast<Control>()), "Extra contacts use the existing menu without adding controls");
+        Check(link.AccessibleName == extraLinks[1].Key && link.Text.EndsWith('…') &&
+              link.ToolTipText.Contains(extraLinks[1].Key) && link.ToolTipText.Contains(extraLinks[1].Value.AbsoluteUri),
+            "Long contact labels retain their accessible name and complete destination");
+        Check(link.TabStop && more.TabStop && link.Text.Contains("&&") && ((Control)link).Right <= body.Width,
+            "Focusable contact buttons respect literal ampersands and fit the viewport");
+        plugin.显示名称 = originalName;
         plugin.文件路径 = originalPath;
-        detail.Dock = DockStyle.Fill;
+        body.Dock = DockStyle.Top;
         Invoke(page, "显示选中插件详情", plugin);
+        Invoke(page, "点击文件位置", pathView, new LakeUI.LinkClickedEventArgs(longPath));
+        Check(popup.Items.Count == 0 && link.Text == "下载地址" && !link.ToolTipText.Contains("Team &"),
+            "Selection change clears previous overflow items and notes");
+        Check(opened.Count == 2 && pathView.Text == originalPath, "A previous plugin's location cannot be activated");
     }
 
     private static int RunPluginInstallFixture(string source)
@@ -215,9 +296,17 @@ internal static partial class Program
         var originals = menu.Items.ToArray();
         apply.Invoke(queue, [entries]);
         Check(menu.Items.Select(x => x.Text).SequenceEqual([
-            "打开任务日志", "定位输入", "定位输出", "Fixture before", "Primary copy", "Fixture after", "查看任务参数", "Fixture append"]),
+            "打开任务日志", "Before input", "Input replacement", "After input", "定位输出",
+            "Fixture before", "Primary copy", "Fixture after", "查看任务参数", "Fixture append"]),
             "Compose before, replacement, after and append with native entries");
         var click = typeof(ModernContextMenu.ModernMenuItem).GetMethod("PerformClick", PrivateInstance)!;
+        Check(ReferenceEquals(menu.Items[4], originals[2]), "LocateInput leaves the original LocateOutput action intact");
+        click.Invoke(menu.Items.Single(x => x.Text == "Input replacement"), null);
+        Check(events!.Last() == "menu:input:second", "The input replacement receives the clicked task");
+        apply.Invoke(queue, [Resolve([], null)]);
+        Check(menu.Items.Contains(originals[1]) && menu.Items.Contains(originals[2]),
+            "Conditional input replacement restores both native locations on an empty selection");
+        apply.Invoke(queue, [entries]);
         second.状态 = 编码任务状态_v6.错误;
         click.Invoke(menu.Items.Single(x => x.Text == "Fixture before"), null);
         click.Invoke(menu.Items.Single(x => x.Text == "查看任务参数"), null);

@@ -100,6 +100,10 @@ internal static partial class Program
                         "A corrupt manager configuration is backed up and plugins start disabled");
                 if (mode == "complete")
                 {
+                    // Keep SDK references, theme snapshots and LakeUI global settings in a separate STA process.
+                    var tests = Path.Combine(isolated, "FFmpegFreeUI.ThemedControlsTests.dll");
+                    File.Copy(Path.Combine(fixtures, Path.GetFileName(tests)), tests);
+                    await RunIsolatedPluginFixture(start, mode, "--themed-controls-fixture", tests);
                     var source = Path.Combine(isolated, Path.GetFileName(plugin));
                     File.Move(plugin, source);
                     File.Delete(configuration);

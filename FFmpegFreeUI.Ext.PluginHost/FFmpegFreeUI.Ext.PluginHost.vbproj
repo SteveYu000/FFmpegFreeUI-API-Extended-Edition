@@ -9,10 +9,10 @@
     <OptionStrict>On</OptionStrict>
     <RootNamespace>FFmpegFreeUI</RootNamespace>
     <AssemblyName>FFmpegFreeUI.Ext.PluginHost</AssemblyName>
-    <Version>2.6.0</Version>
-    <AssemblyVersion>2.6.0.0</AssemblyVersion>
-    <FileVersion>2.6.0.0</FileVersion>
-    <InformationalVersion>v2.6</InformationalVersion>
+    <Version>2.7.0</Version>
+    <AssemblyVersion>2.7.0.0</AssemblyVersion>
+    <FileVersion>2.7.0.0</FileVersion>
+    <InformationalVersion>v2.7</InformationalVersion>
     <Product>FFmpegFreeUI API Extended Edition Ext Plugin Host</Product>
   </PropertyGroup>
 

@@ -10,12 +10,14 @@ public sealed partial class SamplePlugin
     {
         if (host.ContextMenus is not { } menus) return;
 
+        var canLocateInput = menus.AvailableTargets.Contains(ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput);
         _registrations.Add(menus.RegisterItem(new ExtPluginContextMenuItem(
             "copy-input-paths", "复制输入文件路径",
             context => Clipboard.SetText(string.Join(Environment.NewLine, context.SelectedTasks.Select(task => task.InputPath))))
         {
-            TargetId = ExtFFmpegFreeUIEncodingQueueMenuTargets.CopyCommandLine,
-            Position = ExtPluginRelativePosition.Before,
+            TargetId = canLocateInput ? ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput
+                                      : ExtFFmpegFreeUIEncodingQueueMenuTargets.CopyCommandLine,
+            Position = canLocateInput ? ExtPluginRelativePosition.After : ExtPluginRelativePosition.Before,
             IsVisible = context => context.SelectedTasks.Any(task => !string.IsNullOrWhiteSpace(task.InputPath))
         }));
 

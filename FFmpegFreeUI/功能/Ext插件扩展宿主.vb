@@ -13,7 +13,7 @@ Imports LakeUI
 ''' </summary>
 Friend Module Ext插件扩展宿主
 
-    Private ReadOnly 支持API版本 As New Version(2, 6, 0)
+    Private ReadOnly 支持API版本 As New Version(2, 7, 0)
     Private ReadOnly 同步锁 As New Object
     Private ReadOnly 界面扩展列表 As New List(Of 已注册界面扩展)
     Private ReadOnly 安全下拉项列表 As New List(Of 已注册安全下拉项)
@@ -133,8 +133,10 @@ Friend Module Ext插件扩展宿主
                 Throw New InvalidOperationException($"插件 {registration.PluginId} 的设置页工厂没有返回有效控件")
             End If
             If page.Parent IsNot Nothing Then
+                page = Nothing
                 Throw New InvalidOperationException("插件设置页工厂必须返回尚未加入其他容器的新控件")
             End If
+            Ext主题控件.检查挂载(page)
             Dim pageForm = TryCast(page, Form)
             If pageForm IsNot Nothing AndAlso pageForm.TopLevel Then
                 pageForm.TopLevel = False
@@ -260,7 +262,12 @@ Friend Module Ext插件扩展宿主
 
         AddHandler anchorControl.Disposed, Sub() 移除界面锚点(anchor)
         For Each extension In extensions
-            应用界面扩展(anchor, extension)
+            Try
+                应用界面扩展(anchor, extension)
+            Catch ex As Exception
+                ' 新的参数窗口可能在插件已注册之后才创建。单个工厂失败不应阻止窗口或其他插件打开。
+                Trace.TraceWarning($"[FFmpegFreeUI Plugin] {extension.PluginId}/{extension.Extension.Id} 挂载到 {anchor.AnchorId} 失败：{ex}")
+            End Try
         Next
         For Each choice In choices
             应用安全下拉项(anchor, choice)
@@ -1312,46 +1319,42 @@ Friend Module Ext插件扩展宿主
             If anchor.Applied.ContainsKey(key) Then Exit Sub
         End SyncLock
 
-        Dim container As Control = Nothing
-        If anchor.Position <> Ext插件界面锚点位置_v2.装饰目标控件 Then
-            container = 获取或创建插入槽(anchor)
-        End If
-        Dim context As New 插件界面上下文(registration.PluginId,
-                                     registration.Extension.Id,
-                                     anchor,
-                                     container)
-        Dim control = registration.Extension.CreateControl.Invoke(context)
-        If registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor AndAlso control Is Nothing Then
-            Throw New InvalidOperationException($"替换型界面扩展 {registration.Extension.Id} 必须返回控件")
-        End If
-        If registration.Extension.Mode = ExtPluginUiExtensionMode.Default AndAlso
-           anchor.Position = Ext插件界面锚点位置_v2.装饰目标控件 AndAlso control IsNot Nothing Then
-            control.Dispose()
-            Throw New InvalidOperationException($"装饰型锚点 {anchor.AnchorId} 的控件工厂必须返回 null/Nothing")
-        End If
-
-        Dim applied As New 已应用界面扩展 With {
-            .Registration = registration,
-            .Context = context,
-            .Control = control
-        }
-        SyncLock 同步锁
-            anchor.Applied(key) = applied
-            获取参数面板状态(anchor.Surface).Contexts.Add(context)
-        End SyncLock
-
-        If control IsNot Nothing Then
+        If anchor.Position <> Ext插件界面锚点位置_v2.装饰目标控件 Then 获取或创建插入槽(anchor)
+        Dim context As New 插件界面上下文(registration.PluginId, registration.Extension.Id, anchor)
+        Dim applied As New 已应用界面扩展 With {.Registration = registration, .Context = context}
+        Try
+            Dim control = registration.Extension.CreateControl.Invoke(context)
+            If control IsNot Nothing AndAlso (control.IsDisposed OrElse control.Parent IsNot Nothing OrElse
+               (TypeOf control Is Form AndAlso DirectCast(control, Form).TopLevel)) Then
+                Throw New InvalidOperationException($"界面扩展 {registration.Extension.Id} 必须为每个挂载点返回新的子控件。")
+            End If
+            applied.Control = control
+            If registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor AndAlso control Is Nothing Then
+                Throw New InvalidOperationException($"替换型界面扩展 {registration.Extension.Id} 必须返回控件")
+            End If
+            If registration.Extension.Mode = ExtPluginUiExtensionMode.Default AndAlso
+               anchor.Position = Ext插件界面锚点位置_v2.装饰目标控件 AndAlso control IsNot Nothing Then
+                Throw New InvalidOperationException($"装饰型锚点 {anchor.AnchorId} 的控件工厂必须返回 null/Nothing")
+            End If
+            Ext主题控件.检查挂载(control)
+            SyncLock 同步锁
+                anchor.Applied(key) = applied
+                获取参数面板状态(anchor.Surface).Contexts.Add(context)
+            End SyncLock
+            If control Is Nothing Then Return
             If registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor Then
                 替换原生锚点(anchor, applied)
             Else
-                If control.Parent IsNot Nothing AndAlso control.Parent IsNot container Then control.Parent.Controls.Remove(control)
-                control.Margin = New Padding(0)
-                control.Dock = DockStyle.Top
-                container.Controls.Add(control)
-                AddHandler control.VisibleChanged, Sub() 重排插入槽(anchor)
-                重排插入槽(anchor)
+                加入插入槽(anchor, applied)
             End If
-        End If
+        Catch
+            SyncLock 同步锁
+                anchor.Applied.Remove(key)
+                获取参数面板状态(anchor.Surface).Contexts.Remove(context)
+            End SyncLock
+            移除已挂载项(anchor, applied)
+            Throw
+        End Try
     End Sub
 
     Private Sub 替换原生锚点(anchor As 已注册界面锚点, applied As 已应用界面扩展)
@@ -1511,79 +1514,124 @@ Friend Module Ext插件扩展宿主
         Next
     End Sub
 
-    Private Function 获取或创建插入槽(anchor As 已注册界面锚点) As TableLayoutPanel
+    ' 先确定锚点共用的外层容器，再调用插件工厂。增删、排序或混排不会替换 ContainerControl。
+    Private Function 获取或创建插入槽(anchor As 已注册界面锚点) As Control
         If anchor.Container IsNot Nothing AndAlso Not anchor.Container.IsDisposed Then Return anchor.Container
-
-        Dim isPageSlot = anchor.Position = Ext插件界面锚点位置_v2.容器顶部 OrElse
-                         anchor.Position = Ext插件界面锚点位置_v2.容器底部
-        Dim parent As Control
-        Dim slotDock As DockStyle
-        If isPageSlot Then
-            parent = anchor.AnchorControl
-            slotDock = If(anchor.Position = Ext插件界面锚点位置_v2.容器顶部,
-                          DockStyle.Top,
-                          DockStyle.Bottom)
-        Else
-            parent = anchor.AnchorControl.Parent
-            If parent Is Nothing Then Throw New InvalidOperationException($"界面锚点 {anchor.AnchorId} 尚未加入父容器")
-            If anchor.AnchorControl.Dock <> DockStyle.Top AndAlso anchor.AnchorControl.Dock <> DockStyle.Bottom Then
-                Throw New InvalidOperationException($"插入型界面锚点 {anchor.AnchorId} 必须引用 DockStyle.Top 或 DockStyle.Bottom 控件")
-            End If
-            slotDock = anchor.AnchorControl.Dock
+        Dim pageSlot = anchor.Position = Ext插件界面锚点位置_v2.容器顶部 OrElse anchor.Position = Ext插件界面锚点位置_v2.容器底部
+        Dim parent = If(pageSlot, anchor.AnchorControl, anchor.AnchorControl.Parent)
+        If parent Is Nothing Then Throw New InvalidOperationException($"界面锚点 {anchor.AnchorId} 尚未加入父容器")
+        Dim dock = If(pageSlot, If(anchor.Position = Ext插件界面锚点位置_v2.容器顶部, DockStyle.Top, DockStyle.Bottom), anchor.AnchorControl.Dock)
+        If dock <> DockStyle.Top AndAlso dock <> DockStyle.Bottom Then
+            Throw New InvalidOperationException($"插入型界面锚点 {anchor.AnchorId} 必须引用 DockStyle.Top 或 DockStyle.Bottom 控件")
         End If
 
-        Dim slot As New TableLayoutPanel With {
-            .Name = "PluginSlot_" & anchor.AnchorId.Replace("."c, "_"c).Replace("/"c, "_"c),
-            .AutoSize = True,
-            .AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            .BackColor = Color.Transparent,
-            .ColumnCount = 1,
-            .Dock = slotDock,
-            .Margin = New Padding(0),
-            .Padding = New Padding(0),
-            .RowCount = 0
-        }
-        slot.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-        parent.Controls.Add(slot)
-        If isPageSlot Then
-            parent.Controls.SetChildIndex(slot, 0)
+        Dim slot As Control
+        Dim source = Ext主题控件.最近背景(parent)
+        If TypeOf source Is V5_IGpuPresentationSource OrElse TypeOf source Is ModernPanel Then
+            ' 插槽可能混排原生控件。这里必须保留呈现表面，不能像纯主题分区那样跳过绘制。
+            slot = New ModernPanel With {
+                .BackColor = Color.Transparent, .BackColor1 = Color.Transparent, .BorderSize = 0,
+                .BorderRadius = 0, .BackgroundSource = source, .Height = 0
+            }
         Else
-            Dim targetIndex = parent.Controls.GetChildIndex(anchor.AnchorControl)
-            Dim desiredIndex = If(anchor.Position = Ext插件界面锚点位置_v2.在目标之前,
-                                  targetIndex + 1,
-                                  targetIndex)
-            parent.Controls.SetChildIndex(slot, Math.Min(Math.Max(desiredIndex, 0), parent.Controls.Count - 1))
+            slot = 创建原生插入表()
+        End If
+        slot.Name = "PluginSlot_" & anchor.AnchorId.Replace("."c, "_"c).Replace("/"c, "_"c)
+        slot.Dock = dock
+        slot.Margin = Padding.Empty
+        slot.Padding = Padding.Empty
+        parent.Controls.Add(slot)
+        If Not pageSlot Then
+            Dim before = anchor.Position = Ext插件界面锚点位置_v2.在目标之前
+            Dim index = parent.Controls.GetChildIndex(anchor.AnchorControl) + If(before = (dock = DockStyle.Top), 1, 0)
+            parent.Controls.SetChildIndex(slot, index)
         End If
         anchor.Container = slot
         Return slot
     End Function
 
+    Private Function 创建原生插入表() As TableLayoutPanel
+        Dim table As New TableLayoutPanel With {
+            .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .BackColor = Color.FromArgb(24, 24, 24),
+            .ColumnCount = 1, .RowCount = 0, .Dock = DockStyle.Top, .Margin = Padding.Empty, .Padding = Padding.Empty
+        }
+        table.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+        Return table
+    End Function
+
+    Private Sub 加入插入槽(anchor As 已注册界面锚点, applied As 已应用界面扩展)
+        Dim slot = anchor.Container
+        Dim view = applied.Control
+        Dim themed = Ext主题控件.查找(view)
+        view.Margin = Padding.Empty
+        view.Dock = DockStyle.Top
+        Dim section = TryCast(themed, Ext主题分区)
+        If section IsNot Nothing Then
+            section.嵌入参数面板 = True
+            section.排版()
+        End If
+
+        Dim mount = view
+        If TypeOf slot Is ModernPanel Then
+            If themed Is Nothing Then
+                ' 原生布局仍由表格测量，实色背景只覆盖该行，不隔断相邻的 GPU 控件。
+                Dim table = 创建原生插入表()
+                table.Controls.Add(view, 0, 0)
+                mount = table
+            Else
+                AddHandler themed.需排版, Sub() 更新插入槽高度(anchor)
+            End If
+            AddHandler mount.SizeChanged, Sub() 更新插入槽高度(anchor)
+            AddHandler mount.VisibleChanged, Sub() 更新插入槽高度(anchor)
+        End If
+        applied.Mount = mount
+        If mount.Parent IsNot slot Then slot.Controls.Add(mount)
+        重排插入槽(anchor)
+    End Sub
+
     Private Sub 重排插入槽(anchor As 已注册界面锚点)
         Dim slot = anchor.Container
-        If slot Is Nothing OrElse slot.IsDisposed Then Exit Sub
+        If slot Is Nothing OrElse slot.IsDisposed OrElse slot.Disposing Then Return
         Dim ordered As List(Of Control)
         SyncLock 同步锁
             ordered = anchor.Applied.Values.
-                Where(Function(x) x.Control IsNot Nothing).
+                Where(Function(x) x.Mount IsNot Nothing AndAlso Not x.Mount.IsDisposed).
                 OrderBy(Function(x) x.Registration.Extension.Order).
                 ThenBy(Function(x) x.Registration.PluginId, StringComparer.OrdinalIgnoreCase).
                 ThenBy(Function(x) x.Registration.Extension.Id, StringComparer.OrdinalIgnoreCase).
-                Select(Function(x) x.Control).
-                ToList()
+                Select(Function(x) x.Mount).ToList()
         End SyncLock
         slot.SuspendLayout()
         Try
-            slot.RowCount = ordered.Count
-            slot.RowStyles.Clear()
-            For index = 0 To ordered.Count - 1
-                Dim control = ordered(index)
-                control.Dock = DockStyle.Top
-                slot.SetCellPosition(control, New TableLayoutPanelCellPosition(0, index))
-                slot.RowStyles.Add(New RowStyle(SizeType.AutoSize))
-            Next
+            Dim table = TryCast(slot, TableLayoutPanel)
+            If table IsNot Nothing Then
+                table.RowCount = ordered.Count
+                table.RowStyles.Clear()
+                For i = 0 To ordered.Count - 1
+                    table.SetCellPosition(ordered(i), New TableLayoutPanelCellPosition(0, i))
+                    table.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+                Next
+            Else
+                For i = 0 To ordered.Count - 1
+                    slot.Controls.SetChildIndex(ordered(i), ordered.Count - 1 - i)
+                Next
+            End If
         Finally
             slot.ResumeLayout(True)
         End Try
+        更新插入槽高度(anchor)
+    End Sub
+
+    Private Sub 更新插入槽高度(anchor As 已注册界面锚点)
+        Dim slot = TryCast(anchor.Container, ModernPanel)
+        If slot Is Nothing OrElse slot.IsDisposed OrElse slot.Disposing Then Return
+        Dim height = 0
+        For Each child As Control In slot.Controls
+            Dim themed = Ext主题控件.查找(child)
+            ' 隐藏的父选项卡会使 WinForms.Visible 全部为 False。受管项保留插件自己的显隐意愿。
+            If If(themed Is Nothing, Not slot.Visible OrElse child.Visible, themed.Visible) Then height += child.Height
+        Next
+        If slot.DeviceLayout.Height <> height Then slot.DeviceLayout.Height = height
     End Sub
 
     Private Sub 注销界面扩展(registration As 已注册界面扩展)
@@ -1593,7 +1641,7 @@ Friend Module Ext插件扩展宿主
             界面扩展列表.Remove(registration)
             For Each anchor In 界面锚点列表
                 Dim applied As 已应用界面扩展 = Nothing
-                If anchor.Applied.TryGetValue(key, applied) Then
+                If anchor.Applied.TryGetValue(key, applied) AndAlso applied.Registration Is registration Then
                     anchor.Applied.Remove(key)
                     获取参数面板状态(anchor.Surface).Contexts.Remove(applied.Context)
                     removals.Add(Tuple.Create(anchor, applied))
@@ -1602,18 +1650,20 @@ Friend Module Ext插件扩展宿主
         End SyncLock
 
         For Each removal In removals
-            在控件线程执行(removal.Item1.AnchorControl,
-                    Sub()
-                        清理界面扩展(removal.Item2)
-                        If removal.Item2.ReplacedAnchor Then
-                            ' Visible/Enabled 的读取值会合并父容器状态，不能作为控件自身快照。
-                            removal.Item1.AnchorControl.Visible = True
-                            removal.Item1.AnchorControl.Enabled = True
-                        End If
-                        removal.Item2.Control?.Dispose()
-                        重排插入槽(removal.Item1)
-                    End Sub)
+            在控件线程执行(removal.Item1.AnchorControl, Sub() 移除已挂载项(removal.Item1, removal.Item2))
         Next
+    End Sub
+
+    Private Sub 移除已挂载项(anchor As 已注册界面锚点, item As 已应用界面扩展)
+        清理界面扩展(item)
+        If item.ReplacedAnchor Then
+            ' Visible/Enabled 的读取值会合并父容器状态，不能作为控件自身快照。
+            anchor.AnchorControl.Visible = True
+            anchor.AnchorControl.Enabled = True
+        End If
+        Dim owned = If(item.Mount, item.Control)
+        owned?.Dispose()
+        重排插入槽(anchor)
     End Sub
 
     Private Sub 移除界面锚点(anchor As 已注册界面锚点)
@@ -1760,6 +1810,8 @@ Friend Module Ext插件扩展宿主
             _pluginId = pluginId
             _displayName = displayName
             _ui = New 插件界面注册表(pluginId, AddressOf 跟踪注册)
+            ControlFactory = New Ext主题控件工厂()
+            Backdrop = New Ext背景映射服务()
             _pageEntries = New Ext插件页面入口注册表_v2(pluginId, AddressOf 跟踪注册)
             _encodingQueueToolbar = New Ext编码队列工具栏注册表_v2(pluginId, AddressOf 跟踪注册)
             _contextMenus = New Ext编码队列右键菜单宿主.注册表(pluginId, AddressOf 跟踪注册)
@@ -1802,6 +1854,9 @@ Friend Module Ext插件扩展宿主
                 Return _encodingQueueToolbar
             End Get
         End Property
+
+        Public ReadOnly Property ControlFactory As IExtPluginControlFactory Implements IExtFFmpegFreeUIHost.ControlFactory
+        Public ReadOnly Property Backdrop As IExtPluginBackdropService Implements IExtFFmpegFreeUIHost.Backdrop
 
         Public ReadOnly Property ContextMenus As IExtPluginContextMenuRegistry Implements IExtFFmpegFreeUIHost.ContextMenus
             Get
@@ -2068,15 +2123,13 @@ Friend Module Ext插件扩展宿主
         Implements IExtPluginUiContext
 
         Private ReadOnly _anchor As 已注册界面锚点
-        Private ReadOnly _container As Control
 
-        Public Sub New(pluginId As String, extensionId As String, anchor As 已注册界面锚点, container As Control)
+        Public Sub New(pluginId As String, extensionId As String, anchor As 已注册界面锚点)
             Me.PluginId = pluginId
             Me.ExtensionId = extensionId
             Me.AnchorId = anchor.AnchorId
             Me.SurfaceId = 获取参数面板状态(anchor.Surface).SurfaceId
             _anchor = anchor
-            _container = container
         End Sub
 
         Public ReadOnly Property PluginId As String Implements IExtPluginUiContext.PluginId
@@ -2092,7 +2145,7 @@ Friend Module Ext插件扩展宿主
 
         Public ReadOnly Property ContainerControl As Control Implements IExtPluginUiContext.ContainerControl
             Get
-                Return _container
+                Return _anchor.Container
             End Get
         End Property
 
@@ -2282,7 +2335,7 @@ Friend Module Ext插件扩展宿主
         Public Property AnchorControl As Control
         Public Property Surface As Form_v6_参数面板
         Public Property Position As Ext插件界面锚点位置_v2
-        Public Property Container As TableLayoutPanel
+        Public Property Container As Control
         Public ReadOnly Applied As New Dictionary(Of String, 已应用界面扩展)(StringComparer.OrdinalIgnoreCase)
         Public ReadOnly AppliedChoices As New Dictionary(Of String, 已应用安全下拉项)(StringComparer.OrdinalIgnoreCase)
         Public Property ChoiceEventAttached As Boolean
@@ -2292,6 +2345,7 @@ Friend Module Ext插件扩展宿主
         Public Property Registration As 已注册界面扩展
         Public Property Context As 插件界面上下文
         Public Property Control As Control
+        Public Property Mount As Control
         Public Property ReplacedAnchor As Boolean
         Public Property CleanupCalled As Boolean
     End Class

@@ -212,6 +212,7 @@ Friend Module Ext插件页面与工具栏宿主
                 Throw New InvalidOperationException($"插件页面 {registration.Extension.Id} 的工厂没有返回有效控件")
             End If
             If pageControl.Parent IsNot Nothing Then
+                pageControl = Nothing
                 Throw New InvalidOperationException("插件页面工厂必须返回尚未加入其他容器的新控件")
             End If
             Dim pageForm = TryCast(pageControl, Form)
@@ -219,6 +220,7 @@ Friend Module Ext插件页面与工具栏宿主
                 pageForm.TopLevel = False
                 pageForm.FormBorderStyle = FormBorderStyle.None
             End If
+            Ext主题控件.检查挂载(pageControl)
             pageControl.Dock = DockStyle.Fill
             target.ConfigurePage?.Invoke(pageControl)
 
@@ -350,8 +352,10 @@ Friend Module Ext插件页面与工具栏宿主
                 Throw New InvalidOperationException("工具栏扩展必须返回普通 Control 或非顶级窗体")
             End If
             If control.Parent IsNot Nothing Then
+                control = Nothing
                 Throw New InvalidOperationException("工具栏扩展工厂必须返回尚未加入其他容器的新控件")
             End If
+            Ext主题控件.检查挂载(control)
             control.Dock = DockStyle.None
             control.Margin = Padding.Empty
             control.Height = context.RecommendedHeight
@@ -365,19 +369,36 @@ Friend Module Ext插件页面与工具栏宿主
             SyncLock 同步锁
                 target.Applied.Add(key, applied)
             End SyncLock
-            Dim slot = 获取或创建工具栏插入槽(target, registration.Extension.Position)
-            slot.Controls.Add(control)
-            重排工具栏插入槽(target, registration.Extension.Position)
+            ' 每个原生插件保留 FlowLayoutPanel，主题按钮直接按设备像素参与宿主停靠。
+            ' 按单个注册排序，才能在两个传统控件之间插入主题控件。
+            If Ext主题控件.查找(control) Is Nothing Then
+                Dim slot As New FlowLayoutPanel With {
+                    .Name = $"ExtToolbarSlot_{target.TargetId.Replace("."c, "_"c)}_{registration.Extension.Position}",
+                    .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                    .BackColor = Color.Transparent, .Dock = DockStyle.Left,
+                    .FlowDirection = FlowDirection.LeftToRight, .Margin = Padding.Empty,
+                    .Padding = Padding.Empty, .WrapContents = False
+                }
+                applied.Mount = slot
+                slot.Controls.Add(control)
+                AddHandler slot.SizeChanged, Sub() target.RefreshLayout?.Invoke()
+            Else
+                applied.Mount = control
+                control.Dock = DockStyle.Left
+                Dim button = TryCast(Ext主题控件.查找(control), Ext主题按钮)
+                If button IsNot Nothing Then button.顶栏项 = True
+            End If
+            target.Toolbar.Controls.Add(applied.Mount)
+            重排工具栏原生插入槽(target.Toolbar)
             target.RefreshLayout?.Invoke()
         Catch
             If applied IsNot Nothing Then
                 SyncLock 同步锁
                     target.Applied.Remove(key)
                 End SyncLock
-                control?.Parent?.Controls.Remove(control)
                 清理工具栏扩展(applied)
-                重排工具栏插入槽(target, registration.Extension.Position)
-                清理空工具栏插入槽(target, registration.Extension.Position)
+                applied.Mount?.Dispose()
+                重排工具栏原生插入槽(target.Toolbar)
                 target.RefreshLayout?.Invoke()
             End If
             control?.Dispose()
@@ -385,109 +406,39 @@ Friend Module Ext插件页面与工具栏宿主
         End Try
     End Sub
 
-    Private Function 获取或创建工具栏插入槽(target As 已注册工具栏目标,
-                                      position As ExtPluginRelativePosition) As FlowLayoutPanel
-        Dim current = If(position = ExtPluginRelativePosition.Before, target.BeforeSlot, target.AfterSlot)
-        If current IsNot Nothing AndAlso Not current.IsDisposed Then Return current
-
-        Dim slot As New FlowLayoutPanel With {
-            .Name = $"ExtToolbarSlot_{target.TargetId.Replace("."c, "_"c)}_{position}",
-            .AutoSize = True,
-            .AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            .BackColor = Color.Transparent,
-            .Dock = target.TargetControl.Dock,
-            .FlowDirection = FlowDirection.LeftToRight,
-            .Margin = Padding.Empty,
-            .Padding = Padding.Empty,
-            .WrapContents = False
-        }
-        target.Toolbar.Controls.Add(slot)
-        If position = ExtPluginRelativePosition.Before Then
-            target.BeforeSlot = slot
-        Else
-            target.AfterSlot = slot
-        End If
-        重排工具栏原生插入槽(target.Toolbar)
-        AddHandler slot.SizeChanged, Sub() target.RefreshLayout?.Invoke()
-        Return slot
-    End Function
-
-    ''' <summary>
-    ''' 统一重建 DockStyle.Left 的 Z 顺序，避免靠近最右侧按钮的插入槽抢占 DockStyle.Fill 状态区。
-    ''' WinForms 的左停靠视觉顺序与 Controls 索引相反，因此非左停靠控件保持在低索引。
-    ''' </summary>
     Private Sub 重排工具栏原生插入槽(toolbar As Control)
-        If toolbar Is Nothing OrElse toolbar.IsDisposed Then Exit Sub
-
+        If toolbar Is Nothing OrElse toolbar.IsDisposed OrElse toolbar.Disposing Then Return
         Dim targets As List(Of 已注册工具栏目标)
         SyncLock 同步锁
-            targets = 工具栏目标表.Values.
-                Where(Function(item) item.Toolbar Is toolbar).
-                ToList()
+            targets = 工具栏目标表.Values.Where(Function(item) item.Toolbar Is toolbar).ToList()
         End SyncLock
-        Dim slots = targets.
-            SelectMany(Function(item) New Control() {item.BeforeSlot, item.AfterSlot}).
-            Where(Function(control) control IsNot Nothing AndAlso Not control.IsDisposed).
-            ToList()
-        Dim nativeLeft = toolbar.Controls.Cast(Of Control)().
-            Where(Function(control) control.Dock = DockStyle.Left AndAlso
-                                          Not slots.Any(Function(slot) slot Is control)).
-            OrderByDescending(Function(control) toolbar.Controls.GetChildIndex(control)).
-            ToList()
-        Dim desiredLeft As New List(Of Control)
-        For Each nativeControl In nativeLeft
-            Dim nativeTarget = targets.FirstOrDefault(Function(item) item.TargetControl Is nativeControl)
-            If nativeTarget?.BeforeSlot IsNot Nothing AndAlso Not nativeTarget.BeforeSlot.IsDisposed Then
-                desiredLeft.Add(nativeTarget.BeforeSlot)
+        Dim slots = targets.SelectMany(Function(t) t.Applied.Values).Select(Function(a) a.Mount).ToHashSet()
+        Dim ordered As New List(Of Control)
+        For Each item In toolbar.Controls.Cast(Of Control)().Reverse()
+            ' 窄窗口会临时取消换行按钮的左停靠，但它仍是一个有效目标。
+            If slots.Contains(item) OrElse (item.Dock <> DockStyle.Left AndAlso Not TypeOf item Is ModernButton) Then Continue For
+            Dim target = targets.FirstOrDefault(Function(t) t.TargetControl Is item)
+            If target Is Nothing Then
+                ordered.Add(item)
+                Continue For
             End If
-            desiredLeft.Add(nativeControl)
-            If nativeTarget?.AfterSlot IsNot Nothing AndAlso Not nativeTarget.AfterSlot.IsDisposed Then
-                desiredLeft.Add(nativeTarget.AfterSlot)
-            End If
+            Dim controls = target.Applied.Values.
+                Where(Function(a) a.Mount IsNot Nothing AndAlso a.Mount.Parent Is toolbar).
+                OrderBy(Function(a) a.Registration.Extension.Order).
+                ThenBy(Function(a) a.Registration.PluginId, StringComparer.OrdinalIgnoreCase).
+                ThenBy(Function(a) a.Registration.Extension.Id, StringComparer.OrdinalIgnoreCase).ToArray()
+            ordered.AddRange(controls.Where(Function(a) a.Registration.Extension.Position = ExtPluginRelativePosition.Before).Select(Function(a) a.Mount))
+            ordered.Add(item)
+            ordered.AddRange(controls.Where(Function(a) a.Registration.Extension.Position = ExtPluginRelativePosition.After).Select(Function(a) a.Mount))
         Next
-        Dim nonLeft = toolbar.Controls.Cast(Of Control)().
-            Where(Function(control) control.Dock <> DockStyle.Left).
-            OrderBy(Function(control) toolbar.Controls.GetChildIndex(control)).
-            ToList()
-
+        ' Dock.Left 的显示顺序与集合索引相反，非 Left 控件仍保留在最前面。
         toolbar.SuspendLayout()
         Try
-            For index = 0 To nonLeft.Count - 1
-                toolbar.Controls.SetChildIndex(nonLeft(index), index)
-            Next
-            For index = 0 To desiredLeft.Count - 1
-                Dim desiredIndex = nonLeft.Count + desiredLeft.Count - index - 1
-                toolbar.Controls.SetChildIndex(desiredLeft(index), desiredIndex)
+            For i = 0 To ordered.Count - 1
+                toolbar.Controls.SetChildIndex(ordered(i), toolbar.Controls.Count - i - 1)
             Next
         Finally
             toolbar.ResumeLayout(True)
-        End Try
-    End Sub
-
-    Private Sub 重排工具栏插入槽(target As 已注册工具栏目标,
-                             position As ExtPluginRelativePosition)
-        Dim slot = If(position = ExtPluginRelativePosition.Before, target.BeforeSlot, target.AfterSlot)
-        If slot Is Nothing OrElse slot.IsDisposed Then Exit Sub
-        Dim controls As List(Of Control)
-        SyncLock 同步锁
-            controls = target.Applied.Values.
-                Where(Function(item) item.Registration.Extension.Position = position).
-                OrderBy(Function(item) item.Registration.Extension.Order).
-                ThenBy(Function(item) item.Registration.PluginId, StringComparer.OrdinalIgnoreCase).
-                ThenBy(Function(item) item.Registration.Extension.Id, StringComparer.OrdinalIgnoreCase).
-                Select(Function(item) item.Control).
-                ToList()
-        End SyncLock
-
-        slot.SuspendLayout()
-        Try
-            For index = 0 To controls.Count - 1
-                Dim control = controls(index)
-                If control.Parent IsNot slot Then slot.Controls.Add(control)
-                slot.Controls.SetChildIndex(control, index)
-            Next
-        Finally
-            slot.ResumeLayout(True)
         End Try
     End Sub
 
@@ -508,24 +459,10 @@ Friend Module Ext插件页面与工具栏宿主
             target.Toolbar,
             Sub()
                 清理工具栏扩展(removal)
-                removal.Control?.Dispose()
-                重排工具栏插入槽(target, registration.Extension.Position)
-                清理空工具栏插入槽(target, registration.Extension.Position)
+                removal.Mount?.Dispose()
+                重排工具栏原生插入槽(target.Toolbar)
                 target.RefreshLayout?.Invoke()
             End Sub)
-    End Sub
-
-    Private Sub 清理空工具栏插入槽(target As 已注册工具栏目标,
-                               position As ExtPluginRelativePosition)
-        Dim slot = If(position = ExtPluginRelativePosition.Before, target.BeforeSlot, target.AfterSlot)
-        If slot Is Nothing OrElse slot.IsDisposed OrElse slot.Controls.Count > 0 Then Exit Sub
-        slot.Dispose()
-        If position = ExtPluginRelativePosition.Before Then
-            target.BeforeSlot = Nothing
-        Else
-            target.AfterSlot = Nothing
-        End If
-        重排工具栏原生插入槽(target.Toolbar)
     End Sub
 
     Private Sub 移除页面目标(target As 已注册页面目标)
@@ -553,10 +490,8 @@ Friend Module Ext插件页面与工具栏宿主
         End SyncLock
         For Each item In applied
             清理工具栏扩展(item)
-            item.Control?.Dispose()
+            item.Mount?.Dispose()
         Next
-        target.BeforeSlot?.Dispose()
-        target.AfterSlot?.Dispose()
         重排工具栏原生插入槽(target.Toolbar)
     End Sub
 
@@ -629,8 +564,6 @@ Friend Module Ext插件页面与工具栏宿主
         Public Property Toolbar As Control
         Public Property TargetControl As Control
         Public Property RefreshLayout As Action
-        Public Property BeforeSlot As FlowLayoutPanel
-        Public Property AfterSlot As FlowLayoutPanel
         Public ReadOnly Applied As New Dictionary(Of String, 已应用工具栏扩展)(StringComparer.OrdinalIgnoreCase)
     End Class
 
@@ -653,6 +586,7 @@ Friend Module Ext插件页面与工具栏宿主
     End Class
 
     Private NotInheritable Class 已应用工具栏扩展
+        Public Property Mount As Control
         Public Property Registration As 已注册工具栏扩展
         Public Property Context As 插件工具栏上下文
         Public Property Control As Control

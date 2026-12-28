@@ -18,6 +18,18 @@ initialization order, and honest reporting of required-dependency / initializati
 failures. The test does not install plugins into the user's application or reuse
 an SDK already loaded by another case. Fixture outputs stay in `PluginLoadFixture/`.
 
+## Ext theme controls and background mapping
+
+The full run starts the `FFmpegFreeUI.ThemedControlsTests` fixture in a separate
+STA process. It compares factory styles with reviewed values and actual host
+controls, checks delayed selection events during preset restore, exercises narrow
+layouts, mixed parameter and toolbar controls, and verifies local background
+fallback and cleanup. It also checks option values and unavailable entries,
+table selection by key, overview highlighting, secondary page ownership and
+nested popup menus. The menu fixture covers insertion before and after LocateInput,
+replacement and preservation of LocateOutput. Visual checks of DX11 and DX12 still require running the
+compiled application with personalization off and on.
+
 ## VMAF AUTO contract
 
 - New/empty selections default to AUTO; saved explicit selections remain manual.

@@ -8,8 +8,10 @@
     <Project Path="Samples/FFmpegFreeUI.Ext.BackgroundTest/FFmpegFreeUI.Ext.BackgroundTest.csproj" />
     <Project Path="Samples/FFmpegFreeUI.Ext.PluginApi.Sample/FFmpegFreeUI.Ext.PluginApi.Sample.csproj" />
     <Project Path="Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/FFmpegFreeUI.Ext.PluginApi.VbVmafSample.vbproj" />
+    <Project Path="Samples/FFmpegFreeUI.Ext.ThemedControls/FFmpegFreeUI.Ext.ThemedControls.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="tests/FFmpegFreeUI.ThemedControlsTests/FFmpegFreeUI.ThemedControlsTests.csproj" />
     <Project Path="tests/FFmpegFreeUI.RegressionTests/FFmpegFreeUI.RegressionTests.csproj" />
     <Project Path="tests/FFmpegFreeUI.PluginLoadFixture/FFmpegFreeUI.PluginLoadFixture.vbproj" />
     <Project Path="Tools/QualityEngineChecks/QualityEngineChecks.vbproj" />

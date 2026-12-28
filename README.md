@@ -2,7 +2,7 @@
 
 仓库标识：`FFmpegFreeUI-API-Extended-Edition`
 
-当前版本：`v6.6.20-ext.1+v2.6`（官方基线 `v6.6.20`、扩展修订 `ext.1`、Ext API `v2.6`）
+当前开发版为 `v6.6.20-ext.1+v2.7`，官方基线 `v6.6.20`，扩展修订 `ext.1`，Ext API `v2.7`。
 
 版本规则：`v{官方版本号}-ext.{扩展修订号}+v{Ext API 主版本.次版本}`。
 
@@ -12,11 +12,12 @@
 
 Ext Plugin API v2 补充官方插件 API 尚未提供的能力，主要包括：
 
+- 用 `host.ControlFactory` 创建跟随宿主样式的表格、总览、字段、圆角卡片、二级侧栏和弹出菜单，或用 `host.Backdrop` 给自排版页面接入个性化背景。两者都只需引用 Ext SDK。[v2.7 开发指南](doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [可运行示例](Samples/FFmpegFreeUI.Ext.ThemedControls)
 - 发现参数面板全部页面和原生控件，读取、修改、装饰或按资源租约替换控件；
 - 在每个参数页顶部或底部插入输入框、下拉框、按钮及任意 WinForms 控件，并把插件状态随 v6 预设保存；
 - 在左侧主导航或参数面板一级导航的任意原生选项卡上方/下方插入任意数量的插件页面；
 - 在编码队列顶部任意原生按钮的左侧/右侧插入自定义 WinForms 控件；
-- 在编码队列列表的右键菜单中新增操作，或替换原生项的文字和操作。
+- 在编码队列列表的右键菜单中新增操作，或替换原生项的文字和操作。v2.7 新增「定位输入」目标 `LocateInput`。
 - 在插件管理器中提供可选设置页，不占用主窗口最左侧导航；
 - 基于宿主当前正在查看的完整预设生成插件私有参数总览行，使参数面板、预设管理和其他总览保持一致；
 - 声明式追加 FFmpeg 参数，使参数预览、命令模板和实际执行使用同一结果；
@@ -36,7 +37,7 @@ Ext Plugin API v2 是可选组件。只有程序根目录同时存在 `FFmpegFre
 
 ### 插件管理与处理顺序
 
-官方和 Ext 插件均可嵌入 `plugin-metadata.json`。插件管理页从 DLL 读取描述、作者、联系人、下载 / 更新、反馈和源码链接，停用的插件也能查看。多个插件替换同一右键菜单项时，按管理页优先级使用第一个适用的替换。 [插件详情元数据](doc/Ext-Plugin-API-v2.6.zh-CN.md#plugin-metadata) · [右键菜单接口](doc/Ext-Plugin-API-v2.6.zh-CN.md#encoding-queue-context-menu)
+官方和 Ext 插件均可嵌入 `plugin-metadata.json`。插件管理页从 DLL 读取描述、作者、联系人、下载地址、反馈和源码链接，停用的插件也能查看。多个插件替换同一右键菜单项时，按管理页优先级使用第一个适用的替换。 [插件详情元数据](doc/Ext-Plugin-API-v2.7.zh-CN.md#plugin-metadata) · [右键菜单接口](doc/Ext-Plugin-API-v2.7.zh-CN.md#encoding-queue-context-menu)
 
 主页面的“插件管理”可查看 `Plugin` 目录中的全部 `*.3fui.dll`、启用状态、官方/Ext/双接口类型、插件与程序集版本、Ext SDK 程序集引用版本、推断的最低 Ext API 版本及加载错误。Ext 插件还可以选择在详情卡片中注册设置齿轮，在插件管理页面内部显示自己的设置页。拖动列表或使用上移/下移即可设置插件优先级；同一官方队列事件及同一 Ext 处理阶段按列表从上到下串行进入插件，顺序修改对下一次调用立即生效。
 
@@ -46,11 +47,11 @@ Ext Plugin API v2 是可选组件。只有程序根目录同时存在 `FFmpegFre
 
 ### 开发文档与示例
 
-完整的接入方法、需求选型、架构模型与各版本能力说明，请阅读 [Ext Plugin API v2 插件开发指南导航](doc/Ext-Plugin-API-v2.zh-CN.md)，或直接打开对应版本的独立指南：[v2.6（最新）](doc/Ext-Plugin-API-v2.6.zh-CN.md) · [v2.5](doc/Ext-Plugin-API-v2.5.zh-CN.md) · [v2.4](doc/Ext-Plugin-API-v2.4.zh-CN.md) · [v2.3](doc/Ext-Plugin-API-v2.3.zh-CN.md) · [v2.2](doc/Ext-Plugin-API-v2.2.zh-CN.md)。
+完整的接入方法、需求选型、架构模型与各版本能力说明，请阅读 [Ext Plugin API v2 插件开发指南导航](doc/Ext-Plugin-API-v2.zh-CN.md)，或直接打开对应版本的独立指南：[v2.7（开发版）](doc/Ext-Plugin-API-v2.7.zh-CN.md) · [v2.6](doc/Ext-Plugin-API-v2.6.zh-CN.md) · [v2.5](doc/Ext-Plugin-API-v2.5.zh-CN.md) · [v2.4](doc/Ext-Plugin-API-v2.4.zh-CN.md) · [v2.3](doc/Ext-Plugin-API-v2.3.zh-CN.md) · [v2.2](doc/Ext-Plugin-API-v2.2.zh-CN.md)。
 
 仓库同时提供 [C# v2.6 综合示例](Samples/FFmpegFreeUI.Ext.PluginApi.Sample) 和 [VB.NET v2.2 兼容基线示例](Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample)。C# 示例覆盖右键菜单、插件详情元数据、预设总览行、导航页面、编码队列工具栏控件、插件管理内设置页、动态参数控件、声明式参数和自定义命令步骤；两者分别以 SHA-256 与 VMAF 展示成功后处理。
 
-SDK 已发布到 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk)，独立插件推荐直接使用 `PackageReference`；源码引用和 DLL + XML 文档引用继续用于 SDK 联调与离线开发。`ExtDeployFFmpegFreeUIPlugin` MSBuild 目标可用一条命令完成插件还原、编译与依赖部署，具体配置见对应版本开发指南的第 2 节与第 4 节（v2.3 及以上支持 NuGet 与一键部署）。
+SDK 已发布到 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk)，独立插件可通过 `PackageReference` 引用已发布的版本。联调 v2.7 时可直接引用 SDK 项目或使用本地包；源码引用和 DLL + XML 文档引用继续用于 SDK 联调与离线开发。`ExtDeployFFmpegFreeUIPlugin` MSBuild 目标可用一条命令完成插件还原、编译与依赖部署，具体配置见对应版本开发指南的第 2 节与第 4 节（v2.3 及以上支持 NuGet 与一键部署）。
 
 从源码构建主程序只需正常克隆仓库并执行 `dotnet restore`。
 

@@ -714,6 +714,7 @@ Public Class 插件管理
                     Dim requiresV24 As Boolean
                     Dim requiresV25 As Boolean
                     Dim requiresV26 As Boolean
+                    Dim requiresV27 As Boolean
                     For Each handle In metadata.AssemblyReferences
                         Dim reference = metadata.GetAssemblyReference(handle)
                         If String.Equals(metadata.GetString(reference.Name), "FFmpegFreeUI.Ext.PluginSdk", StringComparison.OrdinalIgnoreCase) Then
@@ -745,20 +746,41 @@ Public Class 插件管理
                         "IExtPluginContextMenuRegistry", "ExtPluginContextMenuItem", "ExtPluginContextMenuReplacement",
                         "ExtPluginEncodingQueueMenuContext", "ExtPluginEncodingQueueMenuTask", "ExtFFmpegFreeUIEncodingQueueMenuTargets"
                     }
+                    Dim v27Types = New HashSet(Of String)(StringComparer.Ordinal) From {
+                        "IExtPluginControlFactory", "IExtPluginBackdropService", "IExtBackdropPanel", "ExtBackdropMode",
+                        "IExtControl", "IExtValueNotificationScope", "IExtEditor", "ExtButtonStyle", "ExtControlTone",
+                        "ExtFieldWidth", "ExtButtonOptions", "IExtButton", "ExtLabelOptions", "IExtLabel", "ExtTextBoxOptions",
+                        "IExtTextBox", "ExtComboBoxOptions", "IExtComboBox", "ExtCheckBoxOptions", "IExtCheckBox", "ExtPageOptions",
+                        "IExtPage", "ExtSectionOptions", "ExtFieldOptions", "IExtField", "IExtFieldGroup", "IExtSection",
+                        "ExtSurfaceStyle", "ExtCheckBoxStyle", "ExtChoice", "IExtChoiceBox", "IExtListBox",
+                        "ExtTableColumn", "ExtTableRow", "ExtTableStyle", "ExtTableOptions", "IExtTable", "ExtTableRowEventArgs",
+                        "ExtTextViewerStyle", "ExtTextViewerOptions", "ExtOverviewCategory", "ExtOverviewLine", "IExtTextViewer",
+                        "IExtSlider", "IExtSwitch", "IExtProgressBar", "IExtTabList", "ExtPopupMenuItem", "IExtPopupMenu"
+                    }
                     For Each handle In metadata.TypeReferences
                         Dim reference = metadata.GetTypeReference(handle)
                         Dim typeName = metadata.GetString(reference.Name)
+                        If v27Types.Contains(typeName) AndAlso
+                            metadata.StringComparer.Equals(reference.Namespace, "FFmpegFreeUI.Ext.PluginSdk") Then requiresV27 = True
                         If v23Types.Contains(typeName) Then requiresV23 = True
                         If v24Types.Contains(typeName) Then requiresV24 = True
                         If v25Types.Contains(typeName) Then requiresV25 = True
                         If v26Types.Contains(typeName) AndAlso
                             metadata.StringComparer.Equals(reference.Namespace, "FFmpegFreeUI.Ext.PluginSdk") Then requiresV26 = True
                     Next
-                    If Not requiresV25 OrElse Not requiresV24 OrElse Not requiresV23 Then
+                    If hasExtReference AndAlso Not requiresV27 Then
                         For Each handle In metadata.MemberReferences
                             Dim member = metadata.GetMemberReference(handle)
                             Dim memberName = metadata.GetString(member.Name)
-                            If String.Equals(memberName, "PresetOverview", StringComparison.Ordinal) OrElse
+                            If (memberName = "get_ControlFactory" OrElse memberName = "get_Backdrop") AndAlso
+                               member.Parent.Kind = HandleKind.TypeReference Then
+                                Dim declaringType = metadata.GetTypeReference(CType(member.Parent, TypeReferenceHandle))
+                                If metadata.StringComparer.Equals(declaringType.Namespace, "FFmpegFreeUI.Ext.PluginSdk") AndAlso
+                                   metadata.StringComparer.Equals(declaringType.Name, "IExtFFmpegFreeUIHost") Then
+                                    requiresV27 = True
+                                    Exit For
+                                End If
+                            ElseIf String.Equals(memberName, "PresetOverview", StringComparison.Ordinal) OrElse
                                String.Equals(memberName, "get_PresetOverview", StringComparison.Ordinal) OrElse
                                String.Equals(memberName, "RegisterRowProvider", StringComparison.Ordinal) Then
                                 requiresV25 = True
@@ -776,7 +798,7 @@ Public Class 插件管理
                     End If
 
                     If hasExtReference Then
-                        Dim minor = If(requiresV26, 6, If(requiresV25, 5, If(requiresV24, 4, If(requiresV23, 3, 2))))
+                        Dim minor = If(requiresV27, 7, If(requiresV26, 6, If(requiresV25, 5, If(requiresV24, 4, If(requiresV23, 3, 2)))))
                         info.ExtAPI最低版本 = $"v2.{minor}（推断）"
                     End If
                     If hasOfficialEntry AndAlso hasExtReference Then

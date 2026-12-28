@@ -1,5 +1,12 @@
 Public Module 界面配色_v6
 
+    ' 动态文案使用与设计器相同的语义色。浅色和系统主题映射统一交给界面主题_v6。
+    Friend ReadOnly 主要操作色 As Color = Color.CornflowerBlue
+    Friend ReadOnly 成功提示色 As Color = Color.YellowGreen
+    Friend ReadOnly 等待提示色 As Color = Color.Orange
+    Friend ReadOnly 危险操作色 As Color = Color.IndianRed
+    Friend ReadOnly 次要文本色 As Color = Color.DarkGray
+
     Public ReadOnly Property 错误文本色 As Color
         Get
             Return Color.FromArgb(224, 112, 112)

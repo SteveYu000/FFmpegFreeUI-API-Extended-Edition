@@ -88,6 +88,7 @@ Partial Public Class FormMain_v6
 
     Private Sub 配置插件页面背景核心(页面 As Control)
         Dim 根面板 = 查找可绑定背景映射的插件ModernPanel(页面)
+        If 根面板 IsNot Nothing AndAlso 界面主题_v6.尝试绑定插件底板(根面板, Me) Then Return
         If 根面板 IsNot Nothing Then 绑定选项卡核心(根面板)
     End Sub
 

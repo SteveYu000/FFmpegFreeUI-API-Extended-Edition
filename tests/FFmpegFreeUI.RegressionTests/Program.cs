@@ -13,6 +13,12 @@ internal static partial class Program
 
     private static async Task<int> MainAsync(string[] args)
     {
+        if (args is ["--themed-controls-fixture", var assembly])
+        {
+            var run = Assembly.LoadFrom(assembly).GetType("ThemedControlsTests", true)!.GetMethod("Run")!;
+            Console.WriteLine(JsonSerializer.Serialize(new { FeatureChecks = (int)run.Invoke(null, null)! }));
+            return 0;
+        }
         if (args.Length == 2 && args[0] == "--plugin-load-fixture") return RunPluginLoadFixture(args[1]);
         if (args is ["--plugin-manager-fixture", "enabled" or "disabled"]) return RunPluginManagerFixture(args[1] == "enabled");
         if (args is ["--plugin-install-fixture", var pluginSource]) return RunPluginInstallFixture(pluginSource);

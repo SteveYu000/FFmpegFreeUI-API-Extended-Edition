@@ -61,7 +61,85 @@ Public Module 界面主题_v6
     Private _Windows主题色 As Color = SystemColors.Highlight
     Public Event 主题已更改()
 
+    ' 主程序只认识 Control 和委托。未安装 Ext DLL 时不创建任何插件服务。
+    Friend Event 插件字体或动画已更改()
+    Friend Event 插件背景已更改()
+    Private ReadOnly 插件底板 As New ConditionalWeakTable(Of Control, Action(Of Control))
+
+    Friend Sub 通知插件字体或动画更改()
+        RaiseEvent 插件字体或动画已更改()
+    End Sub
+
+    Friend Sub 通知插件背景更改()
+        RaiseEvent 插件背景已更改()
+    End Sub
+
+    Friend Sub 登记插件底板(panel As Control, bind As Action(Of Control))
+        插件底板.Add(panel, bind)
+    End Sub
+
+    Friend Function 尝试绑定插件底板(panel As Control, source As Control) As Boolean
+        Dim bind As Action(Of Control) = Nothing
+        If Not 插件底板.TryGetValue(panel, bind) Then Return False
+        bind(source)
+        Return True
+    End Function
+
+    ' 在首次 ControlAdded 前保存深色设计值。后续只更新发生变化的基准属性，
+    ' 不能把当前显示的浅色再次采集进快照。
+    Friend Sub 应用插件菜单主题(menu As ModernContextMenu)
+        应用对象颜色(menu, _当前浅色)
+    End Sub
+
+    ' ControlAdded 会在子页面首次挂载时重新应用主题。保留插件二级导航的实际背景模式，
+    ' 让首次挂载、动态切换和主题重放走同一条规则。
+    Friend Sub 应用插件导航主题(tabs As ModernTabListControl, mapped As Boolean)
+        获取或创建快照(tabs).插件导航映射 = mapped
+        应用对象颜色(tabs, _当前浅色)
+    End Sub
+
+    Friend Sub 登记插件控件(control As Control)
+        If TypeOf control Is HtmlColorLabel Then 获取或创建快照(control).插件透明标签 = True
+        应用对象颜色(control, _当前浅色)
+    End Sub
+
+    Friend Sub 更新插件前景(control As Control, original As Color, Optional 同步按下边框 As Boolean = False)
+        Dim snapshot = 获取或创建快照(control)
+        For Each prop In snapshot.颜色.Keys
+            If prop.Name <> NameOf(Control.ForeColor) AndAlso Not (同步按下边框 AndAlso prop.Name = NameOf(ModernButton.PressedBorderColor)) Then Continue For
+            snapshot.颜色(prop) = original
+            prop.SetValue(control, 解析主题颜色(control, prop.Name, original, _当前浅色))
+        Next
+    End Sub
+
+    ' LakeUI 会先解码 &amp; 再解码 &lt; 等。分隔原始 & 后的文本，避免把用户输入的实体解码两次。
+    Friend Function 标签纯文本(text As String) As String
+        Dim parts = If(text, "").Split("&"c).Select(Function(part) part.Replace("<", "&lt;").Replace(">", "&gt;"))
+        Dim encoded = String.Join("&amp;<span></span>", parts).ReplaceLineEndings("<br>")
+        ' 浅色主题会改写 color:...，只让宿主生成的样式参与映射，保留用户输入的字面值。
+        Return System.Text.RegularExpressions.Regex.Replace(encoded, "(?i)color(?=\s*:)", "$0<span></span>")
+    End Function
+
+    Friend Sub 更新插件标题(label As HtmlColorLabel, html As String)
+        Dim snapshot = 获取或创建快照(label)
+        snapshot.Html文本 = html
+        snapshot.有Html颜色 = True
+        snapshot.上次Html文本 = If(_当前浅色, 转换Html为浅色(html), html)
+        label.Text = snapshot.上次Html文本
+    End Sub
+
+    ' 插件底板自行决定何时使用实色，浅色主题的毛玻璃规则不能将其再次变为半透明。
+    Friend Sub 更新插件底色(panel As ModernPanel, value As Color)
+        Dim snapshot = 获取或创建快照(panel)
+        snapshot.固定底色 = value
+        panel.BackColor = value
+        panel.BackColor1 = value
+    End Sub
+
     Private NotInheritable Class 控件主题快照
+        Public Property 固定底色 As Color?
+        Public Property 插件透明标签 As Boolean
+        Public Property 插件导航映射 As Boolean?
         Public ReadOnly 颜色 As New Dictionary(Of PropertyInfo, Color)
         Public Property Html文本 As String
         Public Property 有Html颜色 As Boolean
@@ -338,7 +416,16 @@ Public Module 界面主题_v6
         Dim snapshot = 获取或创建快照(target)
         For Each pair In snapshot.颜色
             Try
-                pair.Key.SetValue(target, 解析主题颜色(target, pair.Key.Name, pair.Value, 浅色))
+                If snapshot.固定底色.HasValue AndAlso (pair.Key.Name = "BackColor" OrElse pair.Key.Name = "BackColor1") Then
+                    pair.Key.SetValue(target, snapshot.固定底色.Value)
+                ElseIf snapshot.插件导航映射.HasValue AndAlso (pair.Key.Name = NameOf(ModernTabListControl.TabStripBackColor) OrElse
+                                                           pair.Key.Name = NameOf(ModernTabListControl.ContentBackColor)) Then
+                    Dim fill = If(snapshot.插件导航映射.Value, Color.Transparent,
+                                  If(浅色, 转换为浅色(pair.Value, pair.Key.Name, target), pair.Value))
+                    pair.Key.SetValue(target, fill)
+                Else
+                    pair.Key.SetValue(target, 解析主题颜色(target, pair.Key.Name, pair.Value, 浅色))
+                End If
             Catch
             End Try
         Next
@@ -376,6 +463,12 @@ Public Module 界面主题_v6
         If 浅色 AndAlso Not 统一选中 AndAlso SP_UnLock AndAlso
            设置_v6.实例对象.窗口样式 = 2 Andalso 设置_v6.实例对象.SP_毛玻璃模式 > 0 Then
             color = 应用毛玻璃颜色(target, name, original, color)
+        End If
+        ' 透明字段标题没有实体底色，默认禁用遮罩会在文字后面画出整条黑块或白块。
+        ' 仅淡化工厂标签的文字与提示图标，始终从原始主题快照计算，避免反复切换后变透明。
+        If (name = NameOf(HtmlColorLabel.ForeColor) OrElse name = NameOf(HtmlColorLabel.InfoIconColor)) AndAlso
+           TypeOf target Is HtmlColorLabel AndAlso Not DirectCast(target, Control).Enabled AndAlso 获取或创建快照(target).插件透明标签 Then
+            Return Drawing.Color.FromArgb(CInt(color.A * 0.6R), color)
         End If
         If 浅色 AndAlso name.Contains("ToolTip", StringComparison.OrdinalIgnoreCase) AndAlso 是背景属性(name) Then
             Return Color.FromArgb(220, 255, 255, 255)

@@ -73,6 +73,10 @@ Public Class 字体控制
         SetControlFont(设置_v6.实例对象.字体, Form_v6_设置_个性化, , True)
 
         SetControlFont(设置_v6.实例对象.字体, Form_v6_支持者, , True)
+        ' 齿轮使用系统图标字体，插件自己的设置页面由插件管理字体。
+        SetControlFont(设置_v6.实例对象.字体, Form_v6_插件管理,
+                       {Form_v6_插件管理.MB_插件设置, Form_v6_插件管理.P_插件设置内容}, True)
+        界面主题_v6.通知插件字体或动画更改()
 
     End Sub
 

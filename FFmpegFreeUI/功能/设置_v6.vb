@@ -353,6 +353,7 @@ Public Class 设置_v6
                 FormMain_v6.ThisIsYourWindow1.BackdropBlurPasses = 3
                 FormMain_v6.ThisIsYourWindow1.BackdropBlurRadius = 24
         End Select
+        界面主题_v6.通知插件背景更改()
     End Sub
 
     Public Shared Sub 设置SP毛玻璃背景来源(index As Integer)
@@ -366,6 +367,7 @@ Public Class 设置_v6
             Case 1
                 FormMain_v6.ThisIsYourWindow1.BackdropMode = LakeUI.ThisIsYourWindow.BackdropModeEnum.Auto
                 清除SP自有背景图()
+                界面主题_v6.通知插件背景更改()
         End Select
     End Sub
 
@@ -734,6 +736,7 @@ Public Class 设置_v6
         Else
             设置默认毛玻璃背景图()
         End If
+        界面主题_v6.通知插件背景更改()
     End Sub
 
     Public Shared Sub 清除SP自有背景图()

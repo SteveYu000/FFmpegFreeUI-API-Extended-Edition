@@ -20,8 +20,8 @@
     <PackageId>FFmpegFreeUI-API-Extended-Edition</PackageId>
     <AssemblyVersion>6.6.20.1</AssemblyVersion>
     <FileVersion>6.6.20.1</FileVersion>
-    <Version>6.6.20-ext.1+v2.6</Version>
-    <InformationalVersion>v6.6.20-ext.1+v2.6</InformationalVersion>
+    <Version>6.6.20-ext.1+v2.7</Version>
+    <InformationalVersion>v6.6.20-ext.1+v2.7</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <ApplicationIcon>ico.ico</ApplicationIcon>
@@ -45,6 +45,7 @@
   <ItemGroup>
     <Compile Remove="Language\**" />
     <Compile Remove="功能\Ext插件扩展宿主.vb" />
+    <InternalsVisibleTo Include="FFmpegFreeUI.Ext.PluginHost" />
     <EmbeddedResource Remove="Language\**" />
     <None Remove="Language\**" />
     <Page Remove="Language\**" />
@@ -69,6 +70,18 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D12" Version="3.8.3" />
     <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="界面 v6 主页面\Form_v6_插件管理.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="界面 v6 主页面\Form_v6_插件管理.Designer.vb">
+      <DependentUpon>Form_v6_插件管理.vb</DependentUpon>
+    </Compile>
+    <EmbeddedResource Update="界面 v6 主页面\Form_v6_插件管理.resx">
+      <DependentUpon>Form_v6_插件管理.vb</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
