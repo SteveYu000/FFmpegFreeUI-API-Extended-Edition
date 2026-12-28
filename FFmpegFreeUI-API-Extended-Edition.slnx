@@ -12,6 +12,7 @@
   <Folder Name="/Tests/">
     <Project Path="tests/FFmpegFreeUI.RegressionTests/FFmpegFreeUI.RegressionTests.csproj" />
     <Project Path="tests/FFmpegFreeUI.PluginLoadFixture/FFmpegFreeUI.PluginLoadFixture.vbproj" />
+    <Project Path="Tools/QualityEngineChecks/QualityEngineChecks.vbproj" />
     <Project Path="Tools/QualityMetricChecks/QualityMetricChecks.vbproj" />
   </Folder>
   <Folder Name="/Solution Items/">
