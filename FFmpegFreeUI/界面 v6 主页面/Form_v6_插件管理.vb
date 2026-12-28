@@ -4,6 +4,7 @@ Option Explicit On
 Imports System.Diagnostics
 Imports System.ComponentModel
 Imports System.IO
+Imports FFmpegFreeUI.窗口布局_v6
 Imports LakeUI
 Imports LakeUI.MarkdownViewerCore
 
@@ -22,12 +23,18 @@ Public Class Form_v6_插件管理
     Private 管理页正在排版 As Boolean
 
     Public Sub New()
-        InitializeComponent()
-        If 是设计器宿主() Then Return
-
+        ' 设计器的 ResumeLayout 会触发 WinForms 自动 DPI 缩放。等记下原始尺寸后再让它缩放。
+        SuspendLayout()
+        Try
+            InitializeComponent()
+            If 是设计器宿主() Then Return
+            记录设计布局()
+        Finally
+            ResumeLayout(False)
+        End Try
         配置LakeUI5渲染结构()
         AddHandler 界面主题_v6.主题已更改, AddressOf 应用详情配色
-        AddHandler GlobalOptions.UIScaleChanged, AddressOf 详情尺寸变化
+        AddHandler GlobalOptions.UIScaleChanged, AddressOf 界面缩放变化
         AddHandler 界面主题_v6.插件字体或动画已更改, AddressOf 更新详情布局
         注册插件拖放目标(Me)
         AddHandler 插件管理.插件列表已变化, AddressOf 插件列表变化
@@ -35,9 +42,7 @@ Public Class Form_v6_插件管理
     End Sub
 
     ''' <summary>
-    ''' LakeUI 5 的控件各自拥有 HWND 与交换链。这里把插件管理页的容器全部接入同一条
-    ''' GPU 背景依赖链，并使用单一的绝对布局所有者，避免 WinForms 透明布局容器与
-    ''' ModernPanel 的 presenter 同时争用子控件几何。
+    ''' 设计器负责控件层级和锚定，运行时只绑定 LakeUI 的背景来源和布局事件。
     ''' </summary>
     Private Sub 配置LakeUI5渲染结构()
         插件设置布局.BackgroundSource = ModernPanel1
@@ -74,6 +79,11 @@ Public Class Form_v6_插件管理
         更新页面布局()
     End Sub
 
+    Private Sub 界面缩放变化(sender As Object, e As EventArgs)
+        更新页面布局()
+        更新详情布局()
+    End Sub
+
     Private Sub 页面布局尺寸变化(sender As Object, e As EventArgs)
         更新页面布局()
     End Sub
@@ -96,28 +106,40 @@ Public Class Form_v6_插件管理
         End Try
     End Sub
 
+    ' 设计器决定详情比例、卡片外侧留白和栏间距。可用工作区过窄时由 ModernPanel 横向滚动。
+    Private 设计内容尺寸 As Size
+    Private 设计列表区域 As Rectangle
+    Private 设计详情区域 As Rectangle
+    Private 设计详情内边距 As Padding
+
     Private Sub 更新管理双栏布局()
-        Dim width = 管理内容布局.ClientSize.Width
-        Dim height = 管理内容布局.ClientSize.Height
-        If width <= 0 OrElse height <= 0 Then Return
+        Dim size = 管理内容布局.DeviceLayout.ClientSize
+        If size.Width <= 0 OrElse size.Height <= 0 Then Return
 
-        Dim gap = 10
-        Const minimumListWidth = 470
-        Const minimumDetailWidth = 280
-        MP_插件详情.Padding = If(height < 315, New Padding(12, 4, 12, 6), New Padding(20))
-        If width < minimumListWidth + gap + minimumDetailWidth Then
-            ' 放大后可用逻辑宽度不足时，上下排列，两个区域均可独立滚动。
-            Dim listHeight = Math.Max(1, Math.Min(height - gap - 94, Math.Max(94, CInt((height - gap) * 0.42R))))
-            P_插件列表区域.SetBounds(0, 0, width, listHeight)
-            MP_插件详情.SetBounds(0, listHeight + gap, width, Math.Max(1, height - listHeight - gap))
-            Return
-        End If
+        Dim scale = D3D_D2DInterop.GetCurrentDpiScale(管理内容布局)
+        Dim pad = 设计详情内边距
+        If size.Height < 315 * scale Then pad = New Padding(Math.Min(12, pad.Left), Math.Min(4, pad.Top), Math.Min(12, pad.Right), Math.Min(6, pad.Bottom))
+        If MP_插件详情.Padding <> pad Then MP_插件详情.Padding = pad
 
-        Dim detailWidth = Math.Max(minimumDetailWidth, CInt(Math.Round(width * 0.31R)))
-        Dim listWidth = Math.Max(1, width - gap - detailWidth)
+        ' 在同一个像素坐标系中分剩余宽度，分数缩放时不会因两次取整多出 1px 滚动条。
+        Dim gap = 设计像素(Math.Max(P_插件列表区域.Margin.Right + MP_插件详情.Margin.Left, 设计详情区域.Left - 设计列表区域.Right), scale)
+        Dim leftInset = 设计像素(设计列表区域.Left, scale)
+        Dim rightInset = 设计像素(Math.Max(0, 设计内容尺寸.Width - 设计详情区域.Right), scale)
+        Dim minimumList = 设计像素(470, scale)
+        Dim minimumDetail = 设计像素(280, scale)
+        Dim available = Math.Max(minimumList + minimumDetail, size.Width - leftInset - gap - rightInset)
+        Dim width = leftInset + available + gap + rightInset
+        Dim height = size.Height
+        If width > size.Width Then height -= 设计像素(管理内容布局.ScrollBarWidth + 4, scale)
 
-        P_插件列表区域.SetBounds(0, 0, listWidth, height)
-        MP_插件详情.SetBounds(listWidth + gap, 0, detailWidth, height)
+        Dim x = leftInset - Math.Clamp(管理内容布局.HorizontalScrollOffset, 0, width - size.Width)
+        Dim ratio = 设计详情区域.Width / Math.Max(1, 设计内容尺寸.Width)
+        Dim detailWidth = Math.Clamp(CInt(width * ratio), minimumDetail, available - minimumList)
+        Dim listWidth = available - detailWidth
+        P_插件列表区域.DeviceLayout.SetBounds(x, 设计像素(设计列表区域.Top, scale), listWidth,
+            Math.Max(1, height - 设计像素(设计内容尺寸.Height - 设计列表区域.Height, scale)))
+        MP_插件详情.DeviceLayout.SetBounds(x + listWidth + gap, 设计像素(设计详情区域.Top, scale), detailWidth,
+            Math.Max(1, height - 设计像素(设计内容尺寸.Height - 设计详情区域.Height, scale)))
     End Sub
 
     Private Sub 更新管理工具栏布局()
@@ -193,7 +215,7 @@ Public Class Form_v6_插件管理
         插件资料菜单?.Dispose()
         If 已订阅插件列表变化 Then
             RemoveHandler 界面主题_v6.主题已更改, AddressOf 应用详情配色
-            RemoveHandler GlobalOptions.UIScaleChanged, AddressOf 详情尺寸变化
+            RemoveHandler GlobalOptions.UIScaleChanged, AddressOf 界面缩放变化
             RemoveHandler 界面主题_v6.插件字体或动画已更改, AddressOf 更新详情布局
             RemoveHandler 插件管理.插件列表已变化, AddressOf 插件列表变化
             已订阅插件列表变化 = False
@@ -348,6 +370,48 @@ Public Class Form_v6_插件管理
         End Function
     End Class
 
+    ' 详情保留设计器中的控件、坐标和尺寸。用初始行作为基准，切换插件时只补偿
+    ' 上方隐藏的内容、换行增加的高度和滚动条占用，不从上次的排版反推原始值。
+    Private Structure 详情项
+        Public 控件 As Control
+        Public 区域 As Rectangle
+    End Structure
+
+    Private 详情标题项 As 详情项()
+    Private 标题设计宽度 As Integer
+    Private 详情设计行 As List(Of List(Of 详情项))
+    Private 详情设计宽度 As Integer
+    Private 详情底部留白 As Integer
+
+    Private Sub 记录设计布局()
+        设计内容尺寸 = 管理内容布局.ClientSize
+        设计列表区域 = P_插件列表区域.Bounds
+        设计详情区域 = MP_插件详情.Bounds
+        设计详情内边距 = MP_插件详情.Padding
+
+        标题设计宽度 = P_详情标题栏.ClientSize.Width
+        详情标题项 = P_详情标题栏.Controls.Cast(Of Control)().
+            Select(Function(c) New 详情项 With {.控件 = c, .区域 = GlobalOptions.LayoutOf(c).Bounds}).ToArray()
+        详情设计宽度 = P_详情正文.ClientSize.Width
+        详情设计行 = New List(Of List(Of 详情项))()
+        Dim row As List(Of 详情项) = Nothing
+        Dim bottom = 0
+        For Each child In P_详情正文.Controls.Cast(Of Control)().OrderBy(Function(c) c.Top)
+            Dim rect = GlobalOptions.LayoutOf(child).Bounds
+            ' 允许同一行内的标签、值和按钮略有高低差。
+            If row Is Nothing OrElse rect.Top - row(0).区域.Top >= row(0).区域.Height / 2 Then
+                row = New List(Of 详情项)()
+                详情设计行.Add(row)
+            End If
+            row.Add(New 详情项 With {.控件 = child, .区域 = rect})
+            bottom = Math.Max(bottom, rect.Bottom)
+        Next
+        For Each line In 详情设计行
+            line.Sort(Function(a, b) a.区域.Left.CompareTo(b.区域.Left))
+        Next
+        详情底部留白 = Math.Max(0, P_详情正文.ClientSize.Height - bottom)
+    End Sub
+
     Private Sub 配置详情控件()
         资料按钮 = {MB_资料链接1, MB_资料链接2, MB_资料链接3, MB_资料链接4, MB_资料链接5, MB_资料链接6}
         P_详情标题栏.BackgroundSource = MP_插件详情
@@ -371,9 +435,9 @@ Public Class Form_v6_插件管理
             AddHandler action.KeyDown, AddressOf 详情操作按键
             AddHandler action.Enter, AddressOf 详情操作获得焦点
         Next
+        AddHandler P_详情标题栏.SizeChanged, AddressOf 详情尺寸变化
         AddHandler P_详情正文.SizeChanged, AddressOf 详情尺寸变化
         AddHandler P_详情正文.VisibleChanged, AddressOf 详情尺寸变化
-        AddHandler P_详情标题栏.SizeChanged, AddressOf 详情尺寸变化
         AddHandler MDV_文件位置.ContentHeightChanged, AddressOf 详情尺寸变化
     End Sub
 
@@ -552,80 +616,140 @@ Public Class Form_v6_插件管理
         更新详情布局()
     End Sub
 
-    ' 只有这一张透明正文板跟着 ModernPanel 滚动。内部坐标和文本测量统一使用设备像素。
+    ' WinForms 锚点和 LakeUI 的缩放都可能改变控件的当前宽度。以最初的两侧间距
+    ' 换算有效宽度，避免每次切换倍率都把上次的取整或滚动条宽度再算一遍。
+    Private Shared Function 按设计位置(item As 详情项, designWidth As Integer, width As Integer, scale As Single) As Rectangle
+        Dim rect = item.区域
+        Dim left = 设计像素(rect.Left, scale)
+        Dim right = left + 设计像素(rect.Width, scale)
+        If (item.控件.Anchor And AnchorStyles.Right) <> 0 Then
+            right = width - 设计像素(designWidth - rect.Right, scale)
+            If (item.控件.Anchor And AnchorStyles.Left) = 0 Then left = right - 设计像素(rect.Width, scale)
+        End If
+        left = Math.Clamp(left, 0, width - 1)
+        right = Math.Clamp(right, left + 1, width)
+        Return New Rectangle(left, 设计像素(rect.Top, scale), right - left, Math.Max(1, 设计像素(rect.Height, scale)))
+    End Function
+
+    ' 让 Anchor 决定横向伸缩，Dock 负责标题栏、正文和滚动视口。
+    ' 纵向仅在内容缺失或超出设计高度时挪动后面的行。滚动由父面板独立处理。
     Private Sub 更新详情布局()
-        If 详情排版中 OrElse Disposing OrElse IsDisposed OrElse 资料按钮 Is Nothing Then Return
+        If 详情排版中 OrElse Disposing OrElse IsDisposed OrElse 详情设计行 Is Nothing Then Return
         Dim body As Control = P_详情正文
-        Dim scale = D3D_D2DInterop.GetCurrentDpiScale(body)
-        Dim width = Math.Min(body.ClientSize.Width, P_详情滚动区.DeviceLayout.ClientSize.Width - CInt(15 * scale))
-        If width <= 0 Then Return
+        If body.ClientSize.Width <= 0 Then Return
         详情排版中 = True
         body.SuspendLayout()
         Try
-            Dim gap = CInt(Math.Ceiling(6 * scale))
-            Dim y = 0
-            Dim lineHeight = CInt(Math.Ceiling(32 * scale))
-            Dim keyWidth = Math.Min(width \ 2, Math.Max(CInt(88 * scale), HCL_SDK引用标题.GetPreferredSizeForText(HCL_SDK引用标题.Text, Size.Empty).Width + gap))
-            Dim head As Control = P_详情标题栏
-            Dim gear As Control = MB_插件设置
-            Dim badge As Control = HCL_插件状态
-            Dim titleWidth = HCL_详情标题.GetPreferredSizeForText(HCL_详情标题.Text, Size.Empty).Width + gap
-            Dim badgeWidth = Math.Max(CInt(72 * scale), HCL_插件状态.GetPreferredSizeForText(HCL_插件状态.Text, Size.Empty).Width + 2 * gap)
-            Dim gearLeft = Math.Max(0, Math.Min(titleWidth, head.ClientSize.Width - badgeWidth - gear.Width - gap))
-            DirectCast(HCL_详情标题, Control).SetBounds(0, 0, gearLeft, head.ClientSize.Height)
-            gear.Location = New Point(gearLeft, (head.ClientSize.Height - gear.Height) \ 2)
-            badge.SetBounds(head.ClientSize.Width - badgeWidth, (head.ClientSize.Height - badge.Height) \ 2, badgeWidth, badge.Height)
+            Dim scale = D3D_D2DInterop.GetCurrentDpiScale(body)
+            Dim headerWidth = P_详情标题栏.DeviceLayout.ClientSize.Width
+            If headerWidth > 0 Then
+                For Each part In 详情标题项
+                    Dim bounds = 按设计位置(part, 标题设计宽度, headerWidth, scale)
+                    If part.控件.Bounds <> bounds Then part.控件.Bounds = bounds
+                Next
+            End If
+            Dim width = If(body.Dock = DockStyle.Top, P_详情滚动区.DeviceLayout.ClientSize.Width, body.ClientSize.Width)
+            If width <= 0 Then Return
 
-            y = 排列详情文本(HCL_插件名称, 0, y, width, lineHeight, gap)
-            y = 排列详情文本(HCL_插件文件名, 0, y, width, 0, gap)
-            y = 排列详情文本(HCL_插件描述, 0, y, width, 0, gap)
-            Dim shortKey = Math.Min(keyWidth, CInt(58 * scale))
-            y = 排列详情字段(HCL_插件作者标题, HCL_插件作者, y, width, shortKey, 0, gap)
-            y = 排列详情字段(HCL_插件贡献者标题, HCL_插件贡献者, y, width, shortKey, 0, gap)
-            y = 排列详情字段(HCL_插件许可标题, HCL_插件许可, y, width, shortKey, 0, gap)
+            Dim offset = 0
+            Dim bottom = 0
+            Dim hiddenEnd = -1
+            For Each row In 详情设计行
+                Dim top = 设计像素(row.Min(Function(item) item.区域.Top), scale)
+                Dim designBottom = top
+                Dim rowBottom = 0
+                Dim nextLeft = 0
+                Dim rowOffset = offset
+                Dim labelHeight = 0
+                ' 设计器中同高并排的标题和值共用换行后的行高，保留原有垂直对齐。
+                If row.Count = 2 AndAlso row(0).区域.Top = row(1).区域.Top AndAlso row(0).区域.Height = row(1).区域.Height AndAlso
+                   TypeOf row(0).控件 Is HtmlColorLabel AndAlso TypeOf row(1).控件 Is HtmlColorLabel Then
+                    For Each item In row
+                        Dim rect = 按设计位置(item, 详情设计宽度, width, scale)
+                        labelHeight = Math.Max(labelHeight, 标签所需高度(DirectCast(item.控件, HtmlColorLabel), rect, scale))
+                    Next
+                End If
+                For Each item In row
+                    Dim view = item.控件
+                    Dim rect = item.区域
+                    designBottom = Math.Max(designBottom, 设计像素(rect.Bottom, scale))
+                    If Not 显示详情项(view) Then Continue For
 
-            Dim x = 0
-            For Each button In 资料按钮.Append(MB_更多链接)
-                If button.Tag Is Nothing AndAlso (button IsNot MB_更多链接 OrElse 插件资料菜单.Items.Count = 0) Then Continue For
-                Dim view As Control = button
-                Dim caption = If(button Is MB_更多链接, button.Text, button.AccessibleName)
-                Dim desired = 按钮文字宽度(caption, view.Font, scale)
-                If TypeOf button.Tag Is Uri Then
-                    Dim shortened = desired + 3 * gap > width
-                    Dim address = DirectCast(button.Tag, Uri).AbsoluteUri
-                    Dim display = If(shortened, 缩短链接标题(caption, view.Font, scale, width - 3 * gap), caption)
-                    button.Text = display.Replace("&", "&&")
-                    button.ToolTipText = If(shortened, caption & Environment.NewLine & address, address)
+                    Dim target = 按设计位置(item, 详情设计宽度, width, scale)
+                    Dim x = target.X
+                    Dim w = target.Width
+                    Dim h = target.Height
+                    Dim y = target.Y + rowOffset
+                    If TypeOf view Is ModernButton Then
+                        ' 同一行放不下时只让溢出的按钮折行，保留其设计宽度。
+                        If target.Right > body.ClientSize.Width OrElse w < 设计像素(rect.Width, scale) OrElse x < nextLeft Then
+                            w = Math.Min(设计像素(rect.Width, scale), body.ClientSize.Width)
+                            x = Math.Max(0, Math.Min(x, body.ClientSize.Width - w))
+                            If x < nextLeft Then
+                                x = 0
+                                y = rowBottom + Math.Max(view.Margin.Top, 设计像素(6, scale))
+                                rowOffset = y - target.Y
+                            End If
+                        End If
+                        nextLeft = x + w + view.Margin.Right
+                        更新资料链接文字(DirectCast(view, ModernButton), w, scale)
+                    ElseIf TypeOf view Is HtmlColorLabel Then
+                        h = If(labelHeight > 0, labelHeight, 标签所需高度(DirectCast(view, HtmlColorLabel), target, scale))
+                    ElseIf view Is MDV_文件位置 Then
+                        If view.Width <> w Then view.Width = w
+                        h = Math.Max(h, MDV_文件位置.ContentHeight + 设计像素(6, scale))
+                    End If
+
+                    Dim bounds As New Rectangle(x, y, w, Math.Max(1, h))
+                    If view.Bounds <> bounds Then view.Bounds = bounds
+                    rowBottom = Math.Max(rowBottom, view.Bottom + view.Margin.Bottom)
+                Next
+                If rowBottom = 0 Then
+                    ' 连续隐藏的资料行连同中间的行距一起折叠。
+                    offset -= designBottom - If(hiddenEnd < 0, top, hiddenEnd)
+                    hiddenEnd = designBottom
+                Else
+                    hiddenEnd = -1
+                    offset = rowBottom - designBottom
+                    bottom = rowBottom
                 End If
-                Dim btnWidth = Math.Min(width, desired + 3 * gap)
-                If x > 0 AndAlso x + btnWidth > width Then
-                    x = 0
-                    y += lineHeight
-                End If
-                view.SetBounds(x, y, btnWidth, lineHeight - gap)
-                x += btnWidth + gap
             Next
-            If x > 0 Then y += lineHeight
-            DirectCast(P_详情分隔线, Control).SetBounds(0, y + gap, width, Math.Max(1, CInt(scale)))
-            y += gap * 2
-
-            y = 排列详情字段(HCL_接口类型标题, HCL_接口类型, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_插件版本标题, HCL_插件版本, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_加载状态标题, HCL_加载状态, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_SDK引用标题, HCL_SDK引用, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_最低API标题, HCL_最低API, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_插件ID标题, HCL_插件ID, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情字段(HCL_程序集版本标题, HCL_程序集版本, y, width, keyWidth, lineHeight, gap)
-            y = 排列详情文本(HCL_文件位置标题, 0, y, width, lineHeight, gap)
-            Dim file As Control = MDV_文件位置
-            file.Width = width
-            file.SetBounds(0, y, width, Math.Max(lineHeight, MDV_文件位置.ContentHeight + gap))
-            y = 排列详情文本(HCL_运行提示标题, 0, file.Bottom, width, lineHeight, gap)
-            body.Height = 排列详情文本(HCL_运行提示, 0, y, width, lineHeight, gap) + gap
+            body.Height = bottom + 设计像素(详情底部留白, scale)
         Finally
             body.ResumeLayout(True)
             详情排版中 = False
         End Try
+    End Sub
+
+    Private Shared Function 标签所需高度(label As HtmlColorLabel, rect As Rectangle, scale As Single) As Integer
+        Dim textHeight = label.GetPreferredSizeForText(label.Text, New Size(rect.Width, 0)).Height
+        Return If(textHeight > rect.Height, textHeight + 设计像素(6, scale), rect.Height)
+    End Function
+
+    Private Function 显示详情项(view As Control) As Boolean
+        ' 父页面尚未显示时，Visible 也会返回 False。是否占位取决于本次绑定的数据。
+        If view Is MB_更多链接 Then Return 插件资料菜单.Items.Count > 0
+        If TypeOf view Is ModernButton AndAlso 资料按钮.Contains(DirectCast(view, ModernButton)) Then Return view.Tag IsNot Nothing
+        If Not TypeOf view Is HtmlColorLabel Then Return True
+
+        Dim value = view
+        If view Is HCL_插件作者标题 Then value = HCL_插件作者
+        If view Is HCL_插件贡献者标题 Then value = HCL_插件贡献者
+        If view Is HCL_插件许可标题 Then value = HCL_插件许可
+        Dim present = value.Text.Length > 0
+        view.Visible = present
+        Return present
+    End Function
+
+    Private Shared Sub 更新资料链接文字(button As ModernButton, width As Integer, scale As Single)
+        Dim uri = TryCast(button.Tag, Uri)
+        If uri Is Nothing Then Return
+        Dim caption = button.AccessibleName
+        Dim available = Math.Max(1, width - button.DeviceLayout.Padding.Horizontal - 设计像素(8, scale))
+        Dim shortened = 按钮文字宽度(caption, button.Font, scale) > available
+        Dim display = If(shortened, 缩短链接标题(caption, button.Font, scale, available), caption)
+        button.Text = display.Replace("&", "&&")
+        button.ToolTipText = If(shortened, caption & Environment.NewLine & uri.AbsoluteUri, uri.AbsoluteUri)
     End Sub
 
     Private Shared Function 按钮文字宽度(value As String, font As Font, scale As Single) As Integer
@@ -646,26 +770,6 @@ Public Class Form_v6_插件管理
             End If
         End While
         Return If(left = 0, "", caption.Substring(0, starts(left))) & "…"
-    End Function
-
-    Private Shared Function 排列详情文本(label As HtmlColorLabel, x As Integer, y As Integer,
-                                      width As Integer, minimum As Integer, gap As Integer) As Integer
-        Dim view As Control = label
-        view.Visible = label.Text.Length > 0
-        If label.Text.Length = 0 Then Return y
-        Dim h = label.GetPreferredSizeForText(label.Text, New Size(Math.Max(1, width), 0)).Height
-        view.SetBounds(x, y, width, Math.Max(minimum, h + gap))
-        Return view.Bottom
-    End Function
-
-    Private Shared Function 排列详情字段(title As HtmlColorLabel, value As HtmlColorLabel, y As Integer,
-                                      width As Integer, captionWidth As Integer, minimum As Integer, gap As Integer) As Integer
-        Dim bottom = 排列详情文本(value, captionWidth, y, Math.Max(1, width - captionWidth), minimum, gap)
-        title.Visible = bottom > y
-        If bottom <= y Then Return y
-        bottom = 排列详情文本(title, 0, y, Math.Max(1, captionWidth - gap), bottom - y, gap)
-        DirectCast(value, Control).Height = bottom - y
-        Return bottom
     End Function
 
     Private Sub 打开资料链接(address As Uri) Handles Me.链接点击

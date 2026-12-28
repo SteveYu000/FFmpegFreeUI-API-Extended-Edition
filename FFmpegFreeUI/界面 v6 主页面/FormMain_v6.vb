@@ -19,6 +19,20 @@ Public Class FormMain_v6
     Private 最近非最小化窗口状态 As FormWindowState = FormWindowState.Normal
     Private 首帧显示准备 As Task(Of Boolean)
 
+    Private ReadOnly 设计最小尺寸 As Size
+    Private 恢复后同步最小尺寸 As Boolean
+
+    Public Sub New()
+        ' 保留 Designer 中的逻辑最小值，避免把当前屏幕截断后的像素值带到下一台显示器。
+        SuspendLayout()
+        Try
+            InitializeComponent()
+            设计最小尺寸 = MinimumSize
+        Finally
+            ResumeLayout(False)
+        End Try
+    End Sub
+
     Private Sub FormMain_v6_Load(sender As Object, e As EventArgs) Handles Me.Load
         首帧显示准备 = GlobalOptions.DeferWindowDisplayUntilFirstFrameAsync(Me, fallbackToDx11:=True)
         UI同步上下文 = Threading.SynchronizationContext.Current
@@ -36,6 +50,11 @@ Public Class FormMain_v6
         AddHandler Form_v6_Agent.正在推理任务数量已变化, AddressOf 请求刷新任务数量选项卡
         刷新任务数量选项卡()
         应用窗口样式()
+        AddHandler GlobalOptions.UIScaleChanged, AddressOf 主窗口缩放变化
+        ' WinForms 和 LakeUI 处理完显示器切换后，再按新屏幕的工作区计算下限。
+        AddHandler Me.DpiChanged, Sub() BeginInvoke(Sub() 同步主窗口最小尺寸())
+        AddHandler Me.ResizeEnd, Sub() 同步主窗口最小尺寸(适应工作区:=False)
+        同步主窗口最小尺寸()
         窗口布局_v6.恢复主窗口(Me)
         同步主页面内容区域()
 
@@ -54,6 +73,31 @@ Public Class FormMain_v6
             插件管理.启动时加载插件()
         End If
         If 设置_v6.实例对象.是否监听端口 Then 端口监听_v6.启动客户端()
+    End Sub
+
+    Private Sub 主窗口缩放变化(sender As Object, e As EventArgs)
+        同步主窗口最小尺寸()
+    End Sub
+
+    Private Sub 同步主窗口最小尺寸(Optional 适应工作区 As Boolean = True)
+        If IsDisposed OrElse Disposing Then Return
+        If ThisIsYourWindow1.IsFullScreen(Me) Then Return
+        恢复后同步最小尺寸 = WindowState <> FormWindowState.Normal
+        If WindowState = FormWindowState.Minimized Then Return
+
+        Dim area = Screen.FromControl(Me).WorkingArea
+        Dim minimum = 窗口布局_v6.主窗口最小尺寸(设计最小尺寸, DeviceDpi, GlobalOptions.UIScale, area.Size)
+        If MinimumSize <> minimum Then
+            MinimumSize = minimum
+        ElseIf Not 适应工作区 Then
+            Return
+        End If
+        If WindowState <> FormWindowState.Normal Then Return
+
+        Dim target = 窗口布局_v6.限制窗口大小(Size, minimum, area.Size)
+        Dim x = Math.Clamp(Left, area.Left, area.Right - target.Width)
+        Dim y = Math.Clamp(Top, area.Top, area.Bottom - target.Height)
+        If Left <> x OrElse Top <> y OrElse Size <> target Then SetBounds(x, y, target.Width, target.Height)
     End Sub
 
     Private Sub FormMain_v6_Layout(sender As Object, e As LayoutEventArgs) Handles Me.Layout
@@ -81,6 +125,7 @@ Public Class FormMain_v6
 
     Private Sub FormMain_v6_FormClosed(发送者 As Object, 事件参数 As FormClosedEventArgs) Handles Me.FormClosed
         Form_v6_参数面板.私有界面_视频编码器.停止基准测试()
+        RemoveHandler GlobalOptions.UIScaleChanged, AddressOf 主窗口缩放变化
         窗口布局_v6.记录主窗口(Me, 最近非最小化窗口状态)
         设置_v6.退出时保存设置()
         RemoveHandler 编码队列_v6.队列已变化, AddressOf 请求刷新任务数量选项卡
@@ -90,6 +135,7 @@ Public Class FormMain_v6
 
     Private Sub FormMain_v6_SizeChanged(sender As Object, e As EventArgs) Handles Me.SizeChanged
         If WindowState <> FormWindowState.Minimized Then 最近非最小化窗口状态 = WindowState
+        If 恢复后同步最小尺寸 AndAlso WindowState = FormWindowState.Normal Then 同步主窗口最小尺寸()
     End Sub
 
     Private Async Sub 后台加载基准测试配置()

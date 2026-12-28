@@ -93,6 +93,72 @@ internal static partial class Program
         Check(!page.AllowDrop && Find("MB_资料链接2").Parent == Find("P_详情正文") &&
             Find("MB_插件设置").Parent == Find("P_详情标题栏"),
             "Details are editable without starting the runtime drag-and-drop setup");
+
+        // Simulate a designer edit before the runtime records its logical coordinates.
+        var container = Find("管理内容布局");
+        var list = Find("P_插件列表区域");
+        var card = Find("MP_插件详情");
+        var body = Find("P_详情正文");
+        var gear = Find("MB_插件设置");
+        var link = Find("MB_资料链接2");
+        var next = Find("MB_资料链接3");
+        var version = Find("HCL_插件版本");
+        var title = Find("HCL_插件版本标题");
+        var divider = Find("P_详情分隔线");
+        var filename = Find("HCL_插件文件名");
+        var linkEnd = Find("MB_资料链接6");
+        var gap = divider.Top - linkEnd.Bottom;
+        var fraction = (double)card.Width / container.ClientSize.Width;
+        gear.Left += 3;
+        link.Left += 2;
+        link.Width += 3;
+        link.Height += 2;
+        var editedGear = gear.Bounds;
+        var editedLink = link.Bounds;
+        var scale = D3D_D2DInterop.GetCurrentDpiScale(body);
+        int Pixels(int value) => (int)Math.Round(value * (double)scale, MidpointRounding.AwayFromZero);
+        var wide = Pixels(next.Right + 30);
+        var links = Enumerable.Range(1, 6).Select(i =>
+            new KeyValuePair<string, Uri>("URL " + i, new Uri($"https://example.org/{i}"))).ToArray();
+        Invoke(page, "记录设计布局");
+        Invoke(page, "配置详情控件");
+        container.Dock = DockStyle.None;
+        container.Width = Pixels(1400);
+        Invoke(page, "更新管理双栏布局");
+        Check(Math.Abs(card.Width - container.ClientSize.Width * fraction) <= 1 && list.Right < card.Left &&
+              list.Top == card.Top && card.Right <= container.ClientSize.Width,
+            "The list and details keep the designed split without overflowing at normal width");
+        container.Width = Pixels(550);
+        Invoke(page, "更新管理双栏布局");
+        Check(list.Top == card.Top && list.Right < card.Left && card.Right > container.ClientSize.Width &&
+              card.Width > 0 && list.Width > 0,
+            "A work area narrower than both columns preserves a horizontal layout");
+        body.Dock = DockStyle.None;
+        body.Width = wide;
+        version.Text = new string('长', 110);
+        Invoke(page, "绑定资料链接", links);
+        Invoke(page, "更新详情布局");
+        Check(gear.Left == Pixels(editedGear.Left) && link.Left == Pixels(editedLink.Left) &&
+              link.Width == Pixels(editedLink.Width) && link.Height == Pixels(editedLink.Height),
+            "The settings gear and metadata links retain designer edits");
+        Check(title.Top == version.Top && title.Height == version.Height && version.Bottom <= Find("HCL_加载状态").Top,
+            "Multiline values expand the matching label and the following row remains visible");
+        var original = link.Bounds;
+        body.Width = Pixels(editedLink.Right + 1);
+        Invoke(page, "更新详情布局");
+        Check(next.Top >= link.Bottom && next.Right <= body.Width && next.Bottom <= Find("MB_资料链接4").Top,
+            "An overflowing button wraps without covering the following row");
+        Invoke(page, "绑定资料链接", Array.Empty<KeyValuePair<string, Uri>>());
+        foreach (var field in new[] { "HCL_插件描述", "HCL_插件作者", "HCL_插件贡献者", "HCL_插件许可" })
+            Find(field).Text = "";
+        Invoke(page, "更新详情布局");
+        Check(Math.Abs(divider.Top - filename.Bottom - Pixels(gap)) <= 1,
+            "Collapsing adjacent optional rows also removes the gaps between them");
+        body.Width = wide;
+        Invoke(page, "绑定资料链接", links);
+        Invoke(page, "更新详情布局");
+        Check(link.Left == original.Left && link.Size == original.Size && link.Right <= next.Left,
+            "Rebinding after a resize uses the original designer geometry without accumulating offsets");
     }
 
     private static void TestPluginDetailFileLocation(Form_v6_插件管理 page, MarkDownViewer pathView, 插件信息_v6 plugin)

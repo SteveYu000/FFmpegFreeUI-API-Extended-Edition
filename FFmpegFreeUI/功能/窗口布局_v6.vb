@@ -36,6 +36,18 @@ Friend NotInheritable Class 窗口布局_v6
         Return 限制窗口大小(desired, 最小大小, 工作区大小)
     End Function
 
+    ' 与 LakeUI LogicalLayout 的舍入规则一致，避免半像素时最小尺寸和实际布局相差一个像素。
+    Friend Shared Function 设计像素(逻辑值 As Integer, scale As Single) As Integer
+        Return CInt(Math.Round(逻辑值 * CDbl(scale), MidpointRounding.AwayFromZero))
+    End Function
+
+    ' 主窗体用实际像素限制缩放，不允许记忆尺寸或旧显示器的下限把窗口撑出当前工作区。
+    Friend Shared Function 主窗口最小尺寸(设计尺寸 As Size, dpi As Integer, 界面倍率 As Single, 工作区大小 As Size) As Size
+        Dim scale = If(dpi > 0, dpi, 96) / 96.0F * 界面倍率
+        Dim minimum As New Size(设计像素(设计尺寸.Width, scale), 设计像素(设计尺寸.Height, scale))
+        Return 限制窗口大小(minimum, Size.Empty, 工作区大小)
+    End Function
+
     Friend Shared Sub 恢复主窗口(window As Form)
         Dim settings = 设置_v6.实例对象
         If settings.窗口布局 <> 1 OrElse settings.上次窗口宽度 <= 0 OrElse settings.上次窗口高度 <= 0 Then Return

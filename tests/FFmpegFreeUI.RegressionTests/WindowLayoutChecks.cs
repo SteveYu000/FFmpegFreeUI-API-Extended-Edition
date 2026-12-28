@@ -22,9 +22,19 @@ internal static partial class Program
             设置_v6.设置窗口布局(1);
             设置_v6.设置窗口布局(9);
             Check(legacy.窗口布局 == 1, "Invalid window layout values do not replace a valid preference");
+            Check((Size)WindowLayoutCall("主窗口最小尺寸", new Size(1200, 700), 144, 1.25f, new Size(2560, 1600))!
+                    == new Size(2250, 1313), "Fractional window limits follow LakeUI midpoint rounding");
             foreach (var dpi in new[] { 96, 120, 144, 192 })
             {
                 var physical = new Size(1200 * dpi / 96, 700 * dpi / 96);
+                var design = new Size(1200, 700);
+                var screen = new Size(7680, 4320);
+                Check((Size)WindowLayoutCall("主窗口最小尺寸", design, dpi, 1f, screen)! == physical,
+                    $"Minimum window size follows the design at DPI {dpi}");
+                Check((Size)WindowLayoutCall("主窗口最小尺寸", design, 144, dpi / 144f, screen)! == physical,
+                    $"DPI and UI zoom are applied once without fractional-pixel drift at DPI {dpi}");
+                Check((Size)WindowLayoutCall("还原窗口大小", new Size(400, 220), dpi, physical, screen)! == physical,
+                    $"A legacy small window cannot restore below the current minimum at DPI {dpi}");
                 WindowLayoutCall("保存正常窗口尺寸", physical, dpi, true);
                 Check(legacy.上次窗口宽度 == 1200 && legacy.上次窗口高度 == 700 && legacy.上次窗口最大化,
                     $"Window size uses logical coordinates at DPI {dpi}");
@@ -33,6 +43,8 @@ internal static partial class Program
                 Check(restored == physical, $"Window dimensions round-trip at DPI {dpi}");
                 foreach (var available in new[] { new Size(1280, 720), new Size(1920, 1080), new Size(800, 450) })
                 {
+                    Check((Size)WindowLayoutCall("主窗口最小尺寸", design, dpi, 2f, available)! == available,
+                        $"A zoomed minimum cannot exceed the current work area {available} at DPI {dpi}");
                     var bounded = (Size)WindowLayoutCall("还原窗口大小", new Size(int.MaxValue, int.MaxValue),
                         dpi, new Size(1200, 700), available)!;
                     Check(bounded == available, $"Oversized saved dimensions fit the working area {available} at DPI {dpi}");
