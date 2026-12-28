@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>NamePreview.3fui</AssemblyName>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ExtSdkDir Condition="'$(ExtSdkDir)' == ''">$(MSBuildThisFileDirectory)..\..\FFmpegFreeUI.Ext.PluginSdk</ExtSdkDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(ExtSdkDir)\FFmpegFreeUI.Ext.PluginSdk.csproj" Private="false" />
+    <EmbeddedResource Include="plugin-metadata.json" LogicalName="plugin-metadata.json" />
+  </ItemGroup>
+  <Import Project="$(ExtSdkDir)\FFmpegFreeUI.Ext.PluginSdk.Deploy.targets" />
+</Project>

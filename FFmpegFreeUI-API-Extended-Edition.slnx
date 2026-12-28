@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/FFmpegFreeUI.Ext.BackgroundTest/FFmpegFreeUI.Ext.BackgroundTest.csproj" />
+    <Project Path="Samples/FFmpegFreeUI.Ext.NamePreview/FFmpegFreeUI.Ext.NamePreview.csproj" />
     <Project Path="Samples/FFmpegFreeUI.Ext.PluginApi.Sample/FFmpegFreeUI.Ext.PluginApi.Sample.csproj" />
     <Project Path="Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/FFmpegFreeUI.Ext.PluginApi.VbVmafSample.vbproj" />
     <Project Path="Samples/FFmpegFreeUI.Ext.ThemedControls/FFmpegFreeUI.Ext.ThemedControls.csproj" />

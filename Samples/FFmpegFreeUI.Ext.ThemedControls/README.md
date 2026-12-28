@@ -1,5 +1,9 @@
 # Ext API v2.7 主题控件与背景映射示例
 
+[图文开发指南](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [文件名预览练习](../FFmpegFreeUI.Ext.NamePreview/README.md) · [插件 UI 设计规范](../../doc/Plugin-UI-Guidelines.zh-CN.md) · [二级导航示例](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#tabs)
+
+![文件与列表页的二级导航、表格、列表和后缀操作](../../doc/images/plugin-ui/secondary-nav.png)
+
 [示例源码](ThemedControlsPlugin.cs)只引用 Ext SDK，目标为 `net10.0-windows10.0.17763.0`。插件不需要引用 LakeUI、主程序或 PluginHost。完整契约见[开发指南](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls)。
 
 | 在哪里看 | 如何验证 | 对应接口 |

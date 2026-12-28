@@ -2,6 +2,14 @@
 
 FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.7` 各有一份独立指南。先用下表选择目标宿主，再按功能跳转到对应章节。
 
+| 你现在要做什么 | 阅读入口 |
+|---|---|
+| 按界面效果查图文代码（全套 16 种主题控件 + 背景映射） | [按界面效果查图与代码](Ext-Plugin-API-v2.7.zh-CN.md#ui-cookbook) · [主题控件完全图鉴](Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [背景映射完全指南](Ext-Plugin-API-v2.7.zh-CN.md#backdrop) |
+| 5 分钟跑通第一个主题界面插件 | [C# 最小设置页](Ext-Plugin-API-v2.7.zh-CN.md#first) · [VB.NET 背景开关页](Ext-Plugin-API-v2.7.zh-CN.md#vb) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) |
+| 保留现有 WinForms 或第三方界面，只接入宿主背景 | [给已有界面换底板](Ext-Plugin-API-v2.7.zh-CN.md#custom-background) · [混排第三方控件与防黑块](Ext-Plugin-API-v2.7.zh-CN.md#third-party) |
+| 让预设管理也能展示插件参数 | [用途备注的写入、恢复和总览](Ext-Plugin-API-v2.7.zh-CN.md#preset) |
+| 对照宿主样式做 UI | [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [发布前验收清单](Plugin-UI-Guidelines.zh-CN.md#review) |
+
 ---
 
 ## 1. 版本与指南对应表
@@ -48,11 +56,11 @@ FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.7` 各有一份独立指南。先用�
 
 ## 3. 指南结构说明
 
-`v2.2` 至 `v2.7` 的六份指南都分为五部分。
+各版本均按五部分组织。v2.7 把图文步骤、示例代码和接口说明放在对应功能下。想直接运行示例，可从[第 2.1 节](Ext-Plugin-API-v2.7.zh-CN.md#run)开始。
 
 1. **第 1 部分：接口选型与架构概览**
    列出官方 API 与 Ext API 的分工、按功能需求索引接口、数据流关系及常见插件结构组合，用于确定插件所需接口与阅读范围。
-2. **第 2 部分：最小插件项目与入口**
+2. **第 2 部分　项目配置与入口**
    说明运行时目录组成、开发环境、项目配置、入口实现、双入口加载顺序及宿主总入口 `IExtFFmpegFreeUIHost` 的全部成员。
 3. **第 3 部分：能力模块（按需阅读）**
    按功能查阅导航、队列、参数、预设、命令、任务处理链和资源协调。v2.7 另收录主题控件和背景映射。

@@ -10,9 +10,11 @@
 
 ## Ext Plugin API v2
 
+**[v2.7 插件开发指南 · 图文教程与接口参考](doc/Ext-Plugin-API-v2.7.zh-CN.md)**　·　[插件 UI 设计规范](doc/Plugin-UI-Guidelines.zh-CN.md)　·　[教程配套工程](Samples/FFmpegFreeUI.Ext.NamePreview/README.md)　·　[按版本查接口](doc/Ext-Plugin-API-v2.zh-CN.md)
+
 Ext Plugin API v2 补充官方插件 API 尚未提供的能力，主要包括：
 
-- 用 `host.ControlFactory` 创建跟随宿主样式的表格、总览、字段、圆角卡片、二级侧栏和弹出菜单，或用 `host.Backdrop` 给自排版页面接入个性化背景。两者都只需引用 Ext SDK。[v2.7 开发指南](doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [可运行示例](Samples/FFmpegFreeUI.Ext.ThemedControls)
+- 用 `host.ControlFactory` 创建跟随宿主样式的表格、总览、字段、圆角卡片、二级侧栏和弹出菜单，或用 `host.Backdrop` 给自排版页面接入个性化背景。两者都只需引用 Ext SDK。[主题控件](doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [背景映射](doc/Ext-Plugin-API-v2.7.zh-CN.md#backdrop) · [可运行示例](Samples/FFmpegFreeUI.Ext.ThemedControls)
 - 发现参数面板全部页面和原生控件，读取、修改、装饰或按资源租约替换控件；
 - 在每个参数页顶部或底部插入输入框、下拉框、按钮及任意 WinForms 控件，并把插件状态随 v6 预设保存；
 - 在左侧主导航或参数面板一级导航的任意原生选项卡上方/下方插入任意数量的插件页面；

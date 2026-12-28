@@ -2,7 +2,9 @@
 
 这是 FFmpegFreeUI API Extended Edition 的 Ext Plugin API 编译期合同包。插件只需引用本 SDK，不要引用 `FFmpegFreeUI.exe` 或 `FFmpegFreeUI.Ext.PluginHost.dll`。
 
-SDK 包通过 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk) 分发。可在插件项目指定与宿主匹配的已发布版本。
+[v2.7 插件开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md) · [插件 UI 设计规范](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Plugin-UI-Guidelines.zh-CN.md) · [教程配套工程](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/tree/main/Samples/FFmpegFreeUI.Ext.NamePreview)
+
+SDK 包通过 [NuGet.org](https://www.nuget.org/packages/FFmpegFreeUI.Ext.PluginSdk) 分发。请选择与目标宿主匹配的已发布版本。以下命令适用于源中已有 `2.7.0` 时。开发期可使用教程配套工程的项目引用或本地包。
 
 ```powershell
 dotnet add package FFmpegFreeUI.Ext.PluginSdk --version 2.7.0
@@ -33,7 +35,7 @@ v2.7 提供两项可独立使用的界面服务。`host.ControlFactory` 创建�
 
 队列菜单通过 `host.ContextMenus` 注册。v2.7 新增「定位输入」目标 `ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput`，旧宿主请先检查 `AvailableTargets`。
 
-[主题控件与背景映射示例](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/tree/main/Samples/FFmpegFreeUI.Ext.ThemedControls) · [宿主控件对照表](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#control-map) · [两种下拉框写法](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#control-prefix) · [v2.7 开发指南](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#themed-controls)
+[主题控件与背景映射示例](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/tree/main/Samples/FFmpegFreeUI.Ext.ThemedControls) · [宿主控件对照表](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#control-map) · [两种下拉框写法](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#control-prefix) · [背景映射](https://github.com/SteveYu000/FFmpegFreeUI-API-Extended-Edition/blob/main/doc/Ext-Plugin-API-v2.7.zh-CN.md#backdrop)
 
 可以为当前 PowerShell 会话配置 FFmpegFreeUI 根目录：
 
