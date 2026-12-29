@@ -242,9 +242,10 @@ Plugin\
 
 | 功能 | PluginSdk 公开契约 | PluginHost 宿主实现 |
 |---|---|---|
-| 插件入口、服务注册与任务管线 | [ExtPluginCoreContracts.cs](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs) | [Ext插件扩展宿主.vb](../FFmpegFreeUI.Ext.PluginHost/Ext插件扩展宿主.vb) |
-| 页面入口、设置、参数总览和队列扩展 | [Integration](../FFmpegFreeUI.Ext.PluginSdk/Integration) | [Integration](../FFmpegFreeUI.Ext.PluginHost/Integration) 中的页面、工具栏与右键菜单，设置和总览由宿主入口处理 |
-| 参数面板、临时子页和相对插入 | [ParameterPanel](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanel) | [ParameterPanel](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel) |
+| 插件加载、作用域与任务执行 | [核心契约](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs) | [宿主入口](../FFmpegFreeUI.Ext.PluginHost/Ext插件扩展宿主.vb) 与 [Runtime](../FFmpegFreeUI.Ext.PluginHost/Runtime) 下的[插件作用域](../FFmpegFreeUI.Ext.PluginHost/Runtime/Ext插件作用域.vb)、[执行管线与行为](../FFmpegFreeUI.Ext.PluginHost/Runtime/Ext插件执行管线与行为.vb)、[资源声明](../FFmpegFreeUI.Ext.PluginHost/Runtime/Ext插件资源声明.vb) |
+| 页面入口、插件设置和队列扩展 | [Integration](../FFmpegFreeUI.Ext.PluginSdk/Integration) | [页面与工具栏](../FFmpegFreeUI.Ext.PluginHost/Integration/Ext插件页面与工具栏宿主.vb)、[设置页](../FFmpegFreeUI.Ext.PluginHost/Integration/Ext插件设置页.vb)、[队列右键菜单](../FFmpegFreeUI.Ext.PluginHost/Integration/Ext编码队列右键菜单宿主.vb) |
+| 命令参数、命令步骤和预设总览 | [命令契约](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs) 和 [预设总览契约](../FFmpegFreeUI.Ext.PluginSdk/Integration/ExtPluginPresetOverviewContracts.cs) | [命令与预设总览](../FFmpegFreeUI.Ext.PluginHost/Integration/Ext插件命令与预设总览.vb) |
+| 参数面板、临时子页和相对插入 | [ParameterPanel](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanel) | [面板上下文](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel/Ext参数面板上下文.vb)、[锚点目录与状态](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel/Ext参数锚点目录与状态.vb)、[控件插入与替换](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel/Ext参数控件插入与替换.vb)、[行布局](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel/Ext参数行.vb)、[安全下拉项](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel/Ext参数安全下拉项.vb) |
 | 主题控件工厂与背景映射 | [控件契约](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlFactoryContracts.cs) 和 [背景契约](../FFmpegFreeUI.Ext.PluginSdk/Controls/BackdropContracts.cs) | [Controls](../FFmpegFreeUI.Ext.PluginHost/Controls) 下分为 [布局](../FFmpegFreeUI.Ext.PluginHost/Controls/Layout)、[输入](../FFmpegFreeUI.Ext.PluginHost/Controls/Input)、[展示](../FFmpegFreeUI.Ext.PluginHost/Controls/Display) 和 [导航](../FFmpegFreeUI.Ext.PluginHost/Controls/Navigation) |
 
 <a id="environment"></a>

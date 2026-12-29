@@ -8,6 +8,11 @@
 
 - 上游 6.6.20 已合入 `9002527`。当前开发版本为 `v6.6.20-ext.1+v2.7`，尚未发布。
 
+## Ext 宿主模块拆分
+
+- 在 `d367604` 基础上将 `Ext插件扩展宿主.vb` 从 2461 行拆成九个 `Partial Friend Module` 分部。[入口文件](FFmpegFreeUI.Ext.PluginHost/Ext插件扩展宿主.vb) 保留 127 行，集中初始化共享字段，其余实现分布在 [Runtime](FFmpegFreeUI.Ext.PluginHost/Runtime)、[Integration](FFmpegFreeUI.Ext.PluginHost/Integration) 和 [ParameterPanel](FFmpegFreeUI.Ext.PluginHost/ParameterPanel)。[源码导航](doc/Ext-Plugin-API-v2.7.zh-CN.md#source-layout) 已同步。
+- 拆分前后 133 个成员声明块内容、498 个成员签名一致，实际 DLL 的 16 个桥接入口均可解析。主程序与 SDK 程序集哈希未变。Release 全量重编和旧 AB-AV1 2.1.0 隔离副本构建均为 0 警告、0 错误，常规回归 1232 项、含 FFmpeg 回归 1252 项通过。本次未改布局和绘制逻辑，未重做桌面视觉验收。
+
 ## Ext 项目源码分层
 
 - 在 `a20aff1` 基础上将 `Ext插件扩展宿主.vb` 移至 PluginHost 根目录，移除跨项目编译链接和对应排除项。桥接与元数据解析保留在主程序。PluginHost 和 PluginSdk 按 `Integration`、`ParameterPanel`、`Controls` 分组，见 [v2.7 指南的源码导航](doc/Ext-Plugin-API-v2.7.zh-CN.md#source-layout)。32 个移动文件内容均未变，已核对编译归属和宿主加载入口。
