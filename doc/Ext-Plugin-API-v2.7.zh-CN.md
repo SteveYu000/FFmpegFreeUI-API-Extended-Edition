@@ -4,14 +4,14 @@
 >
 > **快捷入口**：[按界面效果查图文教程](#ui-cookbook) · [按功能需求选接口](#choose) · [主题控件完全图鉴](#themed-controls) · [背景映射完全指南](#backdrop) · [宿主控件对照表](#control-map) · [公共类型索引](#type-index) · [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [其他版本指南](Ext-Plugin-API-v2.zh-CN.md)
 >
-> **可运行配套工程**：[文件名预览入门示例](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件与背景示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md) · [C# v2.6 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [VB.NET v2.2 兼容示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)
+> **可运行配套工程**：[文件名预览入门示例](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件与背景示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md) · [原生参数行四向插入示例](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md) · [C# v2.6 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [VB.NET v2.2 兼容示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)
 
 **v2.7 最大的变化是什么？**
 以前想让插件界面长得像 FFmpegFreeUI 原生页面、支持深浅主题切换和毛玻璃/图片背景映射，插件必须手动引用 LakeUI 5 并自己维护 `ModernPanel1` 与 `BackgroundSource` GPU 采样链，踩坑成本很高。
-从 **v2.7** 开始，只需引用轻量的 `FFmpegFreeUI.Ext.PluginSdk`（**零 LakeUI 依赖**），即可通过两项独立可选服务搞定界面：
+从 **v2.7** 开始，只需引用轻量的 `FFmpegFreeUI.Ext.PluginSdk`（**零 LakeUI 依赖**），即可通过以下能力搞定界面：
 1. **`host.ControlFactory`（主题控件与组合布局工厂）**：直接创建与 3FUI 原生一致的页面、圆角卡片分区、横排/竖排/二维网格组合布局、自动换行字段组、文本框、下拉框、分组禁用选择框、复选框、按钮、标签、开关、滑块、进度条、不确定进度环、单列列表、多列表格（支持行内说明、原位更新与点击命中）、语法高亮文本视图、二级侧栏导航与多级弹出菜单——**字体、深浅主题（含自定义文字/前缀色的浅色自动转换）、DPI/应用缩放、控件动画和背景映射全部由宿主接管**。
 2. **`host.Backdrop`（独立背景映射服务）**：如果你已有现成的 WinForms 或自定义布局，不想重写控件，也可以只向宿主申请一块可映射背景的底板，在保留原界面的同时接入宿主个性化背景，并支持单页独立切换纯色。
-3. **其余 v2.7 增强**：参数面板即时未保存预设快照与可往返临时子页（`context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()`）；恢复预设或批量重置时可用的 `SuppressValueNotifications()` 静默范围；编码队列右键菜单新增第 5 个原生目标 `ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput`（定位输入）。
+3. **参数面板与队列深度增强**：支持直接向**原生参数行的左右或配对组上下相对插入插件控件**（`host.ParameterInsertions`）；支持即时读取未保存的完整预设快照与打开可往返临时子页（`context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()`）；新增批量恢复值时的 `SuppressValueNotifications()` 静默范围；编码队列右键菜单新增第 5 个原生目标 `ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput`（定位输入）。
 
 ---
 
@@ -45,6 +45,7 @@
 | 让页面透出宿主图片/毛玻璃背景，或只关闭本页映射切换纯色 | `IExtBackdropPanel`（`Mode` / `EffectiveMode` / `Color`） | [主题页背景开关与三态图](#page-background) |
 | 保留现有 WinForms / 自定义布局，只套一层宿主背景底板 | `host.Backdrop.CreatePanel()` / `AddCustomControl` | [给已有界面换底板](#custom-background) |
 | 把主题控件插进宿主原生参数页，随预设保存并在预设管理总览显示 | `host.Ui.Register` + `StateJson` + `host.PresetOverview` | [用途备注实战闭环](#preset) |
+| 直接在原生参数控件的**左/右侧**或配对参数组的**上/下方**插入快捷下拉框、按钮或只读状态 | `host.ParameterInsertions`（`GetPositions` / `RegisterControl`） | [原生参数行四向相对插入](#parameter-insertions) |
 | 在参数面板即时读取未保存的完整预设 JSON，或打开可往返临时子页 | `context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()` | [未保存快照与临时子页](#parameter-subpage) |
 | 在编码队列顶部按钮旁插主题按钮，或在队列右键「定位输入」旁插操作 | `host.EncodingQueueToolbar` / `host.ContextMenus` | [队列顶栏](#encoding-queue-toolbar) · [队列右键菜单](#encoding-queue-context-menu) |
 
@@ -61,7 +62,7 @@
     - **[A.6 背景映射完全指南 (`host.Backdrop` 与 `IExtBackdropPanel`)](#backdrop)**（核心）
     - [A.7 直接使用 LakeUI 5.608 的 GPU 合成规则](#lakeui5-rendering)
   - [模块 B：参数面板扩展、预设状态与统一预设总览](#module-b-parameters)
-    - [B.1 实战：主题分区写入预设并在总览显示](#preset-overview) · [B.2 参数面板目录与原生控件访问](#parameter-panel-catalog) · [B.3 安全下拉选项 (`RegisterChoice`)](#safe-choice-extension) · [B.4 未保存参数快照与临时子页](#parameter-subpage) · [B.5 状态持久化与安全修改 `PresetJson`](#preset-json)
+    - [B.1 实战：主题分区写入预设并在总览显示](#preset-overview) · [B.2 参数面板目录、原生参数行相对插入与控件访问](#parameter-panel-catalog)（[四向插入](#parameter-insertions)） · [B.3 安全下拉选项 (`RegisterChoice`)](#safe-choice-extension) · [B.4 未保存参数快照与临时子页](#parameter-subpage) · [B.5 状态持久化与安全修改 `PresetJson`](#preset-json)
   - [模块 C：声明式 FFmpeg 参数与队列托管外部步骤](#module-c-commands)
     - [C.1 声明式 FFmpeg 参数](#declarative-arguments) · [C.2 队列托管外部命令步骤](#declarative-steps)
   - [模块 D：任务处理链、生命周期、进度结果与并发控制](#module-d-pipeline)
@@ -113,6 +114,7 @@
 | **主题界面 (v2.7)** | 展示单列列表、多列表格（含行内说明、原位更新与右键定位），或只读文本视图 | `ui.CreateListBox`、`CreateTable`（`Details`/`UpdateRow`/`HitTest`）、`CreateTextViewer` | [列表](#listbox) · [表格与命中](#tables) · [文本视图](#text-viewer) |
 | **主题界面 (v2.7)** | 开关、滑块、进度条、不确定进度环、二级侧栏导航、多级弹出菜单 | `CreateSwitch`/`CreateSlider`/`CreateProgressBar`/`CreateProgressRing`/`CreateTabList`/`CreatePopupMenu` | [数值与进度](#monitor) · [导航](#secondary-tabs) · [菜单](#menus) |
 | **组合布局与外观 (v2.7)** | 按权重横排/竖排/网格布局、填满整页剩余高度、自定义文字/前缀配色与字号 | `CreateHorizontalLayout`/`CreateVerticalLayout`/`CreateGridLayout`、`ForeColor`/`PrefixForeColor`/`FontSizeInPoints` | [自由组合布局](#box-layout) · [文字配色与字号](#text-appearance) |
+| **参数面板 (v2.7)** | 在原生参数控件左/右侧或配对参数组上/下方插入主题控件（窄窗自动换行） | `host.ParameterInsertions`（`GetPositions` / `RegisterControl`） | [原生参数行相对插入](#parameter-insertions) |
 | **参数面板 (v2.7)** | 保存前即时捕获完整未保存预设 JSON，或在参数面板打开可往返临时子页 | `context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()` | [未保存快照与临时子页](#parameter-subpage) |
 | **主题界面 (v2.7)** | 恢复预设或批量重置时避免控件事件回写 | `SuppressValueNotifications()` | [静默恢复值](#silent-restore) |
 | **背景映射 (v2.7)** | 主题页跟随宿主背景或单页切纯色；或给现有 WinForms 页面加可映射底板 | `IExtBackdropPanel` / `host.Backdrop.CreatePanel()` | [模块 A · A.6](#backdrop) |
@@ -120,7 +122,7 @@
 | **参数与预设** | 在参数面板、预设管理等全部总览中统一展示插件私有参数 | `host.PresetOverview.RegisterRowProvider` | [模块 B · B.1](#preset-overview) |
 | **参数与预设** | 在音频/编码器等任意参数页顶/底部加控件，或读写原生控件 | `host.ParameterPanel` + `host.Ui.Register` + `ExtPluginControlAccess` | [模块 B · B.2](#parameter-panel-catalog) |
 | **参数与预设** | 给原生质量下拉框增加稳定安全选项 | `host.Ui.RegisterChoice` | [模块 B · B.3](#safe-choice-extension) |
-| **参数与预设** | 随 v6 预设保存插件状态，或安全修改完整 `PresetJson` | `StateJson` / `StateRestored` / `JsonNode` | [模块 B · B.4](#preset-json) |
+| **参数与预设** | 随 v6 预设保存插件状态，或安全修改完整 `PresetJson` | `StateJson` / `StateRestored` / `JsonNode` | [模块 B · B.5](#preset-json) |
 | **命令与工具** | 追加 FFmpeg 参数且预览、命令模板和实际执行三处一致 | `host.Commands.RegisterParameterProvider` | [模块 C · C.1](#declarative-arguments) |
 | **命令与工具** | 在编码前后运行外部 EXE（VMAF/探测/旁车），交由队列托管 | `host.Commands.RegisterStepProvider`（`BeforeNative`/`AfterNative`） | [模块 C · C.2](#declarative-steps) |
 | **任务处理链** | 在预设、入队、准备、进程启停、完成、失败、终态执行代码并上报结果 | `host.Pipeline.Register` + `ReportProgress` / `ReportResult` | [模块 D](#module-d-pipeline) |
@@ -522,12 +524,13 @@ End Class
 <a id="run"></a>
 <a id="deploy"></a>
 
-### 2.5 直接运行仓库自带的两个 v2.7 完整示例
+### 2.5 直接运行仓库自带的 v2.7 完整示例
 
-仓库的 `Samples` 目录提供了两个开箱即用的 v2.7 插件工程，均可单独编译部署：
+仓库的 `Samples` 目录提供了三个开箱即用的 v2.7 插件工程，均只引用 Ext SDK（零 LakeUI 依赖），可单独编译部署：
 
 - **[FFmpegFreeUI.Ext.NamePreview（文件名预览）](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md)**：精简实战示例，覆盖左侧主页面、纯 WinForms 接入背景底板的设置页，以及原生视频质量页的「用途备注」+ 预设总览闭环。
 - **[FFmpegFreeUI.Ext.ThemedControls（全套主题控件示例）](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md)**：控件全家福，通过二级侧栏演示「参数设置」「文件与列表」「输出与日志」「组合布局」4 个子页，同时覆盖进度环、文字与前缀配色、表格行内说明与右键命中、队列顶栏按钮、设置页底板、质量备注以及临时参数快照子页。
+- **[FFmpegFreeUI.Ext.ParameterInsertions（原生参数行四向插入示例）](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md)**：不新增导航入口，直接在「解码设置」CPU 线程数左右插入快捷下拉框与填入按钮，并在「剪辑区间」入点/出点整组上下插入单位选择与实时时长计算。
 
 如果还没有现成的 v2.7 测试程序，可在仓库根目录先打包一份框架依赖单文件宿主（注意该脚本会重建 `artifacts\FrameworkDependentSingleFile\win-x64` 目录，请确保里面没有需要保留的配置）：
 
@@ -545,6 +548,10 @@ dotnet build .\Samples\FFmpegFreeUI.Ext.NamePreview\FFmpegFreeUI.Ext.NamePreview
 
 # 或部署「全套主题控件」示例
 dotnet build .\Samples\FFmpegFreeUI.Ext.ThemedControls\FFmpegFreeUI.Ext.ThemedControls.csproj `
+  -c Release -t:ExtDeployFFmpegFreeUIPlugin "-p:ExtFFmpegFreeUIInstallDir=$install"
+
+# 或部署「原生参数行四向插入」示例
+dotnet build .\Samples\FFmpegFreeUI.Ext.ParameterInsertions\FFmpegFreeUI.Ext.ParameterInsertions.csproj `
   -c Release -t:ExtDeployFFmpegFreeUIPlugin "-p:ExtFFmpegFreeUIInstallDir=$install"
 ```
 
@@ -727,6 +734,7 @@ End Class
 | `ApiVersion` / `HostVersion` | v2.2 | 检查实际功能版本（`2.7.0`）与宿主版本字符串。 |
 | `ControlFactory` | **v2.7** | [主题控件与自适应布局工厂](#themed-controls)（宿主不支持时为 `null`）。 |
 | `Backdrop` | **v2.7** | [独立背景映射底板服务](#backdrop)（宿主不支持时为 `null`）。 |
+| `ParameterInsertions` | **v2.7** | [在原生参数控件左右或配对参数组上下相对插入插件控件](#parameter-insertions)（宿主不支持时为 `null`）。 |
 | `ContextMenus` | v2.6 | [编码队列列表右键菜单注册表](#encoding-queue-context-menu)（v2.7 新增 `LocateInput`；不支持时为 `null`）。 |
 | `PresetOverview` | v2.5 | [基于完整预设快照生成插件私有参数总览行](#preset-overview)。 |
 | `PageEntries` | v2.4 | [主导航与参数面板一级导航的页面入口注册表](#page-entries)。 |
@@ -735,7 +743,6 @@ End Class
 | `ParameterPanel` | v2.3 | [全部参数页与原生控件稳定锚点目录](#parameter-panel-catalog)。 |
 | `Commands` | v2.3 | [声明式 FFmpeg 参数与队列托管外部命令步骤](#module-c-commands)。 |
 | `Ui` | v2.2 | [参数页插槽/控件扩展与安全下拉选项](#module-b-parameters)。 |
-| `ParameterInsertions` | v2.7 | [查询原生参数控件支持的方向并注册插件控件](#parameter-insertions)。 |
 | `Pipeline` | v2.2 | [14 阶段有序任务处理链](#module-d-pipeline)。 |
 | `Behaviors` | v2.2 | [原生稳定行为点扩展](#native-behaviors)。 |
 | `Resources` | v2.2 | [共享资源访问声明与冲突协调](#resource-coordination)。 |
@@ -2727,44 +2734,167 @@ ID 规则由 `ExtFFmpegFreeUIParameterPanelIds` 定义；**始终枚举目录并
 
 <a id="parameter-insertions"></a>
 
-**在原生参数行插入控件（v2.7）**
+##### B.2.1 在原生参数行左右或整组上下插入控件 (`host.ParameterInsertions`，v2.7 新增)
 
-先用 `host.ParameterPanel.AvailableControls` 中的 `AnchorId` 或下例中的质量页常量查询方向。插件自有输入框仍用 `IExtField`。给已有下拉框追加选项请看 [B.3](#safe-choice-extension)。
+以前要在原生参数页加控件，只能插在整页顶部/底部或质量页的 3 个固定插槽；从 v2.7 起，通过 `host.ParameterInsertions` 可以直接把主题按钮、下拉框、只读输入框等精准插到**原生参数控件的左侧/右侧**，或者**配对参数组的整组上方/下方**——不改动原控件的父容器、值、事件或预设行为，且窄窗自动折到组下方、拉宽后自动归位！
+
+```text
+四种相对位置示意图（单行原生行 vs 跨两行配对参数组）：
+
+  [ Above ]  ← 整组上方（避开对齐的标题行）
+┌──────────────────────────────────────────────────────────┐
+│  [ Left ]   [  原生目标控件  ]   [ Right ]               │ ← 宽时同行；放不下时 Left/Right 按序移到 Below
+└──────────────────────────────────────────────────────────┘
+  [ Below ]  ← 整组下方（避开对齐的说明行；也是左右放不下时的自动折行区）
+```
+
+###### 实景 1：在单行原生控件左右同行插入 (`Left` + `Right`)
+
+![实机效果：解码设置页原生“CPU 解码线程数”输入框左侧插入“快捷值 8”下拉框，右侧插入“填入”按钮](images/plugin-ui/decoder-insertions.png)
+
+*图 B-2　「解码设置 → CPU 解码线程数」原生行左右插入的实机效果（来自 [`Samples/FFmpegFreeUI.Ext.ParameterInsertions`](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/Plugin.cs)）。*
+
+**完全对应图 B-2 的代码**（包含 `Find` 唯一目标与方向探测、按 `SurfaceId` 隔离多实例面板、`Cleanup` 清理和 `AnchorControl.Enabled` 守卫）：
 
 ```csharp
-// 在 Initialize 的 v2.7 分支调用。宿主为每个参数面板单独调用工厂。
-const string target = ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue;
-if (host.ParameterInsertions is { } slots && host.ControlFactory is { } ui &&
-    slots.GetPositions(target).HasFlag(ExtParameterPosition.Right))
+if (host.ParameterInsertions is not { } slots || host.ControlFactory is not { } ui) return;
+
+// 1. 通用辅助：从控件目录按 PageId + ControlName 查唯一目标，并用 GetPositions 确认支持所需方向
+string? FindTarget(string pageId, string controlName, ExtParameterPosition required)
 {
-    var extension = new ExtPluginUiExtension("quality-action", target, context =>
+    var matches = host.ParameterPanel.AvailableControls
+        .Where(c => c.PageId == pageId && c.ControlName == controlName).ToArray();
+    if (matches.Length == 1 && slots.GetPositions(matches[0].AnchorId).HasFlag(required))
+        return matches[0].AnchorId;
+    return null;
+}
+
+// 2. 在「解码设置」CPU 解码线程数左右分别插入下拉框（150 逻辑像素）和按钮（80 逻辑像素）
+if (FindTarget("decoder", "MTB_CPU解码线程数", ExtParameterPosition.Left | ExtParameterPosition.Right) is { } threadsId)
+{
+    var choices = new Dictionary<string, IExtComboBox>(); // 按 SurfaceId 隔离同时打开的多个面板
+
+    slots.RegisterControl(new ExtPluginUiExtension("thread-values", threadsId, ctx =>
     {
-        var button = ui.CreateButton("检查参数");
+        var menu = ui.CreateComboBox(["自动", "1", "2", "4", "8", "16"], new() { PrefixText = "快捷值" });
+        menu.Text = "8";
+        choices[ctx.SurfaceId] = menu;
+        return menu.Control;
+    }) { Cleanup = ctx => choices.Remove(ctx.SurfaceId) }, ExtParameterPosition.Left, preferredWidth: 150);
+
+    slots.RegisterControl(new ExtPluginUiExtension("apply-threads", threadsId, ctx =>
+    {
+        var button = ui.CreateButton("填入", new() { ToolTip = "填入所选线程数，选择“自动”将清空原生框。" });
         button.Click += (_, _) =>
         {
-            var json = context.GetParameterPanel()!.CapturePresetJson();
-            host.Log(ExtPluginLogLevel.Information, $"未保存的预设共 {json.Length} 个字符");
+            // 注意：禁用原生控件不会自动禁用插件按钮，写回前务必检查 AnchorControl.Enabled！
+            if (ctx.AnchorControl.Enabled && choices.TryGetValue(ctx.SurfaceId, out var menu))
+                ctx.AnchorControl.Text = menu.Text == "自动" ? "" : menu.Text;
         };
         return button.Control;
-    }) { Order = 100 };
-    slots.RegisterControl(extension, ExtParameterPosition.Right, preferredWidth: 110);
+    }), ExtParameterPosition.Right, preferredWidth: 80);
 }
 ```
 
-换成下拉框时，在工厂中创建 `ui.CreateComboBox(new[] { "自动", "手动" })`，订阅事件并返回它的 `Control`。宿主跟踪注册，提前移除时释放 `RegisterControl` 的返回值。完整示例见[主题控件示例的预览按钮](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs)。
+###### 实景 2：在配对参数组整组上下插入 (`Above` + `Below`)
 
-[参数行插入示例](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md)演示如何从目录选择其他页面的目标。在「解码设置」中，快捷值和填入按钮位于 CPU 解码线程数的左右。在「剪辑区间」中，时长单位和只读结果位于入点、出点整组的上下。参见 [四次注册及清理](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/Plugin.cs)。
+像「剪辑区间 → 入点/出点」「视频质量 → 比特率」「流控制 → 字幕」这类**标题行和输入行分在两行严格对齐**的原生组，宿主只开放 `Above | Below`，避免左右插入把标题与输入框拆散：
 
-| 查询结果 | 布局规则 |
+![实机效果：剪辑区间页中“时长单位”下拉框插在入点/出点标题行上方，只读“区间时长”文本框插在两个输入框下方](images/plugin-ui/trim-insertions.png)
+
+*图 B-3　「剪辑区间 → 时间点」整组上方与下方插入的实机效果（实时计算两个原生时间框之差，不改写入点/出点）。*
+
+**完全对应图 B-3 的代码**（跨两个插入工厂绑定同一组原生字段并统一在 `Cleanup` 解绑）：
+
+```csharp
+if (FindTarget("trim", "MTB_入点", ExtParameterPosition.Above) is { } startId &&
+    FindTarget("trim", "MTB_出点", ExtParameterPosition.Below) is { } endId)
+{
+    var pairs = new Dictionary<string, (Control? Start, Control? End, IExtComboBox? Unit, IExtTextBox? Result, EventHandler? Handler)>();
+
+    void Refresh(string surfaceId)
+    {
+        if (!pairs.TryGetValue(surfaceId, out var s) || s.Start is null || s.End is null || s.Unit is null || s.Result is null) return;
+        s.Result.Text = $"{s.Start.Text.Trim()} → {s.End.Text.Trim()}（单位：{s.Unit.Text}）";
+    }
+
+    void Detach(IExtPluginUiContext ctx)
+    {
+        if (!pairs.Remove(ctx.SurfaceId, out var s) || s.Handler is null) return;
+        if (s.Start is not null) s.Start.TextChanged -= s.Handler;
+        if (s.End is not null) s.End.TextChanged -= s.Handler;
+        if (s.Unit is not null) s.Unit.TextChanged -= s.Handler;
+    }
+
+    slots.RegisterControl(new ExtPluginUiExtension("duration-unit", startId, ctx =>
+    {
+        var unit = ui.CreateComboBox(["时分秒", "秒", "毫秒"], new() { PrefixText = "时长单位" });
+        unit.SelectedIndex = 0;
+        var s = pairs.TryGetValue(ctx.SurfaceId, out var cur) ? cur : default;
+        s.Handler ??= (_, _) => Refresh(ctx.SurfaceId);
+        s.Start = ctx.AnchorControl;
+        s.Unit = unit;
+        pairs[ctx.SurfaceId] = s;
+        unit.TextChanged += s.Handler;
+        ctx.AnchorControl.TextChanged += s.Handler;
+        Refresh(ctx.SurfaceId);
+        return unit.Control;
+    }) { Cleanup = Detach }, ExtParameterPosition.Above, preferredWidth: 200);
+
+    slots.RegisterControl(new ExtPluginUiExtension("duration-result", endId, ctx =>
+    {
+        var result = ui.CreateTextBox(new() { PrefixText = "区间时长", ReadOnly = true });
+        var s = pairs.TryGetValue(ctx.SurfaceId, out var cur) ? cur : default;
+        s.Handler ??= (_, _) => Refresh(ctx.SurfaceId);
+        s.End = ctx.AnchorControl;
+        s.Result = result;
+        pairs[ctx.SurfaceId] = s;
+        ctx.AnchorControl.TextChanged += s.Handler;
+        Refresh(ctx.SurfaceId);
+        return result.Control;
+    }) { Cleanup = Detach }, ExtParameterPosition.Below, preferredWidth: 310);
+}
+```
+
+> 完整的时分秒/毫秒精确解析算法见 [`ClipRange.cs`](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/ClipRange.cs) 与 [`Plugin.cs`](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/Plugin.cs)。
+
+###### 实景 3：使用质量页传统常量 + 旧宿主回退写法
+
+除了通过 `AvailableControls` 查找任意页控件，还可以直接对质量页常量 `ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue` 查询方向（[`ThemedControlsPlugin.cs`](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs) 正是用此模式优先把「预览当前参数」放在原生质量值右侧，旧宿主不支持时回退到插件自有字段的 `AddTrailingAction`）：
+
+```csharp
+const string qualityValueId = ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue;
+bool canPlaceBesideValue = host.ParameterInsertions is { } slots &&
+                           slots.GetPositions(qualityValueId).HasFlag(ExtParameterPosition.Right);
+if (canPlaceBesideValue)
+{
+    host.ParameterInsertions!.RegisterControl(new ExtPluginUiExtension(
+        "quality-inspect", qualityValueId, context =>
+        {
+            var button = ui.CreateButton("检查参数");
+            button.Click += (_, _) =>
+            {
+                var json = context.GetParameterPanel()!.CapturePresetJson();
+                host.Log(ExtPluginLogLevel.Information, $"未保存的预设共 {json.Length} 个字符");
+            };
+            return button.Control;
+        }) { Order = 100 }, ExtParameterPosition.Right, preferredWidth: 110);
+}
+```
+
+###### 开放范围与 5 条核心规则
+
+| `GetPositions(anchorId)` 返回 | 宿主布局规则与典型页面 |
 |---|---|
-| `Left`、`Right` | 原生控件左右。保留原生输入和提示所需的宽度，放不下的插件项按顺序移到组下方，变宽后回到同行。 |
-| `Above`、`Below` | 在参数组上下另起一行。比特率、入点和出点、字幕流与下方说明、滑块组仅开放这两种方向，避免拆开对齐的标题和输入项。 |
-| `None` | 跳过或使用页面顶部、底部插槽。独立窗口、列表内部、预设三栏、主动分配高度的多行编辑区均不支持相对插入。 |
+| `Left \| Right \| Above \| Below` | 常规单行原生控件（按钮、下拉框、文本框、复选框、开关、滑块，如 `MTB_质量值`、`MTB_CPU解码线程数`、`MB_变更名称`）。宽时左右同行，放不下时同方向后续项一起按顺序折到组下方，拉宽自动恢复且保留状态。 |
+| `Above \| Below` | 跨两行配对的标题/输入组（质量页比特率、剪辑区间入出点、流控制字幕）及滑块复选框复合单元（色彩、响度）。只在整组上下另起一行，不拆散原对齐。 |
+| `None` | 不支持相对插入（应跳过或改用页面顶/底部插槽）：独立弹窗（如动态模糊）、列表内部、预设管理手动三栏、主动等分高度的多行编辑区（如进阶质量控制参数）。开放的一级与内嵌页共 17 个：`presets`、`prepare-files`、`output`、`decoder`、`video-encoder`、`video-frame`、`video-quality`、`color`、`frame-server`、`audio`、`trim`、`filter-order`、`stream-control`、`custom-full`、`metadata`、`chapters`、`attachments`。 |
 
-- `GetPositions` 返回可组合的标志。注册只传一个受支持的方向。模式为 `Default`，与 `host.Ui.Register` 共用插件内扩展 ID。相同目标、方向依次按 `Order`、插件 ID、扩展 ID 排列。
-- `preferredWidth` 单位是 100% 下的逻辑像素，默认 0 由宿主测量。无需自行乘 DPI。组件应返回未挂载的新控件，`ContainerControl` 为 `null`。事件订阅涉及外部对象时提供 `Cleanup`。原控件隐藏时扩展跟随隐藏，禁用原控件不会自动禁用插件操作。
-- 位置注册自动为目标声明 `OrderedTransform`。多个插入项可共享目标，与其他插件在该目标上的独占替换冲突。保持 `ResourceId` 为空即可。遇到旧插件用坐标直接放置控件的行，宿主把新增项移到组下方。
-- 此功能需要配套的新版主程序、PluginHost 和 SDK。同为开发版 v2.7 的早期 DLL 可能没有这些成员。部署时同步更新三者。跨版本插件在独立的非内联方法中使用新类型；宿主服务为空或没有所需方向时，保留插件自有字段方案。
+1. **查询可组合，注册单方向**：`GetPositions` 返回 `[Flags]` 组合，可一次用 `HasFlag` 检查多个方向；但 `RegisterControl` 的 `position` **一次只能传单个受支持的方向**（传组合或 `None` 抛 `ArgumentOutOfRangeException`，传目标不支持的方向抛 `NotSupportedException`）。
+2. **与 `host.Ui.Register` 共用 ID，工厂不可返回 `null`**：扩展必须使用 `Default` 模式且返回未挂载的新控件（返回 `null` 抛 `InvalidOperationException`），`ctx.ContainerControl` 为 `null`，不要手动修改父容器或 `Dock`。
+3. **逻辑宽度与排序**：`preferredWidth` 单位为 100% 逻辑像素（`0` 为自动测量，范围 `0..65535`，勿再乘 DPI）；同目标同方向按 `Order → PluginId → Id` 排列；若遇旧插件以 `Dock = None` 手动坐标覆盖该原生行，宿主会自动将新增项移至组下方避让。
+4. **隐藏跟随，禁用独立**：原生目标隐藏时插件扩展自动跟随隐藏；插件把自身控件设 `Visible = false` 会自动让出同行宽度；但**原生目标禁用不会自动禁用插件按钮**，点击操作原生控件前请自行判断 `ctx.AnchorControl.Enabled`。
+5. **自动共享租约与版本兼容**：注册时自动为目标声明 `OrderedTransform` 租约（留空 `ResourceId` 即可），允许多插件共享插入，但与另一插件对该控件的 `Exclusive` 独占替换互斥拦截。需要配套的新版 v2.7 主程序、PluginHost 与 SDK；跨版本兼容请按 [2.3 节](#first) 隔离新类型，服务为空或无所需方向时优雅回退。
 
 **1）在任意参数页顶部或底部插入主题分区（或原生控件）：**
 
@@ -2863,7 +2993,7 @@ _registrations.Add(host.Ui.RegisterChoice(choice));
 
 ![实机效果：在视频参数质量页的插件自有“质量备注”框右侧挂接“预览当前参数”按钮，点击后即用临时子页展示当前未保存的完整参数 JSON](images/plugin-ui/parameter-preview.png)
 
-*图 B-2　图中展示插件自有字段的 `field.AddTrailingAction(...)` 方案。新版主题控件示例优先使用[原生质量值右侧](#parameter-insertions)，没有此位置时沿用图中入口。两种布局都用 `CreateSubPage()` 打开临时页。*
+*图 B-4　图中展示插件自有字段 `field.AddTrailingAction(...)` 挂接「预览当前参数」的效果；最新版主题控件示例会优先通过 [`host.ParameterInsertions`](#parameter-insertions) 将按钮插到原生质量值右侧，不支持时自动回退到图中位置。两者都用 `CreateSubPage()` 打开临时子页。*
 
 **导航栈工作方式（保留页面与任务现场）**：
 
@@ -2880,7 +3010,7 @@ _registrations.Add(host.Ui.RegisterChoice(choice));
 回到临时子页 1 → detail.Back() → 回到参数面板原界面
 ```
 
-**完全对应图 B-2 的完整代码**（来自 [`ThemedControlsPlugin.cs`](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs)）：
+**完全对应图 B-4 的完整代码**（来自 [`ThemedControlsPlugin.cs`](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs)）：
 
 ```csharp
 host.Ui.Register(new ExtPluginUiExtension(
@@ -3262,7 +3392,7 @@ _registrations.Add(host.Behaviors.Register(new ExtPluginBehaviorHandler(
 | `OrderedTransform` | 是 | 是（按序组合） | 否 |
 | `Exclusive` | 是 | 否 | 否 |
 
-- **自动租约**：`RegisterChoice`、`Behaviors`、`RegisterParameterProvider`（`ext.command.arguments`）、`RegisterStepProvider`（`ext.command.plan`）以及预设/命令/后处理管线均自动申请对应租约。
+- **自动租约**：`ParameterInsertions.RegisterControl`（目标控件资源 `OrderedTransform`）、`RegisterChoice`、`Behaviors`、`RegisterParameterProvider`（`ext.command.arguments`）、`RegisterStepProvider`（`ext.command.plan`）以及预设/命令/后处理管线均自动申请对应租约。
 - **手动 `Claim`**：通过 `AnchorControl` 直接写原生控件时，使用描述符 `ResourceId`（或 9 个 `ExtFFmpegFreeUIPluginResources` 常量之一）显式 `Claim`。冲突仅比较不同插件，后加载插件初始化时报错并明确列出冲突资源 ID 与双方插件/声明 ID。
 
 ---
@@ -3343,6 +3473,8 @@ dotnet build .\MyCompany.MyPlugin.csproj -c Release -t:ExtDeployFFmpegFreeUIPlug
 | `CreateVerticalLayout(new() { Wrap = true })` 或 `grid.Add` 报错 | `Wrap = true` 仅横向布局支持；网格 `Add` 不可与已有项的行列跨度重叠；布局内仅放编辑器/按钮/标签/子布局，不能把 `IExtSection` 放进布局。 |
 | `table.HitTest(e.Location)` 返回 `null`，或 `UpdateRow` 报错 | 点击表头、空白区或控件外侧时 `HitTest` 返回 `null`（传入 `MouseEventArgs.Location` 原像素即可，勿再乘 DPI）；`UpdateRow` 仅更新已有 `Key`，新增行请用 `SetRows`。 |
 | 调用 `panel.CapturePresetJson()` 抛 `InvalidOperationException` | 必须在参数面板 UI 线程调用，且不可在 `ext.preset.before-capture` / `after-capture` 处理器内部递归调用。 |
+| `host.ParameterInsertions.RegisterControl` 抛 `NotSupportedException` / `ArgumentOutOfRangeException` | 先用 `GetPositions(anchorId)` 检查方向；注册时一次只能传**单个**方向（不可传 `Left \| Right` 组合或 `None`），且 `preferredWidth` 须在 `0..65535` 逻辑像素内。 |
+| 参数行相对插入工厂报错，或与现有 UI 扩展冲突 | `RegisterControl` 的工厂不得返回 `null`，`Id` 与 `host.Ui.Register` 共用插件内唯一空间，且自动声明 `OrderedTransform`（若另一插件对该原生控件声明了 `Exclusive` 替换会冲突）。 |
 | 恢复预设或点击「恢复默认」时重复触发保存/刷新 | 用 `using (page.SuppressValueNotifications())`、`layout.SuppressValueNotifications()` 或 `section.SuppressValueNotifications()` 包裹批量赋值，退出后手动刷新一次界面。 |
 | 页面出现黑块或文字拖影 | 排查是否夹入了原生透明容器，或自写 LakeUI 时 `ModernPanel1` / `BackgroundSource` 链断裂（见 [A.6 场景 5](#third-party) 与 [A.7](#lakeui5-rendering)）。 |
 
@@ -3388,11 +3520,11 @@ dotnet build .\MyCompany.MyPlugin.csproj -c Release -t:ExtDeployFFmpegFreeUIPlug
 | **页面入口与顶栏** | `IExtPluginPageEntryRegistry`、`ExtPluginPageExtension`、`IExtPluginPageContext`、`ExtPluginPageTargetDescriptor`、`ExtFFmpegFreeUIPageTargets`、`ExtPluginPageEntryArea`、`ExtPluginRelativePosition`、`IExtPluginEncodingQueueToolbarRegistry`、`ExtPluginToolbarControlExtension`、`IExtPluginToolbarContext`、`ExtPluginToolbarTargetDescriptor`、`ExtFFmpegFreeUIToolbarTargets` | 主导航/参数导航页面入口与编码队列顶部工具栏控件。 | [A.1](#page-entries) · [A.2](#encoding-queue-toolbar) |
 | **插件设置页** | `IExtPluginSettingsRegistry`、`ExtPluginSettingsPageExtension`、`IExtPluginSettingsPageContext` | 插件管理详情卡片右上角的可选设置页。 | [模块 A · A.4](#plugin-settings-page) |
 | **预设总览** | `IExtPluginPresetOverviewRegistry`、`ExtPluginPresetOverviewRowProvider`、`ExtPluginPresetOverviewRowCallback`、`ExtPluginPresetOverviewContext`、`ExtPluginPresetOverviewRow`、`ExtPluginPresetOverviewRowLevel` | 基于完整预设快照输出统一的插件参数总览行。 | [模块 B · B.1](#preset-overview) |
-| **参数目录与 UI** | `IExtPluginParameterPanelCatalog`、`ExtPluginParameterPageDescriptor`、`ExtPluginParameterControlDescriptor`、`ExtFFmpegFreeUIParameterPanelIds`、`ExtPluginControlAccess`、`IExtPluginUiRegistry`、`ExtPluginUiExtension`、`ExtPluginUiExtensionMode`、`IExtPluginUiContext`、`ExtPluginUiChoiceExtension`、`ExtPluginUiChoiceContext`、`ExtFFmpegFreeUIUiAnchors`、`ExtFFmpegFreeUIUiChoiceAnchors`、`ExtFFmpegFreeUIUiChoices` | 全部参数页/控件发现、插槽、装饰清理与安全下拉选项。 | [模块 B](#module-b-parameters) |
+| **参数目录与 UI** | `IExtPluginParameterPanelCatalog`、`ExtPluginParameterPageDescriptor`、`ExtPluginParameterControlDescriptor`、`ExtFFmpegFreeUIParameterPanelIds`、`ExtPluginControlAccess`、`IExtPluginUiRegistry`、`ExtPluginUiExtension`、`ExtPluginUiExtensionMode`、`IExtPluginUiContext`、`ExtPluginUiChoiceExtension`、`IExtPluginUiChoiceContext`、`ExtFFmpegFreeUIUiAnchors`、`ExtFFmpegFreeUIUiChoiceAnchors`、`ExtFFmpegFreeUIUiChoices` | 全部参数页/控件发现、插槽、装饰清理与安全下拉选项。 | [模块 B](#module-b-parameters) |
 | **声明式命令** | `IExtPluginCommandRegistry`、`ExtPluginCommandParameterProvider`、`ExtPluginCommandParameterCallback`、`ExtPluginCommandStepProvider`、`ExtPluginCommandStepCallback`、`ExtPluginCommandContext`、`ExtPluginCommandArgument`、`ExtPluginCommandArgumentPosition`、`ExtPluginCommandStep`、`ExtPluginCommandStepPlacement`、`ExtFFmpegFreeUICommandPlaceholders` | 声明式 FFmpeg 参数（5 位置 + 模板占位符）与队列托管外部命令步骤。 | [模块 C](#module-c-commands) |
 | **任务处理链** | `IExtPluginPipelineRegistry`、`ExtPluginPipelineHandler`、`ExtPluginPipelineCallback`、`ExtPluginPipelineContext`、`ExtPluginPipelineProgress`、`ExtPluginTaskResult`、`ExtPluginTaskStatus`、`ExtFFmpegFreeUIPipelineStages` | 14 阶段处理链、进度、结构化结果与状态枚举。 | [模块 D](#module-d-pipeline) |
 | **行为与资源** | `IExtPluginBehaviorRegistry`、`ExtPluginBehaviorHandler`、`ExtPluginBehaviorPhase`、`ExtPluginBehaviorCallback`、`ExtPluginBehaviorContext`、`ExtFFmpegFreeUIBehaviors`、`IExtPluginResourceRegistry`、`ExtPluginResourceClaim`、`ExtPluginResourceAccess`、`ExtFFmpegFreeUIPluginResources` | 原生行为点前后插桩/替换与共享资源冲突协调。 | [模块 E](#module-e-behaviors) |
 
 ---
 
-[返回顶部视觉导航](#ui-cookbook) · [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md) · [C# 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [VB.NET 兼容示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)
+[返回顶部视觉导航](#ui-cookbook) · [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md) · [参数行插入示例](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md) · [C# 综合示例](../Samples/FFmpegFreeUI.Ext.PluginApi.Sample/README.md) · [VB.NET 兼容示例](../Samples/FFmpegFreeUI.Ext.PluginApi.VbVmafSample/README.md)

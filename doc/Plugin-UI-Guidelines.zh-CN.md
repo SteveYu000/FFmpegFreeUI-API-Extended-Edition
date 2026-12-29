@@ -5,14 +5,14 @@
 > - 想把插件界面做得**像 3FUI 原生页面一样顺眼、好用、在深浅主题与毛玻璃背景下都不翻车**，请看本文。
 >
 > **快捷入口**：[入口选型](#entry) · [页面结构与尺寸](#structure) · [字段与换行](#field) · [按钮与菜单](#action) · [表格文本与进度](#data) · [主题与背景边界](#background) · [文案与交互反馈](#feedback) · [发布前实机验收](#review)
-> **参考代码**：[C# 最小起步](Ext-Plugin-API-v2.7.zh-CN.md#first) · [控件对照表](Ext-Plugin-API-v2.7.zh-CN.md#control-map) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md)
+> **参考代码**：[C# 最小起步](Ext-Plugin-API-v2.7.zh-CN.md#first) · [控件对照表](Ext-Plugin-API-v2.7.zh-CN.md#control-map) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) · [全套主题控件示例](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md) · [参数行四向插入示例](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md)
 
 **三条核心设计原则**
 1. **克制占位**：优先把界面放到用户原本就会去的地方（齿轮设置页、对应参数页插槽、队列右键菜单），不要动不动就在主导航塞好几个顶级入口。
 2. **让宿主管风格，插件管结构与语义**：用 SDK 的 `Style`、`Tone`、`Surface`、`ExtFieldWidth` 表达意图，不要写死深色 RGB 或手工拼像素坐标；这样深浅主题切换、用户换字体、100%～200% 缩放和毛玻璃壁纸都会自动适配。
 3. **状态透明、结果诚实**：草稿与应用分开，用户意愿（`Mode`）与实际生效（`EffectiveMode`）分开，启用/禁用/隐藏语义一致，不靠颜色或悬停隐藏关键信息。
 
-> **阅读约定**：文中标注的**「接口约束」**是代码必须遵守的硬规则；**「设计建议」**是默认推荐的体验做法；**「当前实现参考」**列出 v2.7 宿主当前使用的逻辑像素与色阶基线，供自排版或 WinForms/LakeUI 插件对齐参考，未来版本可能调整——使用 SDK 主题控件时由宿主自动处理。
+> **阅读约定**：文中标注的 **「接口约束」** 是代码必须遵守的硬规则；**「设计建议」** 是默认推荐的体验做法；**「当前实现参考」** 列出 v2.7 宿主当前使用的逻辑像素与色阶基线，供自排版或 WinForms/LakeUI 插件对齐参考，未来版本可能调整——使用 SDK 主题控件时由宿主自动处理。
 
 ---
 
@@ -28,9 +28,10 @@
  │    └─► 放「插件管理详情右上角齿轮」 (host.PluginSettings)
  │
  ├─ 调整一组随编码预设保存的参数（视频/音频/质量等）
- │    ├─ 只有 1 组字段     ──► 插进对应原生参数页内部 (host.Ui.Register + CreateSection)
- │    ├─ 临时预览/高级向导 ──► 从当前参数页打开可往返临时子页 (panel.CreateSubPage)
- │    └─ 独立一整套参数    ──► 插在对应参数页旁边 (host.PageEntries -> ParameterPanelTabList)
+ │    ├─ 给单个原生字段加快捷值/按钮/时长计算 ──► 原生参数行四向插入 (host.ParameterInsertions)
+ │    ├─ 新增 1 组独立参数字段                ──► 插进对应原生参数页内部 (host.Ui.Register + CreateSection)
+ │    ├─ 临时预览/高级向导                    ──► 从当前参数页打开可往返临时子页 (panel.CreateSubPage)
+ │    └─ 独立一整套参数                       ──► 插在对应参数页旁边 (host.PageEntries -> ParameterPanelTabList)
  │
  ├─ 批量处理选中任务 / 快捷队列动作
  │    ├─ 多项或针对选区 ──► 编码队列右键菜单 (host.ContextMenus)
@@ -67,8 +68,15 @@
 - **导航标题保持简短**：2～6 个中文字的名词最佳（如「文件名预览」「画质分析」「编码报告」），不要把版本号、作者名或「FFmpegFreeUI 插件」塞进导航栏。
 - **何时用 `CreateTabList()`**：当同一个插件包含 2 个以上各自独立、都需要完整工作区的视图（例如图 1-2 的「参数设置」「文件与列表」「输出与日志」）时，用二级侧栏收纳在**同一个主导航入口**里；如果只有两三组相关字段，直接放在同一页的不同分区上下排列更高效。
 - **不要把单次流程拆碎**：完成一次核心操作所需的输入和按钮应留在同一子页，避免让用户反复在两个子页间切换填写。
-- **在原生字段旁放操作**时，用 [`ParameterInsertions.GetPositions`](Ext-Plugin-API-v2.7.zh-CN.md#parameter-insertions) 查询当前宿主开放的方向。同行放不下时允许换到下方，保留原生提示图标和标题对齐。插件自己的字段继续使用 `AddLeadingAction` 或 `AddTrailingAction`。
-- **临时子页**适合查看未保存的参数快照、执行向导或对比详情。在相关字段旁挂一个操作按钮打开 [`panel.CreateSubPage(...)`](Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage)，顶部左上角放清晰的「← 返回」按钮，保留原参数现场。
+- **向原生参数字段旁加辅助控件用 `host.ParameterInsertions`，不另起整页也不硬改原生容器**：先用 [`GetPositions`](Ext-Plugin-API-v2.7.zh-CN.md#parameter-insertions) 查询当前宿主开放的方向（单行控件支持 `Left`/`Right`，跨两行配对的标题/输入组只开放 `Above`/`Below` 避免拆散列对齐）。优先采用**显式动作写入**（例如选好快捷值后点「填入」才改写原生输入框），并在写回前检查原生控件是否启用；空间不足时允许宿主自动折行到组下方。插件自己创建的输入框仍用 `field.AddLeadingAction` / `AddTrailingAction`。
+
+| 单行左右同行插入（解码线程数旁快捷值与填入） | 配对组整组上下插入（入出点标题上方选单位、下方看时长） |
+|---|---|
+| ![解码设置页 CPU 解码线程数左右分别插入快捷值下拉框与填入按钮](images/plugin-ui/decoder-insertions.png) | ![剪辑区间页入点出点整组上方插入时长单位，下方插入只读区间时长](images/plugin-ui/trim-insertions.png) |
+
+*图 1-3　`host.ParameterInsertions` 的两种典型界面组织：同行左右（左）与整组上下（右）。[查看完整代码](Ext-Plugin-API-v2.7.zh-CN.md#parameter-insertions)*
+
+- **临时子页用 `CreateSubPage()`，不要乱加常驻导航**：在参数面板里查看未保存的参数快照、执行向导或对比详情时，在相关字段旁挂一个操作按钮打开 [`panel.CreateSubPage(...)`](Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage)，顶部左上角放清晰的「← 返回」按钮，保留原参数现场。
 - **二级侧栏外观交由宿主**：普通模式下侧栏与内容区有底色层次，开启个性化映射后侧栏随容器透出背景，选中项仍保留清晰的指示条与选中底色。使用 SDK 的 `CreateTabList()` 即可自动遵循宿主主题重放。[查看二级导航代码](Ext-Plugin-API-v2.7.zh-CN.md#secondary-tabs)
 
 ---
@@ -389,7 +397,7 @@
 | **深浅主题 × 背景开关** | 依次测试「深色普通」「浅色普通」「深色图片背景」「浅色图片背景」4 组组合 | 正文、自定义 `ForeColor`/`PrefixForeColor`、禁用态、信息图标、选中行、菜单与按钮均清晰可读；无背景时优雅回退 |
 | **单页背景切换** | 在本页反复切换 `Inherit` / `Solid`，再切到其他页面与设置页 | 开关意愿与状态文字准确一致；宿主全局设置与其他页面不受任何影响 |
 | **缩放与窗口尺寸** | 在 100%、125%、150%、200% 缩放下测试 1280×720（或当前主窗体允许下限）、1920×1080 与常用窗口尺寸，以及最大化、最小化后恢复 | 无文字裁切、无重叠、无最小化恢复后黑屏；`page.SetLayout` 极矮时保住 `MinimumHeight` 并正常滚动；记录实际系统 DPI 与应用倍率 |
-| **输入与响应式换行** | 输入超长文件名、空值、极值、非法值，切换总开关与窗口宽度 | 标题、前缀、输入框和同行按钮互不遮挡；横排 `Wrap = true` 与字段组换行完整；隐藏项或网格整行后空位收起 |
+| **输入与响应式换行** | 输入超长文件名、空值、极值、非法值，切换总开关、原生目标显隐与窗口宽度 | 标题、前缀、输入框和同行按钮互不遮挡；横排 `Wrap = true`、字段组及 `ParameterInsertions` 窄窗折行到组下方并在拉宽后自动复原；隐藏项或网格整行后空位收起；原生目标禁用时插件写入按钮有保护 |
 | **列表、表格与菜单** | 滚动、单选/多选、按 `Key` 刷新与 `UpdateRow` 原位更新、右键点行内 `Details` 与表头、展开二级菜单 | 方向键/滚轮自动跳过分组标题与禁用项；`UpdateRow` 不丢选区；`HitTest` 点表头返回 `null`、点行内说明命中所属行；菜单不被锚点宽度裁切 |
 | **预设与未保存快照** | 在预设管理里单击不同预设预览、双击加载保存，并测试 `CapturePresetJson()` 捕获未保存修改 | 单击预览不串扰当前编辑草稿；未保存快照包含最新修改且不写盘；加载预设不触发反向写回 |
 | **键盘、动画与生命周期** | 纯键盘走完主流程；验证 `ProgressRing` 在隐藏/禁用/最小化时暂停；后台任务完成时提前关闭页面 | 焦点流向自然；不访问已释放控件；无悬挂菜单、无后台空转动画或 UI 线程卡死 |
