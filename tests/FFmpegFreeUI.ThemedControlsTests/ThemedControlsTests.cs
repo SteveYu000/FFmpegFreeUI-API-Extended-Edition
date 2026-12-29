@@ -41,7 +41,7 @@ public static partial class ThemedControlsTests
         Check(sdk.GetName().Version == new Version(2, 0, 0, 0), "SDK assembly identity");
         Check(!sdk.GetReferencedAssemblies().Any(a => a.Name is "LakeUI" or "FFmpegFreeUI.Ext.PluginHost" or "FFmpegFreeUI"), "SDK independence");
         Check(!typeof(设置_v6).Assembly.GetReferencedAssemblies().Any(a => a.Name!.StartsWith("FFmpegFreeUI.Ext.")), "Optional DLLs");
-        foreach (var name in new[] { "ControlFactory", "Backdrop" })
+        foreach (var name in new[] { "ControlFactory", "Backdrop", "ParameterInsertions" })
             Check(!typeof(IExtFFmpegFreeUIHost).GetProperty(name)!.GetMethod!.IsAbstract, $"Default implementation for {name}");
         var info = (插件信息_v6)Call(typeof(插件管理), "读取插件元数据", typeof(ThemedControlsTests).Assembly.Location)!;
         Check(info.ExtAPI最低版本.StartsWith("v2.7"), "Manage plugins should detect the v2.7 contract");
@@ -55,6 +55,7 @@ public static partial class ThemedControlsTests
         ValueEvents(factory);
         Layout(factory);
         Slots(host, factory);
+        ParameterInsertions(host, factory);
         Toolbar(host, factory);
         MinimizedLayout();
         Theme(host, factory);

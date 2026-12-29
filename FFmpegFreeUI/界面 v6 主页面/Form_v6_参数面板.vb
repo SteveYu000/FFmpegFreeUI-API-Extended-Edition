@@ -255,6 +255,7 @@ Public Class Form_v6_参数面板
         Dim pages As (Id As String, DisplayName As String, Page As Control)() = {
             ("overview", "参数总览", 私有界面_参数总览),
             ("presets", "预设管理", 私有界面_预设管理),
+            ("prepare-files", "准备文件", Form_v6_准备文件),
             ("output", "输出文件设置", 私有界面_输出文件设置),
             ("decoder", "解码参数", 私有界面_解码参数),
             ("video-encoder", "视频编码器", 私有界面_视频编码器),

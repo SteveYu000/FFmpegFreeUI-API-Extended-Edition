@@ -9,6 +9,7 @@ FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.7` 各有一份独立指南。先用�
 | 5 分钟跑通第一个主题界面插件 | [C# 最小设置页](Ext-Plugin-API-v2.7.zh-CN.md#first) · [VB.NET 背景开关页](Ext-Plugin-API-v2.7.zh-CN.md#vb) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) |
 | 保留现有 WinForms 或第三方界面，只接入宿主背景 | [给已有界面换底板](Ext-Plugin-API-v2.7.zh-CN.md#custom-background) · [混排第三方控件与防黑块](Ext-Plugin-API-v2.7.zh-CN.md#third-party) |
 | 让预设管理展示插件参数，或在参数面板读未保存快照、打开临时子页 | [用途备注的写入、恢复和总览](Ext-Plugin-API-v2.7.zh-CN.md#preset) · [未保存快照与临时子页](Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage) |
+| 查原生参数控件支持的位置，插入按钮或下拉框 | [v2.7 参数行相对插入](Ext-Plugin-API-v2.7.zh-CN.md#parameter-insertions) |
 | 对照宿主样式做 UI | [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [发布前验收清单](Plugin-UI-Guidelines.zh-CN.md#review) |
 
 ---

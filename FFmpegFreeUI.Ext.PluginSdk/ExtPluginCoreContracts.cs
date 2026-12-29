@@ -39,6 +39,8 @@ public interface IExtFFmpegFreeUIHost
     IExtPluginResourceRegistry Resources { get; }
     /// <summary>v2.3：参数页、原生控件及稳定 UI 锚点目录。</summary>
     IExtPluginParameterPanelCatalog ParameterPanel { get; }
+    /// <summary>v2.7：在原生参数行内或整组上下插入插件控件。未提供此能力的宿主返回 null。</summary>
+    IExtParameterInsertionRegistry? ParameterInsertions => null;
     /// <summary>v2.3：声明式 FFmpeg 参数和外部命令步骤注册表。</summary>
     IExtPluginCommandRegistry Commands { get; }
     void Log(ExtPluginLogLevel level, string message, Exception? exception = null);

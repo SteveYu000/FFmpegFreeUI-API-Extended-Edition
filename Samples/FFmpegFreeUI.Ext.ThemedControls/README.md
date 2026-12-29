@@ -14,7 +14,7 @@
 | 文件与列表 | 在表格里多选或双击一行。设备列表中分组标题和灰色的「硬件编码」不可选。点击「后缀」选择子菜单中的格式。 | `CreateTable`、`CreateListBox`、`CreateChoiceBox`、`CreatePopupMenu` |
 | 输出与日志 | 对比总览的行号、视频和音频的颜色以及命令高亮。拖动滑块，观察进度。关闭记录后再拖动，进度条仍更新。 | `CreateTextViewer`、`CreateSwitch`、`CreateSlider`、`CreateProgressBar` |
 | 组合布局 | 缩小窗口看字段换行，取消行内说明，右键点选区外的一行，试用进度环和恢复配色。 | [横排、竖排、网格](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#box-layout)、`HitTest`、`UpdateRow`、`CreateProgressRing` |
-| 参数面板 → 视频参数 → 质量 → 质量备注 → 预览当前参数 | 在插件自己的备注框右侧点按钮，进入临时页查看包含未保存备注的完整 JSON。返回修改后再打开，确认内容已更新。 | [`GetParameterPanel()`、`CapturePresetJson()`、`CreateSubPage()`](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage) |
+| 参数面板 → 视频参数 → 质量 → 预览当前参数 | 编辑「质量备注」，点原生质量值右侧的按钮。窄窗放不下时按钮换到下一行。返回再编辑，重新打开可检查未保存的 JSON。若宿主未开放此位置，按钮跟随备注框。 | [`ParameterInsertions`](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#parameter-insertions)、[`CapturePresetJson()` 和 `CreateSubPage()`](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage) |
 | 四个子页面 | 切换二级侧栏。分区的圆角底板使用 `Surface`，鼠标指向标题旁的 i 查看提示。 | `CreateTabList`、`AddPage`、`ToolTip` |
 | 插件管理 → 本插件 → 齿轮 | 用一个普通 WinForms 按钮切换设置页底板。返回再打开会重新创建设置页。 | `host.Backdrop.CreatePanel()` |
 | 参数面板 → 视频参数 → 质量 | 输入质量备注，保存并重新载入预设。备注只写入示例插件的预设状态。 | `host.Ui.Register`、`SuppressValueNotifications()` |

@@ -747,6 +747,7 @@ Public Class 插件管理
                         "ExtPluginEncodingQueueMenuContext", "ExtPluginEncodingQueueMenuTask", "ExtFFmpegFreeUIEncodingQueueMenuTargets"
                     }
                     Dim v27Types = New HashSet(Of String)(StringComparer.Ordinal) From {
+                        "IExtParameterInsertionRegistry", "ExtParameterPosition",
                         "IExtParameterPanel", "IExtParameterPanelProvider", "ExtParameterPanelExtensions", "IExtParameterSubPage",
                         "IExtLayout", "IExtBoxLayout", "IExtGridLayout", "ExtLayoutOptions", "ExtLayoutItemOptions", "ExtLayoutAlignment",
                         "ExtTextAppearanceOptions", "IExtTextAppearance", "IExtInputAppearance", "IExtProgressRing", "ExtTableDetail",
@@ -775,7 +776,7 @@ Public Class 插件管理
                         For Each handle In metadata.MemberReferences
                             Dim member = metadata.GetMemberReference(handle)
                             Dim memberName = metadata.GetString(member.Name)
-                            If (memberName = "get_ControlFactory" OrElse memberName = "get_Backdrop") AndAlso
+                            If (memberName = "get_ControlFactory" OrElse memberName = "get_Backdrop" OrElse memberName = "get_ParameterInsertions") AndAlso
                                member.Parent.Kind = HandleKind.TypeReference Then
                                 Dim declaringType = metadata.GetTypeReference(CType(member.Parent, TypeReferenceHandle))
                                 If metadata.StringComparer.Equals(declaringType.Namespace, "FFmpegFreeUI.Ext.PluginSdk") AndAlso

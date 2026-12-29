@@ -88,6 +88,7 @@
 | 在主导航或参数导航的**指定原生选项卡上/下方**插页 | **Ext API** (`host.PageEntries`) | 支持多页面、相对定位与参数预设状态同步。 |
 | 只需要一个低频设置页，不想占用最左侧主导航 | **Ext API** (`host.PluginSettings`) | 点亮插件管理详情卡片右上角的齿轮按钮。 |
 | 不引用 LakeUI，写出与 3FUI 风格统一的主题界面与背景映射 | **Ext API v2.7** (`host.ControlFactory` / `host.Backdrop`) | 宿主统一处理字体、深浅主题、缩放、换行与 GPU 背景映射。 |
+| 在参数面板的原生字段旁添加按钮、下拉框 | **Ext API** ([`host.ParameterInsertions`](#parameter-insertions)) | 查询支持的位置，按目标注册，空间不足时换行。 |
 | 在编码队列顶部按钮旁插控件，或扩展/替换队列右键菜单 | **Ext API** (`host.EncodingQueueToolbar` / `host.ContextMenus`) | 提供稳定目标 ID（v2.7 新增 `LocateInput`）、选区快照与优先级裁决。 |
 | 在参数页内加控件、读写原生控件、存预设私有状态、输出统一预设总览 | **Ext API** (`host.ParameterPanel` / `host.Ui` / `host.PresetOverview`) | 随 v6 预设保存，参数面板与预设管理展示一致。 |
 | 追加 FFmpeg 参数且预览/模板/执行一致，或执行编码前后外部 EXE | **Ext API** (`host.Commands`) | 无需手拼命令行或自管进程树，取消与日志由队列统一管理。 |
@@ -722,6 +723,7 @@ End Class
 | `ParameterPanel` | v2.3 | [全部参数页与原生控件稳定锚点目录](#parameter-panel-catalog)。 |
 | `Commands` | v2.3 | [声明式 FFmpeg 参数与队列托管外部命令步骤](#module-c-commands)。 |
 | `Ui` | v2.2 | [参数页插槽/控件扩展与安全下拉选项](#module-b-parameters)。 |
+| `ParameterInsertions` | v2.7 | [查询原生参数控件支持的方向并注册插件控件](#parameter-insertions)。 |
 | `Pipeline` | v2.2 | [14 阶段有序任务处理链](#module-d-pipeline)。 |
 | `Behaviors` | v2.2 | [原生稳定行为点扩展](#native-behaviors)。 |
 | `Resources` | v2.2 | [共享资源访问声明与冲突协调](#resource-coordination)。 |
@@ -2707,10 +2709,50 @@ ID 规则由 `ExtFFmpegFreeUIParameterPanelIds` 定义；**始终枚举目录并
 | 我想在原生参数页做什么 | 推荐做法 |
 |---|---|
 | 在目录中的任意参数页顶部/底部加一块插件设置 | 用 `AvailablePages` 的 `TopAnchorId` / `BottomAnchorId`（视频质量页另保留 [B.3 传统锚点](#safe-choice-extension)），返回 `section.Control` 或 `layout.Control` |
-| 在插件自己输入框左右加按钮（如「预览当前参数」） | 用 `section.AddEditor(note)` 返回的 `IExtField` 调用 `AddLeadingAction` / `AddTrailingAction`，窄窗自动折行 |
+| 在原生参数控件旁或整组上下加控件 | 用 `host.ParameterInsertions.GetPositions` 查询，再用 `RegisterControl` 注册 |
+| 在插件自己的输入框左右加按钮 | 用 `section.AddEditor(note)` 返回的 `IExtField` 调用 `AddLeadingAction` / `AddTrailingAction`，窄窗自动折行 |
 | 读写、监听或独占替换某个原生控件 | 按 `AvailableControls` 的 `AnchorId` 装饰（返回 `null`），或配 `ReplaceAnchor` + `Exclusive` 租约替换 |
 
-> 组合布局仅管理插件自己的子控件；SDK 不提供往任意原生控件上下左右强行插控件并重排宿主表单的通用接口。
+<a id="parameter-insertions"></a>
+
+**在原生参数行插入控件（v2.7）**
+
+先用 `host.ParameterPanel.AvailableControls` 中的 `AnchorId` 或下例中的质量页常量查询方向。插件自有输入框仍用 `IExtField`。给已有下拉框追加选项请看 [B.3](#safe-choice-extension)。
+
+```csharp
+// 在 Initialize 的 v2.7 分支调用。宿主为每个参数面板单独调用工厂。
+const string target = ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue;
+if (host.ParameterInsertions is { } slots && host.ControlFactory is { } ui &&
+    slots.GetPositions(target).HasFlag(ExtParameterPosition.Right))
+{
+    var extension = new ExtPluginUiExtension("quality-action", target, context =>
+    {
+        var button = ui.CreateButton("检查参数");
+        button.Click += (_, _) =>
+        {
+            var json = context.GetParameterPanel()!.CapturePresetJson();
+            host.Log(ExtPluginLogLevel.Information, $"未保存的预设共 {json.Length} 个字符");
+        };
+        return button.Control;
+    }) { Order = 100 };
+    slots.RegisterControl(extension, ExtParameterPosition.Right, preferredWidth: 110);
+}
+```
+
+换成下拉框时，在工厂中创建 `ui.CreateComboBox(new[] { "自动", "手动" })`，订阅事件并返回它的 `Control`。宿主跟踪注册，提前移除时释放 `RegisterControl` 的返回值。完整示例见[主题控件示例的预览按钮](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs)。
+
+[参数行插入示例](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md)演示如何从目录选择其他页面的目标。在「解码设置」中，快捷值和填入按钮位于 CPU 解码线程数的左右。在「剪辑区间」中，时长单位和只读结果位于入点、出点整组的上下。参见 [四次注册及清理](../Samples/FFmpegFreeUI.Ext.ParameterInsertions/Plugin.cs)。
+
+| 查询结果 | 布局规则 |
+|---|---|
+| `Left`、`Right` | 原生控件左右。保留原生输入和提示所需的宽度，放不下的插件项按顺序移到组下方，变宽后回到同行。 |
+| `Above`、`Below` | 在参数组上下另起一行。比特率、入点和出点、字幕流与下方说明、滑块组仅开放这两种方向，避免拆开对齐的标题和输入项。 |
+| `None` | 跳过或使用页面顶部、底部插槽。独立窗口、列表内部、预设三栏、主动分配高度的多行编辑区均不支持相对插入。 |
+
+- `GetPositions` 返回可组合的标志。注册只传一个受支持的方向。模式为 `Default`，与 `host.Ui.Register` 共用插件内扩展 ID。相同目标、方向依次按 `Order`、插件 ID、扩展 ID 排列。
+- `preferredWidth` 单位是 100% 下的逻辑像素，默认 0 由宿主测量。无需自行乘 DPI。组件应返回未挂载的新控件，`ContainerControl` 为 `null`。事件订阅涉及外部对象时提供 `Cleanup`。原控件隐藏时扩展跟随隐藏，禁用原控件不会自动禁用插件操作。
+- 位置注册自动为目标声明 `OrderedTransform`。多个插入项可共享目标，与其他插件在该目标上的独占替换冲突。保持 `ResourceId` 为空即可。遇到旧插件用坐标直接放置控件的行，宿主把新增项移到组下方。
+- 此功能需要配套的新版主程序、PluginHost 和 SDK。同为开发版 v2.7 的早期 DLL 可能没有这些成员。部署时同步更新三者。跨版本插件在独立的非内联方法中使用新类型；宿主服务为空或没有所需方向时，保留插件自有字段方案。
 
 **1）在任意参数页顶部或底部插入主题分区（或原生控件）：**
 
@@ -2809,7 +2851,7 @@ _registrations.Add(host.Ui.RegisterChoice(choice));
 
 ![实机效果：在视频参数质量页的插件自有“质量备注”框右侧挂接“预览当前参数”按钮，点击后即用临时子页展示当前未保存的完整参数 JSON](images/plugin-ui/parameter-preview.png)
 
-*图 B-2　在原生质量页通过 `field.AddTrailingAction(...)` 挂接「预览当前参数」入口，点击后由 `CreateSubPage()` 推入临时整页视图。*
+*图 B-2　图中展示插件自有字段的 `field.AddTrailingAction(...)` 方案。新版主题控件示例优先使用[原生质量值右侧](#parameter-insertions)，没有此位置时沿用图中入口。两种布局都用 `CreateSubPage()` 打开临时页。*
 
 **导航栈工作方式（保留页面与任务现场）**：
 
@@ -3323,6 +3365,7 @@ dotnet build .\MyCompany.MyPlugin.csproj -c Release -t:ExtDeployFFmpegFreeUIPlug
 | **入口与宿主** | `IExtFFmpegFreeUIPlugin`、`IExtFFmpegFreeUIHost`、`ExtPluginLogLevel`、`ExtFFmpegFreeUIPluginApi`（`2.7.0`） | 插件入口、宿主总入口、调试日志级别与 API 版本常量。 | [第 2 节](#minimal-skeleton) |
 | **主题基础控件 (v2.7)** | `IExtPluginControlFactory`、`IExtControl`、`IExtValueNotificationScope`、`IExtEditor`、`IExtButton`、`IExtLabel`、`IExtTextBox`、`IExtComboBox`、`IExtCheckBox`、`ExtButtonOptions`、`ExtLabelOptions`、`ExtTextBoxOptions`、`ExtComboBoxOptions`、`ExtCheckBoxOptions`、`ExtButtonStyle`、`ExtControlTone`、`ExtCheckBoxStyle` | 创建主题按钮、标签、文本框、下拉框、复选框及静默更新范围。 | [模块 A · A.5](#themed-controls) |
 | **自由组合布局与文字外观 (v2.7)** | `IExtLayout`、`IExtBoxLayout`、`IExtGridLayout`、`ExtLayoutOptions`、`ExtLayoutItemOptions`、`ExtLayoutAlignment`、`ExtTextAppearanceOptions`、`IExtTextAppearance`、`IExtInputAppearance` | 横排/竖排/网格布局与对齐约束，自定义正文色、前缀色与字号。 | [组合布局](#box-layout) · [文字配色](#text-appearance) |
+| **参数行相对插入 (v2.7)** | `IExtParameterInsertionRegistry`、`ExtParameterPosition` | 查询和注册原生参数行内、组上方或组下方的控件。 | [相对插入](#parameter-insertions) |
 | **参数面板快照与临时子页 (v2.7)** | `ExtParameterPanelExtensions`、`IExtParameterPanelProvider`、`IExtParameterPanel`、`IExtParameterSubPage` | 即时捕获未保存完整预设 JSON，以及可栈式往返的临时子页。 | [临时子页](#parameter-subpage) |
 | **选择、列表与表格 (v2.7)** | `ExtChoice`、`IExtChoiceBox`、`IExtListBox`、`ExtTableColumn`、`ExtTableRow`、`ExtTableDetail`、`ExtTableOptions`、`ExtTableStyle`、`IExtTable`、`ExtTableRowEventArgs` | 带业务值/分组/禁用的下拉框、单列列表，以及含行内说明、原位更新与点击命中的多列表格。 | [选择框](#choice-box) · [列表](#listbox) · [表格与命中](#tables) |
 | **文本视图与数值 (v2.7)** | `ExtTextViewerStyle`、`ExtTextViewerOptions`、`IExtTextViewer`、`ExtOverviewLine`、`ExtOverviewCategory`、`IExtSwitch`、`IExtSlider`、`IExtProgressBar`、`IExtProgressRing` | 纯文本/总览/命令/日志只读视图，以及开关、滑块、进度条与不确定进度环。 | [文本视图](#text-viewer) · [数值与进度环](#value-controls) |

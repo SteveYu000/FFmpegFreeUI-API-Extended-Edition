@@ -27,6 +27,7 @@ Friend Module Ext插件扩展宿主
     Private ReadOnly 插件设置页表 As New Dictionary(Of String, 已注册插件设置页)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly 参数页面目录 As New Dictionary(Of String, ExtPluginParameterPageDescriptor)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly 参数控件目录 As New Dictionary(Of String, ExtPluginParameterControlDescriptor)(StringComparer.OrdinalIgnoreCase)
+    Private ReadOnly 参数插入位置 As New Dictionary(Of String, ExtParameterPosition)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly 参数面板状态表 As New ConditionalWeakTable(Of Form_v6_参数面板, 参数面板插件状态)
     Private ReadOnly 插件实例表 As New Dictionary(Of String, IExtFFmpegFreeUIPlugin)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly 插件宿主表 As New Dictionary(Of String, IExtFFmpegFreeUIHost)(StringComparer.OrdinalIgnoreCase)
@@ -282,6 +283,8 @@ Friend Module Ext插件扩展宿主
         If id = "" OrElse pageRoot Is Nothing OrElse surface Is Nothing Then Exit Sub
         Dim topAnchorId = ExtFFmpegFreeUIParameterPanelIds.PageTop(id)
         Dim bottomAnchorId = ExtFFmpegFreeUIParameterPanelIds.PageBottom(id)
+        ' 先记录原生行边界。之后插件挂载的控件不再成为新的插入目标。
+        Ext参数行.登记页面(id, pageRoot)
         SyncLock 同步锁
             If Not 参数页面目录.ContainsKey(id) Then
                 参数页面目录(id) = New ExtPluginParameterPageDescriptor(
@@ -306,9 +309,15 @@ Friend Module Ext插件扩展宿主
         Dim id = If(controlId, "").Trim()
         If id = "" OrElse control Is Nothing OrElse surface Is Nothing Then Exit Sub
         Dim resourceId = ExtFFmpegFreeUIParameterPanelIds.ControlResource(id)
-        Dim knownLegacyResourceId = 尝试获取参数控件传统资源ID(pageId, controlName)
+        Dim legacyId = 参数控件传统锚点(pageId, controlName)
+        Dim knownLegacyResourceId = 尝试获取传统锚点资源ID(legacyId)
         If knownLegacyResourceId <> "" Then resourceId = knownLegacyResourceId
         SyncLock 同步锁
+            Dim positions = Ext参数行.可用位置(control)
+            If positions <> ExtParameterPosition.None Then
+                参数插入位置(id) = positions
+                If legacyId <> "" Then 参数插入位置(legacyId) = positions
+            End If
             Dim legacyResourceId = 界面锚点列表.
                 Where(Function(item) item.AnchorControl Is control).
                 Select(Function(item) 尝试获取传统锚点资源ID(item.AnchorId)).
@@ -700,7 +709,9 @@ Friend Module Ext插件扩展宿主
         End Select
     End Function
 
-    Private Function 注册界面扩展(pluginId As String, extension As ExtPluginUiExtension) As IDisposable
+    Private Function 注册界面扩展(pluginId As String, extension As ExtPluginUiExtension,
+                              Optional position As ExtParameterPosition = ExtParameterPosition.None,
+                              Optional preferredWidth As Integer = 0) As IDisposable
         If extension Is Nothing Then Throw New ArgumentNullException(NameOf(extension))
         If String.IsNullOrWhiteSpace(extension.Id) Then Throw New ArgumentException("界面扩展 ID 不能为空")
         If String.IsNullOrWhiteSpace(extension.AnchorId) Then Throw New ArgumentException("界面锚点 ID 不能为空")
@@ -720,6 +731,16 @@ Friend Module Ext插件扩展宿主
                 New ExtPluginResourceClaim("ui:" & extension.Id, extension.ResourceId, ExtPluginResourceAccess.Exclusive) With {
                     .Purpose = $"替换 UI 锚点 {extension.AnchorId}"
                 })
+        ElseIf position <> ExtParameterPosition.None Then
+            Dim targetResource = 替换锚点资源ID(extension.AnchorId)
+            If Not String.IsNullOrWhiteSpace(extension.ResourceId) AndAlso
+                Not String.Equals(targetResource, extension.ResourceId, StringComparison.OrdinalIgnoreCase) Then
+                Throw New ArgumentException("参数行扩展只能声明目标控件的资源。", NameOf(extension))
+            End If
+            resourceRegistration = 注册资源声明(pluginId,
+                New ExtPluginResourceClaim("ui:" & extension.Id, targetResource, ExtPluginResourceAccess.OrderedTransform) With {
+                    .Purpose = $"相对原生参数控件 {extension.AnchorId} 插入"
+                })
         ElseIf Not String.IsNullOrWhiteSpace(extension.ResourceId) Then
             resourceRegistration = 注册资源声明(pluginId,
                 New ExtPluginResourceClaim("ui:" & extension.Id, extension.ResourceId, extension.ResourceAccess) With {
@@ -729,7 +750,9 @@ Friend Module Ext插件扩展宿主
 
         Dim registration As 已注册界面扩展 = Nothing
         Try
-            registration = New 已注册界面扩展 With {.PluginId = pluginId, .Extension = extension}
+            registration = New 已注册界面扩展 With {
+                .PluginId = pluginId, .Extension = extension, .Position = position, .PreferredWidth = preferredWidth
+            }
             Dim anchors As List(Of 已注册界面锚点)
             SyncLock 同步锁
                 If 界面扩展列表.Any(Function(x) String.Equals(x.PluginId, pluginId, StringComparison.OrdinalIgnoreCase) AndAlso
@@ -782,13 +805,15 @@ Friend Module Ext插件扩展宿主
         End Select
     End Function
 
-    Private Function 尝试获取参数控件传统资源ID(pageId As String, controlName As String) As String
+    Private Function 参数控件传统锚点(pageId As String, controlName As String) As String
         If Not String.Equals(If(pageId, "").Trim(), "video-quality", StringComparison.OrdinalIgnoreCase) Then Return ""
         Select Case If(controlName, "").Trim()
             Case "MCB_全局质量控制方式"
-                Return ExtFFmpegFreeUIPluginResources.ParametersVideoQualityModeControl
-            Case "MCB_质量参数名称", "MTB_质量值"
-                Return ExtFFmpegFreeUIPluginResources.ParametersVideoQualityFields
+                Return ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityMode
+            Case "MCB_质量参数名称"
+                Return ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityParameterName
+            Case "MTB_质量值"
+                Return ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue
             Case Else
                 Return ""
         End Select
@@ -1344,7 +1369,9 @@ Friend Module Ext插件扩展宿主
             If registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor AndAlso control Is Nothing Then
                 Throw New InvalidOperationException($"替换型界面扩展 {registration.Extension.Id} 必须返回控件")
             End If
-            If registration.Extension.Mode = ExtPluginUiExtensionMode.Default AndAlso
+            If registration.Position <> ExtParameterPosition.None Then
+                If control Is Nothing Then Throw New InvalidOperationException("参数行扩展必须返回新控件。")
+            ElseIf registration.Extension.Mode = ExtPluginUiExtensionMode.Default AndAlso
                anchor.Position = Ext插件界面锚点位置_v2.装饰目标控件 AndAlso control IsNot Nothing Then
                 Throw New InvalidOperationException($"装饰型锚点 {anchor.AnchorId} 的控件工厂必须返回 null/Nothing")
             End If
@@ -1354,7 +1381,10 @@ Friend Module Ext插件扩展宿主
                 获取参数面板状态(anchor.Surface).Contexts.Add(context)
             End SyncLock
             If control Is Nothing Then Return
-            If registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor Then
+            If registration.Position <> ExtParameterPosition.None Then
+                applied.Insertion = Ext参数行.挂载(anchor.AnchorControl, control, registration.Position,
+                    registration.PreferredWidth, registration.Extension.Order, registration.PluginId, registration.Extension.Id)
+            ElseIf registration.Extension.Mode = ExtPluginUiExtensionMode.ReplaceAnchor Then
                 替换原生锚点(anchor, applied)
             Else
                 加入插入槽(anchor, applied)
@@ -1733,6 +1763,7 @@ Friend Module Ext插件扩展宿主
                 $"[FFmpegFreeUI Plugin/Warning] {applied.Registration.PluginId}: " &
                 $"清理界面扩展 {applied.Registration.Extension.Id} 失败：{ex}")
         Finally
+            applied.Insertion?.Dispose()
             applied.Context.面板上下文.Dispose()
         End Try
     End Sub
@@ -1891,6 +1922,11 @@ Friend Module Ext插件扩展宿主
         End Property
 
         Public ReadOnly Property ControlFactory As IExtPluginControlFactory Implements IExtFFmpegFreeUIHost.ControlFactory
+        Public ReadOnly Property ParameterInsertions As IExtParameterInsertionRegistry Implements IExtFFmpegFreeUIHost.ParameterInsertions
+            Get
+                Return DirectCast(_ui, IExtParameterInsertionRegistry)
+            End Get
+        End Property
         Public ReadOnly Property Backdrop As IExtPluginBackdropService Implements IExtFFmpegFreeUIHost.Backdrop
 
         Public ReadOnly Property ContextMenus As IExtPluginContextMenuRegistry Implements IExtFFmpegFreeUIHost.ContextMenus
@@ -1971,7 +2007,7 @@ Friend Module Ext插件扩展宿主
     End Class
 
     Private NotInheritable Class 插件界面注册表
-        Implements IExtPluginUiRegistry
+        Implements IExtPluginUiRegistry, IExtParameterInsertionRegistry
 
         Private ReadOnly _pluginId As String
         Private ReadOnly _track As Action(Of IDisposable)
@@ -1995,6 +2031,26 @@ Friend Module Ext插件扩展宿主
 
         Public Function Register(extension As ExtPluginUiExtension) As IDisposable Implements IExtPluginUiRegistry.Register
             Dim registration = 注册界面扩展(_pluginId, extension)
+            _track.Invoke(registration)
+            Return registration
+        End Function
+
+        Public Function GetPositions(anchorId As String) As ExtParameterPosition Implements IExtParameterInsertionRegistry.GetPositions
+            SyncLock 同步锁
+                Return 参数插入位置.GetValueOrDefault(If(anchorId, ""))
+            End SyncLock
+        End Function
+
+        Public Function RegisterControl(extension As ExtPluginUiExtension, position As ExtParameterPosition,
+                                       Optional preferredWidth As Integer = 0) As IDisposable Implements IExtParameterInsertionRegistry.RegisterControl
+            ArgumentNullException.ThrowIfNull(extension)
+            If Not [Enum].IsDefined(position) OrElse position = ExtParameterPosition.None Then Throw New ArgumentOutOfRangeException(NameOf(position))
+            If preferredWidth < 0 OrElse preferredWidth > 65535 Then Throw New ArgumentOutOfRangeException(NameOf(preferredWidth))
+            If extension.Mode <> ExtPluginUiExtensionMode.Default Then Throw New ArgumentException("相对插入不能同时替换原控件。", NameOf(extension))
+            If (GetPositions(extension.AnchorId) And position) = 0 Then
+                Throw New NotSupportedException($"参数控件 {extension.AnchorId} 不支持 {position} 插入。")
+            End If
+            Dim registration = 注册界面扩展(_pluginId, extension, position, preferredWidth)
             _track.Invoke(registration)
             Return registration
         End Function
@@ -2299,6 +2355,8 @@ Friend Module Ext插件扩展宿主
     Private NotInheritable Class 已注册界面扩展
         Public Property PluginId As String
         Public Property Extension As ExtPluginUiExtension
+        Public Property Position As ExtParameterPosition
+        Public Property PreferredWidth As Integer
     End Class
 
     Private NotInheritable Class 已注册安全下拉项
@@ -2384,6 +2442,7 @@ Friend Module Ext插件扩展宿主
     End Class
 
     Private NotInheritable Class 已应用界面扩展
+        Public Property Insertion As IDisposable
         Public Property Registration As 已注册界面扩展
         Public Property Context As 插件界面上下文
         Public Property Control As Control

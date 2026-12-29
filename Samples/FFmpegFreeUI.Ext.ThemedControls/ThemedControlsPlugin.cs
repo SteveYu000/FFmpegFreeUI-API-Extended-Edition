@@ -40,13 +40,23 @@ public sealed class ThemedControlsPlugin : IExtFFmpegFreeUIPlugin
                 return button.Control;
             }));
 
+        const string valueId = ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityValue;
+        var positions = host.ParameterInsertions;
+        bool besideValue = positions is not null && positions.GetPositions(valueId).HasFlag(ExtParameterPosition.Right);
+        if (besideValue)
+        {
+            positions!.RegisterControl(new ExtPluginUiExtension("preview", valueId, context =>
+                CreatePresetPreview(ui, context.GetParameterPanel()!).Control), ExtParameterPosition.Right);
+        }
+
         host.Ui.Register(new ExtPluginUiExtension("policy",
             ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityAfterGlobal, context =>
             {
                 var section = ui.CreateSection("质量备注", new() { Description = "随预设保存，不改变编码命令" });
                 var note = ui.CreateTextBox(new() { Placeholder = "输入本次测试的说明" });
                 var field = section.AddEditor(note);
-                if (context.GetParameterPanel() is { } panel) AddPresetPreview(ui, field, panel);
+                if (!besideValue && context.GetParameterPanel() is { } panel)
+                    field.AddTrailingAction(CreatePresetPreview(ui, panel));
                 void Restore()
                 {
                     using (section.SuppressValueNotifications())
@@ -64,10 +74,9 @@ public sealed class ThemedControlsPlugin : IExtFFmpegFreeUIPlugin
             }));
     }
 
-    private static void AddPresetPreview(IExtPluginControlFactory ui, IExtField field, IExtParameterPanel panel)
+    private static IExtButton CreatePresetPreview(IExtPluginControlFactory ui, IExtParameterPanel panel)
     {
         var inspect = ui.CreateButton("预览当前参数");
-        field.AddTrailingAction(inspect);
         IExtParameterSubPage? detail = null;
         IExtTextViewer? preview = null;
         detail = panel.CreateSubPage(() =>
@@ -91,6 +100,7 @@ public sealed class ThemedControlsPlugin : IExtFFmpegFreeUIPlugin
             detail.Show();
             preview!.Text = snapshot;
         };
+        return inspect;
     }
 
     private static Control CreatePage(IExtPluginControlFactory ui)
