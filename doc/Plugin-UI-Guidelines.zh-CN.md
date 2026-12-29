@@ -116,7 +116,7 @@
 
 ### 2.3 与 3FUI 原生对齐的尺寸与色阶参考
 
-**当前实现参考**（提取自 v2.7 宿主实现 [`Ext主题页面.vb`](../FFmpegFreeUI.Ext.PluginHost/Ext主题页面.vb)、[`Ext主题字段.vb`](../FFmpegFreeUI.Ext.PluginHost/Ext主题字段.vb)、[`Ext主题控件工厂.vb`](../FFmpegFreeUI.Ext.PluginHost/Ext主题控件工厂.vb)、[`Ext主题导航.vb`](../FFmpegFreeUI.Ext.PluginHost/Ext主题导航.vb) 与 [`界面主题_v6.vb`](../FFmpegFreeUI/功能/界面主题_v6.vb)；尺寸单位均为 **100% 缩放下的逻辑像素**）：
+**当前实现参考**（提取自 v2.7 宿主实现 [`Ext主题页面.vb`](../FFmpegFreeUI.Ext.PluginHost/Controls/Layout/Ext主题页面.vb)、[`Ext主题字段.vb`](../FFmpegFreeUI.Ext.PluginHost/Controls/Layout/Ext主题字段.vb)、[`Ext主题控件工厂.vb`](../FFmpegFreeUI.Ext.PluginHost/Controls/Ext主题控件工厂.vb)、[`Ext主题导航.vb`](../FFmpegFreeUI.Ext.PluginHost/Controls/Navigation/Ext主题导航.vb) 与 [`界面主题_v6.vb`](../FFmpegFreeUI/功能/界面主题_v6.vb)；尺寸单位均为 **100% 缩放下的逻辑像素**）：
 
 | 界面部位 | 参考值 | 设计与自排版要点 |
 |---|---:|---|

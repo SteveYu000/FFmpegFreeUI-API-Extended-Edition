@@ -17,10 +17,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\FFmpegFreeUI\功能\Ext插件扩展宿主.vb" Link="Ext插件扩展宿主.vb" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\FFmpegFreeUI\FFmpegFreeUI.vbproj" />
     <ProjectReference Include="..\FFmpegFreeUI.Ext.PluginSdk\FFmpegFreeUI.Ext.PluginSdk.csproj" />
   </ItemGroup>

@@ -44,7 +44,6 @@
 
   <ItemGroup>
     <Compile Remove="Language\**" />
-    <Compile Remove="功能\Ext插件扩展宿主.vb" />
     <InternalsVisibleTo Include="FFmpegFreeUI.Ext.PluginHost" />
     <EmbeddedResource Remove="Language\**" />
     <None Remove="Language\**" />

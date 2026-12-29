@@ -234,7 +234,18 @@ Plugin\
 - **三件套版本配对与安全降级**：`FFmpegFreeUI.exe`、`PluginHost.dll`、`PluginSdk.dll` 需使用同一套构建（v2.7 使用 `2.7.x` Host 搭配 `2.7.x` SDK）。若根目录缺少任一 Ext DLL、主次版本不匹配或初始化失败，宿主会停用 Ext 并按官方规则回退查找 `{AssemblyName}.Entry`；纯 Ext 插件或缺失依赖的插件会在管理页报告错误，不影响主程序与其他插件。
 - **程序集版本 vs 能力版本**：为保证已编译旧插件的二进制兼容，SDK 的 `AssemblyVersion` 固定为 `2.0.0.0`。代码里判断功能版本**一律使用 `host.ApiVersion`**，不要看程序集引用版本号。
 
-> 相关源码：[`ExtPluginCoreContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs)、[`ControlFactoryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlFactoryContracts.cs)、[`BackdropContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/BackdropContracts.cs)、[`Ext插件扩展桥接.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接.vb)、[`Ext插件扩展宿主.vb`](../FFmpegFreeUI/功能/Ext插件扩展宿主.vb)。
+<a id="source-layout"></a>
+
+**仓库源码导航**
+
+主程序在 [`Ext插件扩展桥接.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接.vb) 中加载可选宿主，[`Ext插件元数据解析.vb`](../FFmpegFreeUI/功能/Ext插件元数据解析.vb) 负责读取插件说明。开发插件只需引用 SDK。下表中的目录用于组织源码，公开类型仍使用 `FFmpegFreeUI.Ext.PluginSdk` 命名空间。
+
+| 功能 | PluginSdk 公开契约 | PluginHost 宿主实现 |
+|---|---|---|
+| 插件入口、服务注册与任务管线 | [ExtPluginCoreContracts.cs](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs) | [Ext插件扩展宿主.vb](../FFmpegFreeUI.Ext.PluginHost/Ext插件扩展宿主.vb) |
+| 页面入口、设置、参数总览和队列扩展 | [Integration](../FFmpegFreeUI.Ext.PluginSdk/Integration) | [Integration](../FFmpegFreeUI.Ext.PluginHost/Integration) 中的页面、工具栏与右键菜单，设置和总览由宿主入口处理 |
+| 参数面板、临时子页和相对插入 | [ParameterPanel](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanel) | [ParameterPanel](../FFmpegFreeUI.Ext.PluginHost/ParameterPanel) |
+| 主题控件工厂与背景映射 | [控件契约](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlFactoryContracts.cs) 和 [背景契约](../FFmpegFreeUI.Ext.PluginSdk/Controls/BackdropContracts.cs) | [Controls](../FFmpegFreeUI.Ext.PluginHost/Controls) 下分为 [布局](../FFmpegFreeUI.Ext.PluginHost/Controls/Layout)、[输入](../FFmpegFreeUI.Ext.PluginHost/Controls/Input)、[展示](../FFmpegFreeUI.Ext.PluginHost/Controls/Display) 和 [导航](../FFmpegFreeUI.Ext.PluginHost/Controls/Navigation) |
 
 <a id="environment"></a>
 <a id="sdk-reference"></a>
@@ -2292,7 +2303,7 @@ void ResetToDefaults()
 | `CreateTextViewer(options?)` | `Style`(`Plain`/`Overview`/`CommandLine`/`Log`)、`PreferredLineCount`(1~100)、`WordWrap`、`ShowLineNumbers`、`ForeColor`（仅 Plain）、`FontSizeInPoints` | `Text`、`ForeColor`（仅 Plain）、`FontSizeInPoints`、`SetOverview()`、`AppendText()`、`AppendLine()`、`ScrollToTop()`、`ScrollToBottom()` | 无 |
 | `CreatePopupMenu(items)` | `ExtPopupMenuItem`(`Text`/`Execute`/`Children`/`Enabled`/`Checked`/`IsHeader`/`IsSeparator`) | `ShowBelow()`、`ShowAt()`、`Close()`、`Dispose()` | 通过项 `Execute` 回调 |
 
-> SDK 源码契约：[`ControlFactoryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlFactoryContracts.cs) · [`ControlLayoutContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlLayoutContracts.cs) · [`ControlAppearanceContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlAppearanceContracts.cs) · [`ParameterPanelContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanelContracts.cs) · [`ControlSelectionContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlSelectionContracts.cs) · [`ControlDisplayContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlDisplayContracts.cs) · [`ControlNavigationContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlNavigationContracts.cs) · [`BackdropContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/BackdropContracts.cs)。
+> SDK 源码契约：[`ControlFactoryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlFactoryContracts.cs) · [`ControlLayoutContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlLayoutContracts.cs) · [`ControlAppearanceContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlAppearanceContracts.cs) · [`ParameterPanelContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanel/ParameterPanelContracts.cs) · [`ControlSelectionContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlSelectionContracts.cs) · [`ControlDisplayContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlDisplayContracts.cs) · [`ControlNavigationContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/ControlNavigationContracts.cs) · [`BackdropContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/Controls/BackdropContracts.cs)。
 
 ---
 

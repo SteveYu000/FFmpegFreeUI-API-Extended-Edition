@@ -8,6 +8,11 @@
 
 - 上游 6.6.20 已合入 `9002527`。当前开发版本为 `v6.6.20-ext.1+v2.7`，尚未发布。
 
+## Ext 项目源码分层
+
+- 在 `a20aff1` 基础上将 `Ext插件扩展宿主.vb` 移至 PluginHost 根目录，移除跨项目编译链接和对应排除项。桥接与元数据解析保留在主程序。PluginHost 和 PluginSdk 按 `Integration`、`ParameterPanel`、`Controls` 分组，见 [v2.7 指南的源码导航](doc/Ext-Plugin-API-v2.7.zh-CN.md#source-layout)。32 个移动文件内容均未变，已核对编译归属和宿主加载入口。
+- Release 全量重编 0 警告、0 错误，常规回归 1232 项、含 FFmpeg 回归 1252 项通过。旧 AB-AV1 隔离副本构建和独立 SDK 源码构建、部署参数插入示例均通过。APICompat 对照 v2.6 和整理前 v2.7 未发现破坏性变更，SDK 程序集版本仍为 `2.0.0.0`，494 条 XML 成员说明、包内路径和部署脚本保持不变。
+
 ## v2.7 参数行插入示例
 
 - [独立 C# 示例](Samples/FFmpegFreeUI.Ext.ParameterInsertions/README.md)仅引用 Ext SDK 和 .NET，展示解码线程数左右的快捷值和填入按钮、入点出点整组上下的单位与时长。Release 和独立源码包构建均 0 警告、0 错误，回归 1232 项通过。

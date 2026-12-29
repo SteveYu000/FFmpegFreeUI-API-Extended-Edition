@@ -119,7 +119,7 @@ Plugin\
 - 桥接层要求 SDK 与 PluginHost 均为 `2.2.0` 或更高的 `2.x`，且**主、次版本必须一致**（如 `2.2.x` SDK 搭配 `2.2.x` Host）。
 - 命名隔离约定：扩展程序集、命名空间 (`FFmpegFreeUI.Ext.PluginSdk`)、公开类型均以 `Ext` 开头，所有稳定 ID 以 `ext.` 开头，避免与官方接口冲突。
 
-> 仓库当前相关源码参考：SDK 契约见 [`FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs)（在 `v6.1.30-ext.1+v2.2` 标签中为单文件 `ExtPluginContracts.cs`）；桥接与宿主见 [`Ext插件扩展桥接.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接.vb)、[`Ext插件扩展宿主.vb`](../FFmpegFreeUI/功能/Ext插件扩展宿主.vb) 和 [`FFmpegFreeUI.Ext.PluginHost.vbproj`](../FFmpegFreeUI.Ext.PluginHost/FFmpegFreeUI.Ext.PluginHost.vbproj)。
+> 仓库当前相关源码参考：SDK 契约见 [`FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ExtPluginCoreContracts.cs)（在 `v6.1.30-ext.1+v2.2` 标签中为单文件 `ExtPluginContracts.cs`）；桥接与宿主见 [`Ext插件扩展桥接.vb`](../FFmpegFreeUI/功能/Ext插件扩展桥接.vb)、[`Ext插件扩展宿主.vb`](../FFmpegFreeUI.Ext.PluginHost/Ext插件扩展宿主.vb) 和 [`FFmpegFreeUI.Ext.PluginHost.vbproj`](../FFmpegFreeUI.Ext.PluginHost/FFmpegFreeUI.Ext.PluginHost.vbproj)。
 
 ### 2.2 开发环境与创建项目
 

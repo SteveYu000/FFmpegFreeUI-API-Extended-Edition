@@ -37,4 +37,4 @@ dotnet build "Samples/FFmpegFreeUI.Ext.ParameterInsertions/FFmpegFreeUI.Ext.Para
 
 在 `Register` 的 `Find` 调用中替换页面 ID、控件名和所需方向。先从 `host.ParameterPanel.AvailableControls` 确认目标唯一，再使用描述符提供的 `AnchorId`。查询 `GetPositions` 可以检查多个方向，调用 `RegisterControl` 时一次只传一个方向。目标不存在或方向不支持时，示例会跳过对应功能并记录日志。
 
-[参数面板控件目录](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#parameter-panel-catalog) · [SDK 接口定义](../../FFmpegFreeUI.Ext.PluginSdk/ParameterInsertionContracts.cs) · [插件 UI 规范](../../doc/Plugin-UI-Guidelines.zh-CN.md)
+[参数面板控件目录](../../doc/Ext-Plugin-API-v2.7.zh-CN.md#parameter-panel-catalog) · [SDK 接口定义](../../FFmpegFreeUI.Ext.PluginSdk/ParameterPanel/ParameterInsertionContracts.cs) · [插件 UI 规范](../../doc/Plugin-UI-Guidelines.zh-CN.md)
