@@ -82,7 +82,9 @@ Friend NotInheritable Class Ext主题表格
     Private ReadOnly 表格 As UltraDetailListView
     Private ReadOnly 高度 As Integer
     Private ReadOnly 填充列 As Integer
-    Private 数据 As IReadOnlyList(Of ExtTableRow) = Array.Empty(Of ExtTableRow)()
+    Private 数据 As ExtTableRow() = Array.Empty(Of ExtTableRow)()
+    Private 快照 As IReadOnlyList(Of ExtTableRow) = Array.Empty(Of ExtTableRow)()
+    Private 索引 As New Dictionary(Of String, Integer)(StringComparer.Ordinal)
     Private 选择 As IReadOnlyList(Of String) = Array.Empty(Of String)()
     Private 更新中 As Boolean
     Private 调整中 As Boolean
@@ -142,7 +144,8 @@ Friend NotInheritable Class Ext主题表格
 
     Public ReadOnly Property Rows As IReadOnlyList(Of ExtTableRow) Implements IExtTable.Rows
         Get
-            Return 数据
+            If 快照 Is Nothing Then 快照 = Array.AsReadOnly(数据.ToArray())
+            Return 快照
         End Get
     End Property
 
@@ -159,7 +162,7 @@ Friend NotInheritable Class Ext主题表格
             If keys.SetEquals(选择) Then Return
             表格.BeginUpdate()
             Try
-                For i = 0 To 数据.Count - 1
+                For i = 0 To 数据.Length - 1
                     表格.Items(i).Selected = keys.Contains(数据(i).Key)
                 Next
             Finally
@@ -176,30 +179,119 @@ Friend NotInheritable Class Ext主题表格
         If changed AndAlso Not 静默 Then RaiseEvent SelectionChanged(Me, EventArgs.Empty)
     End Sub
 
+    Private Function 行快照(row As ExtTableRow) As ExtTableRow
+        If row Is Nothing OrElse String.IsNullOrWhiteSpace(row.Key) OrElse row.Cells Is Nothing Then
+            Throw New ArgumentException("行必须有非空键和单元格集合。", NameOf(row))
+        End If
+        Dim cells = row.Cells.ToArray()
+        If cells.Length <> Columns.Count OrElse Array.Exists(cells, Function(cell) cell Is Nothing) Then
+            Throw New ArgumentException("每行的单元格数量必须与列数相符，文字不能为 null。", NameOf(row))
+        End If
+        Dim tones As IReadOnlyDictionary(Of Integer, ExtControlTone) = Nothing
+        If row.CellTones IsNot Nothing Then
+            Dim copy As New Dictionary(Of Integer, ExtControlTone)(row.CellTones)
+            If copy.Any(Function(p) p.Key < 0 OrElse p.Key >= cells.Length OrElse Not [Enum].IsDefined(p.Value)) Then
+                Throw New ArgumentException("单元格列号或语义色无效。", NameOf(row))
+            End If
+            tones = New System.Collections.ObjectModel.ReadOnlyDictionary(Of Integer, ExtControlTone)(copy)
+        End If
+        Dim details = row.Details?.ToArray()
+        If details IsNot Nothing AndAlso details.Any(Function(d) d Is Nothing OrElse d.Text Is Nothing OrElse
+            (d.Tone.HasValue AndAlso Not [Enum].IsDefined(d.Tone.Value))) Then
+            Throw New ArgumentException("行说明不能为空引用，且必须使用有效的语义色。", NameOf(row))
+        End If
+        Return New ExtTableRow(row.Key, Array.AsReadOnly(cells)) With {
+            .CellTones = tones, .Details = If(details Is Nothing, Nothing, Array.AsReadOnly(details))
+        }
+    End Function
+
+    Private Shared Sub 应用行色(item As UltraDetailListView.ListItem, row As ExtTableRow)
+        For i = 0 To item.SubItems.Count - 1
+            Dim tone As ExtControlTone
+            item.SubItems(i).ForeColor = If(row.CellTones IsNot Nothing AndAlso row.CellTones.TryGetValue(i, tone),
+                界面主题_v6.获取当前主题前景色(语义色(tone)), Color.Empty)
+        Next
+        For i = 0 To item.BottomLines.Count - 1
+            Dim tone = row.Details(i).Tone
+            item.BottomLines(i).ForeColor = If(tone.HasValue, 界面主题_v6.获取当前主题前景色(语义色(tone.Value)), Color.Empty)
+        Next
+    End Sub
+
+    Private Shared Function 创建行(row As ExtTableRow) As UltraDetailListView.ListItem
+        Dim item As New UltraDetailListView.ListItem(row.Cells.Select(Function(t) New UltraDetailListView.ListSubItem(t)).ToArray()) With {.Tag = row}
+        If row.Details IsNot Nothing Then
+            For Each detail In row.Details
+                item.BottomLines.Add(New UltraDetailListView.TextLine(detail.Text))
+            Next
+        End If
+        应用行色(item, row)
+        Return item
+    End Function
+
+    Friend Sub 刷新文字颜色()
+        If 更新中 OrElse 表格 Is Nothing OrElse 表格.IsDisposed Then Return
+        Dim changed = False
+        For i = 0 To 数据.Length - 1
+            If 数据(i).CellTones Is Nothing AndAlso 数据(i).Details Is Nothing Then Continue For
+            应用行色(表格.Items(i), 数据(i))
+            changed = True
+        Next
+        If changed Then 表格.RefreshItems()
+    End Sub
+
+    Public Function HitTest(location As Point) As ExtTableRow Implements IExtTable.HitTest
+        Return TryCast(表格.GetItemAt(location.X, location.Y)?.Tag, ExtTableRow)
+    End Function
+
+    Public Sub UpdateRow(row As ExtTableRow) Implements IExtTable.UpdateRow
+        Dim copy = 行快照(row)
+        Dim index As Integer
+        If Not 索引.TryGetValue(copy.Key, index) Then Throw New KeyNotFoundException($"表格中没有键 {copy.Key}。")
+        Dim item = 表格.Items(index)
+        ' 一次提交文本和附加行。相同结构下保留原有行对象、焦点及选择锚点。
+        表格.BeginUpdate()
+        Try
+            If item.BottomLines.Count <> If(copy.Details?.Count, 0) Then
+                Dim replacement = 创建行(copy)
+                replacement.Selected = item.Selected
+                表格.Items(index) = replacement
+            Else
+                item.Tag = copy
+                For i = 0 To copy.Cells.Count - 1
+                    item.SubItems(i).Text = copy.Cells(i)
+                Next
+                For i = 0 To item.BottomLines.Count - 1
+                    item.BottomLines(i).Text = copy.Details(i).Text
+                Next
+                应用行色(item, copy)
+            End If
+            数据(index) = copy
+            快照 = Nothing
+        Finally
+            表格.EndUpdate()
+        End Try
+    End Sub
+
     Public Sub SetRows(rows As IReadOnlyList(Of ExtTableRow)) Implements IExtTable.SetRows
         ArgumentNullException.ThrowIfNull(rows)
-        Dim keys As New HashSet(Of String)(StringComparer.Ordinal)
-        Dim copy As New List(Of ExtTableRow)(rows.Count)
-        For Each row In rows
-            If row Is Nothing OrElse String.IsNullOrWhiteSpace(row.Key) OrElse Not keys.Add(row.Key) OrElse row.Cells Is Nothing Then
-                Throw New ArgumentException("行必须有唯一且非空的键和单元格集合。", NameOf(rows))
-            End If
-            Dim cells = row.Cells.ToArray()
-            If cells.Length <> Columns.Count OrElse Array.Exists(cells, Function(cell) cell Is Nothing) Then
-                Throw New ArgumentException("每行的单元格数量必须与列数相符，文字不能为 null。", NameOf(rows))
-            End If
-            copy.Add(New ExtTableRow(row.Key, Array.AsReadOnly(cells)))
+        Dim keys As New Dictionary(Of String, Integer)(StringComparer.Ordinal)
+        Dim copy = rows.Select(AddressOf 行快照).ToArray()
+        For i = 0 To copy.Length - 1
+            If Not keys.TryAdd(copy(i).Key, i) Then Throw New ArgumentException("每行必须有唯一的键。", NameOf(rows))
         Next
 
         Dim keep = 选择.ToHashSet(StringComparer.Ordinal)
         更新中 = True
         表格.BeginUpdate()
         Try
-            数据 = copy.AsReadOnly()
+            数据 = copy
+            快照 = Nothing
+            索引 = keys
             表格.Items.Clear()
             For Each row In 数据
-                Dim cells = row.Cells.Select(Function(s) New UltraDetailListView.ListSubItem(s)).ToArray()
-                表格.Items.Add(New UltraDetailListView.ListItem(cells) With {.Tag = row, .Selected = keep.Contains(row.Key)})
+                Dim item = 创建行(row)
+                item.Selected = keep.Contains(row.Key)
+                表格.Items.Add(item)
             Next
         Finally
             表格.EndUpdate()

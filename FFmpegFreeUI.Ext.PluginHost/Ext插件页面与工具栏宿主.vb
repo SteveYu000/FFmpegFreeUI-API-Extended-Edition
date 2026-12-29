@@ -253,6 +253,8 @@ Friend Module Ext插件页面与工具栏宿主
                 End If
                 target.TabList.Items.Remove(applied.Page)
                 清理页面扩展(applied)
+            Else
+                context.面板上下文?.Dispose()
             End If
             pageControl?.Dispose()
             Throw
@@ -502,6 +504,8 @@ Friend Module Ext插件页面与工具栏宿主
             applied.Registration.Extension.Cleanup?.Invoke(applied.Context)
         Catch ex As Exception
             Debug.WriteLine($"[FFmpegFreeUI Plugin/Warning] {applied.Registration.PluginId}: 清理布局页面失败：{ex}")
+        Finally
+            applied.Context.面板上下文?.Dispose()
         End Try
     End Sub
 
@@ -594,8 +598,9 @@ Friend Module Ext插件页面与工具栏宿主
     End Class
 
     Private NotInheritable Class 插件页面上下文
-        Implements IExtPluginPageContext, IExt参数面板状态接收器_v2
+        Implements IExtPluginPageContext, IExtParameterPanelProvider, IExt参数面板状态接收器_v2
 
+        Friend ReadOnly 面板上下文 As Ext参数面板上下文
         Private ReadOnly _target As 已注册页面目标
         Private _sessionStateJson As String = "{}"
 
@@ -606,7 +611,14 @@ Friend Module Ext插件页面与工具栏宿主
             Area = target.Area
             Position = registration.Extension.Position
             _target = target
+            If target.ParameterSurface IsNot Nothing Then 面板上下文 = New Ext参数面板上下文(target.ParameterSurface)
         End Sub
+
+        Public ReadOnly Property ParameterPanel As IExtParameterPanel Implements IExtParameterPanelProvider.ParameterPanel
+            Get
+                Return 面板上下文
+            End Get
+        End Property
 
         Public Property PageControl As Control Implements IExtPluginPageContext.PageControl
         Public ReadOnly Property PluginId As String Implements IExtPluginPageContext.PluginId

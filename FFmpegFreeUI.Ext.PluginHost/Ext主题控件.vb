@@ -9,7 +9,8 @@ Friend MustInherit Class Ext主题控件
     Implements IExtControl
 
     Private Shared ReadOnly 登记表 As New ConditionalWeakTable(Of Control, Ext主题控件)
-    Private ReadOnly 字号 As Single
+    Private ReadOnly 预设字号 As Single
+    Private 自定字号 As Single?
     Private 自有字体 As Font
     Private 自身可用 As Boolean = True
     Private 自身可见 As Boolean = True
@@ -25,7 +26,7 @@ Friend MustInherit Class Ext主题控件
 
     Protected Sub New(view As Control, Optional points As Single = 10)
         Control = view
-        字号 = points
+        预设字号 = points
         view.Margin = Padding.Empty
         应用基础设置()
         界面主题_v6.登记插件控件(view)
@@ -97,6 +98,8 @@ Friend MustInherit Class Ext主题控件
                 DirectCast(Control, ExcellentTrackBar).BackgroundSource = source
             Case TypeOf Control Is BooleanSwitch
                 DirectCast(Control, BooleanSwitch).BackgroundSource = source
+            Case TypeOf Control Is ProgressRing
+                DirectCast(Control, ProgressRing).BackgroundSource = source
             Case TypeOf Control Is ExcellentProgressBar
                 DirectCast(Control, ExcellentProgressBar).BackgroundSource = source
         End Select
@@ -120,6 +123,7 @@ Friend MustInherit Class Ext主题控件
             界面主题_v6.登记插件控件(item.Control)
             TryCast(item, Ext背景底板)?.刷新(False)
             TryCast(item, Ext主题导航)?.刷新侧栏()
+            TryCast(item, Ext主题表格)?.刷新文字颜色()
         Next
     End Sub
 
@@ -136,7 +140,8 @@ Friend MustInherit Class Ext主题控件
     Private Shared Sub 更新布局(controls As Ext主题控件())
         For Each item In controls
             ' 分区一次测量所有子项，避免每个标题、编辑器再次触发整区布局。
-            If Not TypeOf 查找(item.Control.Parent) Is Ext主题分区 Then
+            Dim parent = 查找(item.Control.Parent)
+            If Not TypeOf parent Is Ext主题分区 AndAlso Not TypeOf parent Is Ext主题布局 Then
                 item.尺寸更新()
             ElseIf TypeOf item Is Ext主题表格 Then
                 DirectCast(item, Ext主题表格).调整列宽(True)
@@ -144,13 +149,48 @@ Friend MustInherit Class Ext主题控件
         Next
     End Sub
 
+    Protected Property 设定字号 As Single?
+        Get
+            Return 自定字号
+        End Get
+        Set(value As Single?)
+            If value.HasValue AndAlso (Not Single.IsFinite(value.Value) OrElse value.Value < 1 OrElse value.Value > 96) Then
+                Throw New ArgumentOutOfRangeException(NameOf(value), "字号范围为 1 至 96 磅。")
+            End If
+            If Nullable.Equals(自定字号, value) Then Return
+            自定字号 = value
+            应用基础设置()
+            尺寸更新()
+        End Set
+    End Property
+
+    Protected Property 文字颜色 As Color?
+        Get
+            Return 界面主题_v6.读取插件自定义色(Control, NameOf(Control.ForeColor))
+        End Get
+        Set(value As Color?)
+            If TypeOf Me Is Ext主题文本视图 AndAlso DirectCast(Me, Ext主题文本视图).Style <> ExtTextViewerStyle.Plain AndAlso
+               value.HasValue AndAlso Not value.Value.IsEmpty Then Throw New InvalidOperationException("仅纯文本视图允许覆盖正文颜色。")
+            界面主题_v6.设置插件自定义色(Control, NameOf(Control.ForeColor), value)
+            If TryCast(Me, Ext主题按钮)?.Style = ExtButtonStyle.Toolbar Then
+                界面主题_v6.设置插件自定义色(Control, NameOf(ModernButton.PressedBorderColor), value)
+            End If
+        End Set
+    End Property
+
     Private Sub 应用基础设置()
+        Dim 字号 = 自定字号.GetValueOrDefault(预设字号)
         Dim family = 设置_v6.实例对象.字体
         If String.IsNullOrWhiteSpace(family) Then family = SystemFonts.DefaultFont.Name
-        If 自有字体 Is Nothing OrElse 自有字体.OriginalFontName <> family Then
+        If 自有字体 Is Nothing OrElse 自有字体.OriginalFontName <> family OrElse 自有字体.SizeInPoints <> 字号 Then
             Dim old = 自有字体
             自有字体 = New Font(family, 字号)
             Control.Font = 自有字体
+            Dim input = TryCast(Control, ModernTextBox)
+            If input IsNot Nothing Then
+                Dim line = If(TypeOf Me Is Ext主题文本视图, 20, 25)
+                input.LineHeight = If(自定字号.HasValue, Math.Max(line, CInt(Math.Ceiling(字号 * 1.8R))), line)
+            End If
             old?.Dispose()
         End If
         Module1.应用控件动画设置(Control)
@@ -191,9 +231,23 @@ Friend MustInherit Class Ext主题控件
         End Get
         Set(value As Boolean)
             If 自身可见 = value Then Return
-            自身可见 = value
-            Control.Visible = value AndAlso 字段可见
-            请求排版()
+            ' WinForms 不为隐藏的停靠项分配宽度。先用真实插槽宽度测量，避免首帧按初始宽度折行，
+            ' 触发一次错误的滚动条和整页二次布局。
+            If value AndAlso TypeOf Me Is Ext主题布局 AndAlso Control.Parent IsNot Nothing AndAlso
+                (Control.Dock = DockStyle.Top OrElse Control.Dock = DockStyle.Bottom) Then
+                Control.Width = Control.Parent.DisplayRectangle.Width
+            End If
+            ' 子布局显隐会移动或缩放兄弟项。按所属根布局合并提交，避免每个子窗口单独显示中间坐标。
+            Dim owner = Control
+            While TypeOf 查找(owner.Parent) Is Ext主题布局
+                owner = owner.Parent
+            End While
+            Using update = If(owner IsNot Control AndAlso owner.IsHandleCreated AndAlso owner.Visible,
+                              D3D_PaintBridge.BeginRenderUpdate(owner), Nothing)
+                自身可见 = value
+                Control.Visible = value AndAlso 字段可见
+                请求排版()
+            End Using
         End Set
     End Property
 

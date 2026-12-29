@@ -47,6 +47,10 @@ public static partial class ThemedControlsTests
         Check(info.ExtAPI最低版本.StartsWith("v2.7"), "Manage plugins should detect the v2.7 contract");
         Styles(factory);
         AdditionalControls(factory);
+        Appearance(factory);
+        AutoLayout(factory);
+        RichTable(factory);
+        ParameterSubPages(host, factory);
         Prefixes(factory);
         ValueEvents(factory);
         Layout(factory);
@@ -385,6 +389,7 @@ public static partial class ThemedControlsTests
             return c;
         }) { Order = order });
         using var c = Insert("c", 3, last.Control);
+        Check(containers[0] is ModernPanel { IsTransparentNoRenderActive: true }, "Theme-only slot forwards background without another render target");
         using var b = Insert("b", 2, native);
         using var a = Insert("a", 2, first.Control);
         var slot = containers[0];

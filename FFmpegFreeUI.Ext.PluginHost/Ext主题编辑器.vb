@@ -33,7 +33,7 @@ Friend MustInherit Class Ext主题编辑器
 
     Friend Overrides Sub 尺寸更新()
         If Control.Parent Is Nothing Then Control.Width = Math.Max(像素(Control, 220), 最小输入宽度())
-        If Control.Dock <> DockStyle.Left Then Control.Height = 首选高度()
+        If Control.Dock <> DockStyle.Left AndAlso Not TypeOf 查找(Control.Parent) Is Ext主题布局 Then Control.Height = 首选高度()
         请求排版()
     End Sub
 
@@ -46,9 +46,47 @@ Friend MustInherit Class Ext主题编辑器
     End Sub
 End Class
 
-Friend NotInheritable Class Ext主题文本框
+' 文本框和下拉框共享前缀配色。前缀不属于输入值。
+Friend MustInherit Class Ext主题输入框
     Inherits Ext主题编辑器
+    Implements IExtInputAppearance
+
+    Protected Sub New(view As Control, prefix As Color?)
+        MyBase.New(view)
+        If prefix.HasValue Then PrefixForeColor = prefix
+    End Sub
+
+    Public Property PrefixForeColor As Color? Implements IExtInputAppearance.PrefixForeColor
+        Get
+            Return 界面主题_v6.读取插件自定义色(Control, NameOf(ModernTextBox.PrefixForeColor))
+        End Get
+        Set(value As Color?)
+            界面主题_v6.设置插件自定义色(Control, NameOf(ModernTextBox.PrefixForeColor), value)
+        End Set
+    End Property
+End Class
+
+Friend NotInheritable Class Ext主题文本框
+    Inherits Ext主题输入框
     Implements IExtTextBox
+
+    Public Property ForeColor As Color? Implements IExtTextAppearance.ForeColor
+        Get
+            Return 文字颜色
+        End Get
+        Set(value As Color?)
+            文字颜色 = value
+        End Set
+    End Property
+
+    Public Property FontSizeInPoints As Single? Implements IExtTextAppearance.FontSizeInPoints
+        Get
+            Return 设定字号
+        End Get
+        Set(value As Single?)
+            设定字号 = value
+        End Set
+    End Property
 
     Private ReadOnly 输入 As ModernTextBox
     Private ReadOnly 行数 As Integer
@@ -63,7 +101,7 @@ Friend NotInheritable Class Ext主题文本框
             .Padding = New Padding(10, If(options.Multiline, 8, 0), 10, If(options.Multiline, 8, 0)),
             .ScrollBarColor = 表面(40), .ScrollBarHoverColor = 表面(120), .ScrollBarTrackColor = 表面(20),
             .SelectionColor = 表面(40), .WaterText = If(options.Placeholder, ""), .WaterTextForeColor = 提示色
-        })
+        }, options.PrefixForeColor)
         输入 = DirectCast(Control, ModernTextBox)
         行数 = options.PreferredLineCount.GetValueOrDefault(4)
         确认当前值()
@@ -139,7 +177,7 @@ Friend NotInheritable Class Ext主题文本框
 End Class
 
 Friend Class Ext主题下拉框
-    Inherits Ext主题编辑器
+    Inherits Ext主题输入框
     Implements IExtComboBox
 
     Protected ReadOnly 下拉 As ModernComboBox
@@ -181,7 +219,7 @@ Friend Class Ext主题下拉框
     End Function
 
     Protected Sub New(view As ModernComboBox, options As ExtComboBoxOptions)
-        MyBase.New(应用下拉样式(view, options))
+        MyBase.New(应用下拉样式(view, options), options.PrefixForeColor)
         下拉 = DirectCast(Control, ModernComboBox)
         AddHandler 下拉.TextChanged, Sub() 文本变化()
         AddHandler 下拉.SelectedIndexChanged, Sub() 选择变化()
@@ -338,9 +376,45 @@ Friend Class Ext主题下拉框
     Public Event SelectedIndexChanged As EventHandler Implements IExtComboBox.SelectedIndexChanged
 End Class
 
-Friend NotInheritable Class Ext主题复选框
+Friend MustInherit Class Ext主题文字编辑器
     Inherits Ext主题编辑器
+    Implements IExtTextAppearance
+
+    Protected Sub New(view As Control, Optional points As Single = 10)
+        MyBase.New(view, points)
+    End Sub
+
+    Public Property ForeColor As Color? Implements IExtTextAppearance.ForeColor
+        Get
+            Return 文字颜色
+        End Get
+        Set(value As Color?)
+            文字颜色 = value
+        End Set
+    End Property
+
+    Public Property FontSizeInPoints As Single? Implements IExtTextAppearance.FontSizeInPoints
+        Get
+            Return 设定字号
+        End Get
+        Set(value As Single?)
+            设定字号 = value
+        End Set
+    End Property
+End Class
+
+Friend NotInheritable Class Ext主题复选框
+    Inherits Ext主题文字编辑器
     Implements IExtCheckBox
+
+    Public Property DescriptionForeColor As Color? Implements IExtCheckBox.DescriptionForeColor
+        Get
+            Return 界面主题_v6.读取插件自定义色(Control, NameOf(ModernCheckBox.SubTextForeColor))
+        End Get
+        Set(value As Color?)
+            界面主题_v6.设置插件自定义色(Control, NameOf(ModernCheckBox.SubTextForeColor), value)
+        End Set
+    End Property
 
     Private ReadOnly 勾选 As ModernCheckBox
     Private 已确认状态 As Boolean
@@ -352,6 +426,7 @@ Friend NotInheritable Class Ext主题复选框
             .Text = If(text, ""), .Checked = options.Checked, .SubText = If(options.Description, "")
         })
         勾选 = DirectCast(Control, ModernCheckBox)
+        If options.DescriptionForeColor.HasValue Then DescriptionForeColor = options.DescriptionForeColor
         确认当前值()
         AddHandler 勾选.CheckedChanged, Sub() 值变化()
         尺寸更新()

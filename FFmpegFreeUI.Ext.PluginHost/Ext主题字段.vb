@@ -247,7 +247,7 @@ Friend NotInheritable Class Ext主题字段
             left = 放置同行按钮(前置, x, top, height, gap)
         End If
         Dim editorWidth = If(wrapped, width, width - actions)
-        If TypeOf 输入 Is Ext主题开关 Then editorWidth = Math.Min(editorWidth, 输入.最小输入宽度())
+        If TypeOf 输入 Is Ext主题开关 OrElse TypeOf 输入 Is Ext主题进度环 Then editorWidth = Math.Min(editorWidth, 输入.最小输入宽度())
         输入.Control.SetBounds(left, top, editorWidth, height)
         If Not wrapped Then 放置同行按钮(后置, left + editorWidth + gap, top, height, gap)
         Dim bottom = top + height

@@ -6,6 +6,18 @@ Imports LakeUI
 Friend NotInheritable Class Ext主题控件工厂
     Implements IExtPluginControlFactory
 
+    Public Function CreateHorizontalLayout(Optional options As ExtLayoutOptions = Nothing) As IExtBoxLayout Implements IExtPluginControlFactory.CreateHorizontalLayout
+        Return New Ext主题线性布局(True, If(options, New ExtLayoutOptions()))
+    End Function
+
+    Public Function CreateVerticalLayout(Optional options As ExtLayoutOptions = Nothing) As IExtBoxLayout Implements IExtPluginControlFactory.CreateVerticalLayout
+        Return New Ext主题线性布局(False, If(options, New ExtLayoutOptions()))
+    End Function
+
+    Public Function CreateGridLayout(Optional options As ExtLayoutOptions = Nothing) As IExtGridLayout Implements IExtPluginControlFactory.CreateGridLayout
+        Return New Ext主题网格布局(If(options, New ExtLayoutOptions()))
+    End Function
+
     Public Function CreatePage(Optional options As ExtPageOptions = Nothing) As IExtPage Implements IExtPluginControlFactory.CreatePage
         Return New Ext主题页面(options?.AccessibleName)
     End Function
@@ -15,13 +27,27 @@ Friend NotInheritable Class Ext主题控件工厂
         Return New Ext主题分区(title, options)
     End Function
 
+    Private Shared Function 应用文字(Of T As {IExtControl, IExtTextAppearance})(item As T, options As ExtTextAppearanceOptions) As T
+        Try
+            If options?.FontSizeInPoints IsNot Nothing Then item.FontSizeInPoints = options.FontSizeInPoints
+            If options?.ForeColor IsNot Nothing Then item.ForeColor = options.ForeColor
+            Return item
+        Catch
+            item.Control.Dispose()
+            Throw
+        End Try
+    End Function
+
     Public Function CreateButton(text As String, Optional options As ExtButtonOptions = Nothing) As IExtButton Implements IExtPluginControlFactory.CreateButton
         If options IsNot Nothing AndAlso Not [Enum].IsDefined(options.Style) Then Throw New ArgumentOutOfRangeException(NameOf(options.Style))
-        Return New Ext主题按钮(text, If(options, New ExtButtonOptions()))
+        Return 应用文字(New Ext主题按钮(text, If(options, New ExtButtonOptions())), options)
     End Function
 
     Public Function CreateLabel(text As String, Optional options As ExtLabelOptions = Nothing) As IExtLabel Implements IExtPluginControlFactory.CreateLabel
-        Return New Ext主题标签(text, If(options?.Tone, ExtControlTone.Default)) With {.ToolTip = options?.ToolTip}
+        If options IsNot Nothing AndAlso Not [Enum].IsDefined(options.TextAlign) Then Throw New ArgumentOutOfRangeException(NameOf(options.TextAlign))
+        Return 应用文字(New Ext主题标签(text, If(options?.Tone, ExtControlTone.Default)) With {
+            .ToolTip = options?.ToolTip, .TextAlign = If(options?.TextAlign, HorizontalAlignment.Left)
+        }, options)
     End Function
 
     Public Function CreateTextBox(Optional options As ExtTextBoxOptions = Nothing) As IExtTextBox Implements IExtPluginControlFactory.CreateTextBox
@@ -29,7 +55,7 @@ Friend NotInheritable Class Ext主题控件工厂
         If options.PreferredLineCount.HasValue AndAlso (options.PreferredLineCount < 1 OrElse options.PreferredLineCount > 100) Then
             Throw New ArgumentOutOfRangeException(NameOf(options.PreferredLineCount))
         End If
-        Return New Ext主题文本框(options)
+        Return 应用文字(New Ext主题文本框(options), options)
     End Function
 
     Public Function CreateComboBox(items As IReadOnlyList(Of String), Optional options As ExtComboBoxOptions = Nothing) As IExtComboBox Implements IExtPluginControlFactory.CreateComboBox
@@ -39,7 +65,7 @@ Friend NotInheritable Class Ext主题控件工厂
 
     Public Function CreateCheckBox(text As String, Optional options As ExtCheckBoxOptions = Nothing) As IExtCheckBox Implements IExtPluginControlFactory.CreateCheckBox
         If options IsNot Nothing AndAlso Not [Enum].IsDefined(options.Style) Then Throw New ArgumentOutOfRangeException(NameOf(options.Style))
-        Return New Ext主题复选框(text, If(options, New ExtCheckBoxOptions()))
+        Return 应用文字(New Ext主题复选框(text, If(options, New ExtCheckBoxOptions())), options)
     End Function
 
     Public Function CreateChoiceBox(items As IReadOnlyList(Of ExtChoice), Optional options As ExtComboBoxOptions = Nothing) As IExtChoiceBox Implements IExtPluginControlFactory.CreateChoiceBox
@@ -71,7 +97,7 @@ Friend NotInheritable Class Ext主题控件工厂
         options = If(options, New ExtTextViewerOptions())
         If Not [Enum].IsDefined(options.Style) Then Throw New ArgumentOutOfRangeException(NameOf(options.Style))
         If options.PreferredLineCount < 1 OrElse options.PreferredLineCount > 100 Then Throw New ArgumentOutOfRangeException(NameOf(options.PreferredLineCount))
-        Return New Ext主题文本视图(options)
+        Return 应用文字(New Ext主题文本视图(options), options)
     End Function
 
     Public Function CreateSlider(Optional minimum As Double = 0, Optional maximum As Double = 100, Optional [step] As Double = 1) As IExtSlider Implements IExtPluginControlFactory.CreateSlider
@@ -88,6 +114,11 @@ Friend NotInheritable Class Ext主题控件工厂
     Public Function CreateProgressBar(Optional maximum As Integer = 100) As IExtProgressBar Implements IExtPluginControlFactory.CreateProgressBar
         If maximum < 1 Then Throw New ArgumentOutOfRangeException(NameOf(maximum))
         Return New Ext主题进度条(maximum)
+    End Function
+
+    Public Function CreateProgressRing(Optional diameter As Integer = 24) As IExtProgressRing Implements IExtPluginControlFactory.CreateProgressRing
+        If diameter < 1 OrElse diameter > 4096 Then Throw New ArgumentOutOfRangeException(NameOf(diameter))
+        Return New Ext主题进度环(diameter)
     End Function
 
     Public Function CreateTabList() As IExtTabList Implements IExtPluginControlFactory.CreateTabList
@@ -133,8 +164,35 @@ Friend Module Ext控件样式
     End Function
 End Module
 
-Friend NotInheritable Class Ext主题按钮
+Friend MustInherit Class Ext主题文字控件
     Inherits Ext主题控件
+    Implements IExtTextAppearance
+
+    Protected Sub New(view As Control, Optional points As Single = 10)
+        MyBase.New(view, points)
+    End Sub
+
+    Public Property ForeColor As Color? Implements IExtTextAppearance.ForeColor
+        Get
+            Return 文字颜色
+        End Get
+        Set(value As Color?)
+            文字颜色 = value
+        End Set
+    End Property
+
+    Public Property FontSizeInPoints As Single? Implements IExtTextAppearance.FontSizeInPoints
+        Get
+            Return 设定字号
+        End Get
+        Set(value As Single?)
+            设定字号 = value
+        End Set
+    End Property
+End Class
+
+Friend NotInheritable Class Ext主题按钮
+    Inherits Ext主题文字控件
     Implements IExtButton
 
     Private ReadOnly 按钮 As ModernButton
@@ -198,7 +256,7 @@ Friend NotInheritable Class Ext主题按钮
 End Class
 
 Friend NotInheritable Class Ext主题标签
-    Inherits Ext主题控件
+    Inherits Ext主题文字控件
     Implements IExtLabel
 
     Private 色调 As ExtControlTone
@@ -243,6 +301,23 @@ Friend NotInheritable Class Ext主题标签
         End If
         请求排版()
     End Sub
+
+    Public Property TextAlign As HorizontalAlignment Implements IExtLabel.TextAlign
+        Get
+            Return _对齐
+        End Get
+        Set(value As HorizontalAlignment)
+            Dim label = DirectCast(Control, HtmlColorLabel)
+            Select Case value
+                Case HorizontalAlignment.Left : label.TextAlign = HtmlColorLabel.TextAlignEnum.MiddleLeft
+                Case HorizontalAlignment.Center : label.TextAlign = HtmlColorLabel.TextAlignEnum.Center
+                Case HorizontalAlignment.Right : label.TextAlign = HtmlColorLabel.TextAlignEnum.MiddleRight
+                Case Else : Throw New ArgumentOutOfRangeException(NameOf(value))
+            End Select
+            _对齐 = value
+        End Set
+    End Property
+    Private _对齐 As HorizontalAlignment
 
     Public Property ToolTip As String Implements IExtLabel.ToolTip
         Get

@@ -85,7 +85,7 @@ public enum ExtFieldWidth
 }
 
 /// <summary>按钮创建选项。</summary>
-public sealed class ExtButtonOptions
+public sealed class ExtButtonOptions : ExtTextAppearanceOptions
 {
     /// <summary>按钮所在位置。</summary>
     public ExtButtonStyle Style { get; set; }
@@ -96,7 +96,7 @@ public sealed class ExtButtonOptions
 }
 
 /// <summary>可点击的主题按钮。</summary>
-public interface IExtButton : IExtControl
+public interface IExtButton : IExtControl, IExtTextAppearance
 {
     /// <summary>按钮文字。</summary>
     string Text { get; set; }
@@ -109,8 +109,10 @@ public interface IExtButton : IExtControl
 }
 
 /// <summary>说明标签的创建选项。</summary>
-public sealed class ExtLabelOptions
+public sealed class ExtLabelOptions : ExtTextAppearanceOptions
 {
+    /// <summary>水平方向的文字对齐。默认靠左。</summary>
+    public HorizontalAlignment TextAlign { get; set; }
     /// <summary>非空时显示宿主的信息图标和悬浮提示。</summary>
     public string? ToolTip { get; set; }
     /// <summary>语义颜色。</summary>
@@ -118,8 +120,10 @@ public sealed class ExtLabelOptions
 }
 
 /// <summary>纯文本说明标签。</summary>
-public interface IExtLabel : IExtControl
+public interface IExtLabel : IExtControl, IExtTextAppearance
 {
+    /// <summary>文字在可用宽度中靠左、居中或靠右。</summary>
+    HorizontalAlignment TextAlign { get => HorizontalAlignment.Left; set => throw new NotSupportedException(); }
     /// <summary>信息图标的提示。设为空可移除图标。</summary>
     string? ToolTip { get => null; set { } }
     /// <summary>显示文本，尖括号按字面显示。</summary>
@@ -129,9 +133,11 @@ public interface IExtLabel : IExtControl
 }
 
 /// <summary>文本框创建选项。</summary>
-public sealed class ExtTextBoxOptions
+public sealed class ExtTextBoxOptions : ExtTextAppearanceOptions
 {
-    /// <summary>单行文本框内常驻的前缀，与输入值和空文本提示独立。颜色和间距由宿主管理。</summary>
+    /// <summary>前缀文字的深色设计值，null 或 Color.Empty 恢复宿主预设。</summary>
+    public Color? PrefixForeColor { get; set; }
+    /// <summary>单行文本框内常驻的前缀，与输入值和空文本提示独立。使用 PrefixForeColor 改色，间距由宿主管理。</summary>
     public string? PrefixText { get; set; }
     /// <summary>空文本提示。</summary>
     public string? Placeholder { get; set; }
@@ -144,7 +150,7 @@ public sealed class ExtTextBoxOptions
 }
 
 /// <summary>单行或多行文本框。</summary>
-public interface IExtTextBox : IExtEditor
+public interface IExtTextBox : IExtEditor, IExtInputAppearance, IExtTextAppearance
 {
     /// <summary>文本内容。</summary>
     string Text { get; set; }
@@ -163,16 +169,18 @@ public interface IExtTextBox : IExtEditor
 /// <summary>下拉框创建选项。</summary>
 public sealed class ExtComboBoxOptions
 {
+    /// <summary>前缀文字的深色设计值，null 或 Color.Empty 恢复宿主预设。</summary>
+    public Color? PrefixForeColor { get; set; }
     /// <summary>允许输入选项外的文本。</summary>
     public bool Editable { get; set; }
-    /// <summary>下拉框内常驻的前缀，选中后仍显示。前缀不属于选项，颜色和间距由宿主管理。</summary>
+    /// <summary>下拉框内常驻的前缀，选中后仍显示。前缀不属于选项，使用 PrefixForeColor 改色，间距由宿主管理。</summary>
     public string? PrefixText { get; set; }
     /// <summary>空文本提示。</summary>
     public string? Placeholder { get; set; }
 }
 
 /// <summary>下拉选择或可编辑下拉框。</summary>
-public interface IExtComboBox : IExtEditor
+public interface IExtComboBox : IExtEditor, IExtInputAppearance
 {
     /// <summary>是否允许用户编辑文本。</summary>
     bool Editable { get; }
@@ -206,8 +214,10 @@ public enum ExtCheckBoxStyle
 }
 
 /// <summary>复选框创建选项。</summary>
-public sealed class ExtCheckBoxOptions
+public sealed class ExtCheckBoxOptions : ExtTextAppearanceOptions
 {
+    /// <summary>第二行说明的文字颜色。</summary>
+    public Color? DescriptionForeColor { get; set; }
     /// <summary>普通参数或整组开关。</summary>
     public ExtCheckBoxStyle Style { get; set; }
     /// <summary>初始勾选状态。</summary>
@@ -217,8 +227,10 @@ public sealed class ExtCheckBoxOptions
 }
 
 /// <summary>主题复选框。</summary>
-public interface IExtCheckBox : IExtEditor
+public interface IExtCheckBox : IExtEditor, IExtTextAppearance
 {
+    /// <summary>第二行说明的颜色，null 恢复默认。</summary>
+    Color? DescriptionForeColor { get => null; set => throw new NotSupportedException(); }
     /// <summary>主文字。</summary>
     string Text { get; set; }
     /// <summary>第二行说明。</summary>
@@ -239,6 +251,10 @@ public sealed class ExtPageOptions
 /// <summary>自动映射背景、纵向排列分区的页面。</summary>
 public interface IExtPage : IExtBackdropPanel, IExtValueNotificationScope
 {
+    /// <summary>按页面内容宽度自动排列一组控件，高度按内容计算。使用 CreatePage 的外边距和滚动。</summary>
+    void AddLayout(IExtLayout layout) => throw new NotSupportedException();
+    /// <summary>在空白页面上用一个布局填满整个客户区，由布局负责留白。不能与 AddSection 或 AddLayout 混用。</summary>
+    void SetLayout(IExtLayout layout) => throw new NotSupportedException();
     /// <summary>按添加顺序接管新分区。</summary>
     void AddSection(IExtSection section);
 }
@@ -317,6 +333,8 @@ public interface IExtFieldGroup
 /// <summary>包含字段、说明和操作的自适应分区。</summary>
 public interface IExtSection : IExtControl, IExtValueNotificationScope
 {
+    /// <summary>在当前位置嵌入一个横向、纵向或网格布局，高度根据内容自动计算。</summary>
+    void AddLayout(IExtLayout layout) => throw new NotSupportedException();
     /// <summary>分区标题。</summary>
     string Title { get; set; }
     /// <summary>分区标题后的补充说明。</summary>

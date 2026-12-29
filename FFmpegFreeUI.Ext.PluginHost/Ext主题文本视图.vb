@@ -5,7 +5,7 @@ Imports LakeUI
 Imports 总览流 = FFmpegFreeUI.预设数据_v6.滤镜排序单片结构.流类型
 
 Friend NotInheritable Class Ext主题文本视图
-    Inherits Ext主题编辑器
+    Inherits Ext主题文字编辑器
     Implements IExtTextViewer
 
     Private ReadOnly 文本框 As ModernTextBox

@@ -1,3 +1,5 @@
+using System.Drawing;
+
 namespace FFmpegFreeUI.Ext.PluginSdk;
 
 public partial interface IExtPluginControlFactory
@@ -58,7 +60,16 @@ public interface IExtListBox : IExtEditor
 public sealed record ExtTableColumn(string Title, int Width = 120, bool Fill = false);
 
 /// <summary>表格行。Key 为唯一非空标识。Cells 按列顺序提供，行数不受限。</summary>
-public sealed record ExtTableRow(string Key, IReadOnlyList<string> Cells);
+public sealed record ExtTableRow(string Key, IReadOnlyList<string> Cells)
+{
+    /// <summary>按从 0 开始的列号覆盖文字样式。没有指定的列使用表格默认颜色。</summary>
+    public IReadOnlyDictionary<int, ExtControlTone>? CellTones { get; init; }
+    /// <summary>跨列显示在此行下方的说明文字，可用于错误或进度。空集合表示不显示。</summary>
+    public IReadOnlyList<ExtTableDetail>? Details { get; init; }
+}
+
+/// <summary>一条行内说明，按纯文本显示。</summary>
+public sealed record ExtTableDetail(string Text, ExtControlTone? Tone = null);
 
 /// <summary>表格底板层级。</summary>
 public enum ExtTableStyle
@@ -83,6 +94,10 @@ public sealed class ExtTableOptions
 /// <summary>只读多列表格。所有数据均为快照，更新数据不会按旧索引选择另一行。</summary>
 public interface IExtTable : IExtEditor
 {
+    /// <summary>按 Key 原位更新一行的数据和样式，保留选区。键不存在时抛出 KeyNotFoundException。</summary>
+    void UpdateRow(ExtTableRow row) => throw new NotSupportedException();
+    /// <summary>查询客户区像素坐标对应的行，包含附加说明。未命中时返回 null。不改变选择。</summary>
+    ExtTableRow? HitTest(Point location) => throw new NotSupportedException();
     /// <summary>列定义。</summary>
     IReadOnlyList<ExtTableColumn> Columns { get; }
     /// <summary>按显示顺序排列的行。</summary>

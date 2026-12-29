@@ -409,12 +409,22 @@ Friend Module Ext插件扩展宿主
         Return 获取参数面板状态(surface).SurfaceId
     End Function
 
+    <ThreadStatic> Private 捕获回调深度 As Integer
+
+    Friend ReadOnly Property 执行捕获处理器中 As Boolean
+        Get
+            Return 捕获回调深度 > 0
+        End Get
+    End Property
+
     Friend Sub 执行同步阶段(stageId As String, context As Ext插件管线上下文_v2)
         If context Is Nothing Then Throw New ArgumentNullException(NameOf(context))
         context.StageId = stageId
+        Dim capturing = stageId = ExtFFmpegFreeUIPipelineStages.PresetBeforeCapture OrElse stageId = ExtFFmpegFreeUIPipelineStages.PresetAfterCapture
         For Each registration In 获取阶段处理器(stageId)
             Dim sdkContext = 转换到SDK上下文(context, registration.PluginId)
             Try
+                If capturing Then 捕获回调深度 += 1
                 Dim pending = registration.Handler.Callback.Invoke(sdkContext, CancellationToken.None)
                 If Not pending.IsCompleted Then
                     Throw New InvalidOperationException($"阶段 {stageId} 是同步阶段，处理器不能执行异步等待")
@@ -422,6 +432,8 @@ Friend Module Ext插件扩展宿主
                 pending.GetAwaiter().GetResult()
             Catch ex As Exception
                 Throw 包装处理器异常(registration, stageId, ex)
+            Finally
+                If capturing Then 捕获回调深度 -= 1
             End Try
             应用SDK上下文(sdkContext, context)
         Next
@@ -1514,6 +1526,18 @@ Friend Module Ext插件扩展宿主
         Next
     End Sub
 
+    Friend Function 获取当前页插件布局(surface As Form_v6_参数面板) As Ext主题布局()
+        Dim current = surface.ModernTabListControl1.SelectedTabPage?.BoundControl
+        If current Is Nothing Then Return Array.Empty(Of Ext主题布局)()
+        Dim mounts As Control()
+        SyncLock 同步锁
+            mounts = 界面锚点列表.Where(Function(a) a.Surface Is surface AndAlso TypeOf a.Container Is ModernPanel).
+                SelectMany(Function(a) a.Applied.Values).Select(Function(item) item.Mount).ToArray()
+        End SyncLock
+        Return mounts.Where(Function(c) c IsNot Nothing AndAlso Not c.IsDisposed AndAlso current.Contains(c)).
+            Select(Function(c) Ext主题控件.查找(c)).OfType(Of Ext主题布局)().Where(Function(item) item.Visible).ToArray()
+    End Function
+
     ' 先确定锚点共用的外层容器，再调用插件工厂。增删、排序或混排不会替换 ContainerControl。
     Private Function 获取或创建插入槽(anchor As 已注册界面锚点) As Control
         If anchor.Container IsNot Nothing AndAlso Not anchor.Container.IsDisposed Then Return anchor.Container
@@ -1528,10 +1552,12 @@ Friend Module Ext插件扩展宿主
         Dim slot As Control
         Dim source = Ext主题控件.最近背景(parent)
         If TypeOf source Is V5_IGpuPresentationSource OrElse TypeOf source Is ModernPanel Then
-            ' 插槽可能混排原生控件。这里必须保留呈现表面，不能像纯主题分区那样跳过绘制。
+            ' 纯主题插槽只转发底板采样，避免每次伸缩时重建一块与插槽等大的空白 GPU 表面。
+            ' 加入 WinForms 原生控件前再启用实体表面，不影响混排和现有的 ContainerControl。
             slot = New ModernPanel With {
                 .BackColor = Color.Transparent, .BackColor1 = Color.Transparent, .BorderSize = 0,
-                .BorderRadius = 0, .BackgroundSource = source, .Height = 0
+                .BorderRadius = 0, .BackgroundSource = source, .Height = 0,
+                .TransparentRenderMode = ModernPanel.TransparentRenderModeEnum.SkipWhenFullyTransparent
             }
         Else
             slot = 创建原生插入表()
@@ -1574,6 +1600,7 @@ Friend Module Ext插件扩展宿主
         Dim mount = view
         If TypeOf slot Is ModernPanel Then
             If themed Is Nothing Then
+                DirectCast(slot, ModernPanel).TransparentRenderMode = ModernPanel.TransparentRenderModeEnum.Normal
                 ' 原生布局仍由表格测量，实色背景只覆盖该行，不隔断相邻的 GPU 控件。
                 Dim table = 创建原生插入表()
                 table.Controls.Add(view, 0, 0)
@@ -1631,7 +1658,13 @@ Friend Module Ext插件扩展宿主
             ' 隐藏的父选项卡会使 WinForms.Visible 全部为 False。受管项保留插件自己的显隐意愿。
             If If(themed Is Nothing, Not slot.Visible OrElse child.Visible, themed.Visible) Then height += child.Height
         Next
-        If slot.DeviceLayout.Height <> height Then slot.DeviceLayout.Height = height
+        If slot.DeviceLayout.Height = height Then Return
+        ' 插槽高度改变时，同级的停靠项会移动，填充项也会改变尺寸。将这一次布局引起的失效一起提交，
+        ' 避免 DX12 在底部输入框扩大后先呈现尚未绘制的区域。未显示的页面留给首次切页处理。
+        Using update = If(slot.IsHandleCreated AndAlso slot.Visible,
+                          D3D_PaintBridge.BeginRenderUpdate(slot), Nothing)
+            slot.DeviceLayout.Height = height
+        End Using
     End Sub
 
     Private Sub 注销界面扩展(registration As 已注册界面扩展)
@@ -1699,6 +1732,8 @@ Friend Module Ext插件扩展宿主
             Debug.WriteLine(
                 $"[FFmpegFreeUI Plugin/Warning] {applied.Registration.PluginId}: " &
                 $"清理界面扩展 {applied.Registration.Extension.Id} 失败：{ex}")
+        Finally
+            applied.Context.面板上下文.Dispose()
         End Try
     End Sub
 
@@ -2120,13 +2155,20 @@ Friend Module Ext插件扩展宿主
     End Class
 
     Private NotInheritable Class 插件界面上下文
-        Implements IExtPluginUiContext
+        Implements IExtPluginUiContext, IExtParameterPanelProvider
 
         Private ReadOnly _anchor As 已注册界面锚点
+        Friend ReadOnly 面板上下文 As Ext参数面板上下文
+        Public ReadOnly Property ParameterPanel As IExtParameterPanel Implements IExtParameterPanelProvider.ParameterPanel
+            Get
+                Return 面板上下文
+            End Get
+        End Property
 
         Public Sub New(pluginId As String, extensionId As String, anchor As 已注册界面锚点)
             Me.PluginId = pluginId
             Me.ExtensionId = extensionId
+            面板上下文 = New Ext参数面板上下文(anchor.Surface)
             Me.AnchorId = anchor.AnchorId
             Me.SurfaceId = 获取参数面板状态(anchor.Surface).SurfaceId
             _anchor = anchor

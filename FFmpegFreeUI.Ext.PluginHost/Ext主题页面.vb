@@ -20,8 +20,35 @@ Friend NotInheritable Class Ext主题页面
                                     End Sub
     End Sub
 
+    Private 填充布局 As Boolean
+
+    Public Sub SetLayout(layout As IExtLayout) Implements IExtPage.SetLayout
+        If 底板.Controls.Count <> 0 OrElse 填充布局 Then Throw New InvalidOperationException("SetLayout 需要空白页面。")
+        Dim item = 取新控件(Of Ext主题布局)(layout)
+        底板.SuspendLayout()
+        Try
+            底板.Padding = Padding.Empty
+            item.填满页面 = True
+            item.Control.Dock = DockStyle.Top
+            AddHandler 底板.SizeChanged, Sub() item.尺寸更新()
+            底板.Controls.Add(item.Control)
+            填充布局 = True
+            item.尺寸更新()
+        Finally
+            底板.ResumeLayout(True)
+        End Try
+    End Sub
+
+    Public Sub AddLayout(layout As IExtLayout) Implements IExtPage.AddLayout
+        添加内容(取新控件(Of Ext主题布局)(layout))
+    End Sub
+
     Public Sub AddSection(section As IExtSection) Implements IExtPage.AddSection
-        Dim item = 取新控件(Of Ext主题分区)(section)
+        添加内容(取新控件(Of Ext主题分区)(section))
+    End Sub
+
+    Private Sub 添加内容(item As Ext主题控件)
+        If 填充布局 Then Throw New InvalidOperationException("SetLayout 页面不可再追加独立内容。")
         底板.SuspendLayout()
         Try
             ' 卡片自身的底色到圆角为止。间距独立且透明，不创建 GPU 呈现表面。
@@ -180,6 +207,19 @@ Friend NotInheritable Class Ext主题分区
         内容.Add(AddressOf group.排列)
         Return group
     End Function
+
+    Public Sub AddLayout(layout As IExtLayout) Implements IExtSection.AddLayout
+        Dim item = 取新控件(Of Ext主题布局)(layout)
+        接管(item)
+        内容.Add(Function(y, width)
+                   If Not item.Visible Then Return y
+                   Dim top = 起点(y)
+                   Dim height = item.测量高度(width)
+                   item.Control.SetBounds(内距, top, width, height)
+                   Return If(height > 0, top + height, y)
+               End Function)
+        排版()
+    End Sub
 
     Public Sub AddLabel(label As IExtLabel) Implements IExtSection.AddLabel
         Dim item = 取新控件(Of Ext主题标签)(label)

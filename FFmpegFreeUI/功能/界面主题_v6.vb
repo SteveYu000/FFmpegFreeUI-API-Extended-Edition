@@ -108,8 +108,28 @@ Public Module 界面主题_v6
         For Each prop In snapshot.颜色.Keys
             If prop.Name <> NameOf(Control.ForeColor) AndAlso Not (同步按下边框 AndAlso prop.Name = NameOf(ModernButton.PressedBorderColor)) Then Continue For
             snapshot.颜色(prop) = original
-            prop.SetValue(control, 解析主题颜色(control, prop.Name, original, _当前浅色))
+            prop.SetValue(control, 解析主题颜色(control, prop.Name, If(读取插件自定义色(control, prop.Name), original), _当前浅色))
         Next
+    End Sub
+
+    ' 快照保留宿主原色，覆盖色也以深色为基准。清除覆盖时使用最新语义色，避免浅色结果被再次转换。
+    Friend Function 读取插件自定义色(control As Control, name As String) As Color?
+        Dim value As Color
+        If 获取或创建快照(control).插件自定义色?.TryGetValue(name, value) Then Return value
+        Return Nothing
+    End Function
+
+    Friend Sub 设置插件自定义色(control As Control, name As String, value As Color?)
+        Dim snapshot = 获取或创建快照(control)
+        Dim prop = snapshot.颜色.Keys.First(Function(p) p.Name = name)
+        If value.HasValue AndAlso Not value.Value.IsEmpty Then
+            If snapshot.插件自定义色 Is Nothing Then snapshot.插件自定义色 = New Dictionary(Of String, Color)
+            snapshot.插件自定义色(name) = value.Value
+        Else
+            snapshot.插件自定义色?.Remove(name)
+            value = Nothing
+        End If
+        prop.SetValue(control, 解析主题颜色(control, name, If(value, snapshot.颜色(prop)), _当前浅色))
     End Sub
 
     ' LakeUI 会先解码 &amp; 再解码 &lt; 等。分隔原始 & 后的文本，避免把用户输入的实体解码两次。
@@ -140,6 +160,7 @@ Public Module 界面主题_v6
         Public Property 固定底色 As Color?
         Public Property 插件透明标签 As Boolean
         Public Property 插件导航映射 As Boolean?
+        Public Property 插件自定义色 As Dictionary(Of String, Color)
         Public ReadOnly 颜色 As New Dictionary(Of PropertyInfo, Color)
         Public Property Html文本 As String
         Public Property 有Html颜色 As Boolean
@@ -424,7 +445,9 @@ Public Module 界面主题_v6
                                   If(浅色, 转换为浅色(pair.Value, pair.Key.Name, target), pair.Value))
                     pair.Key.SetValue(target, fill)
                 Else
-                    pair.Key.SetValue(target, 解析主题颜色(target, pair.Key.Name, pair.Value, 浅色))
+                    Dim original = pair.Value
+                    If snapshot.插件自定义色 IsNot Nothing Then original = snapshot.插件自定义色.GetValueOrDefault(pair.Key.Name, original)
+                    pair.Key.SetValue(target, 解析主题颜色(target, pair.Key.Name, original, 浅色))
                 End If
             Catch
             End Try

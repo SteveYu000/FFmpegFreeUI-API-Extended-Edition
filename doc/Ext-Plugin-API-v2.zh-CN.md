@@ -4,10 +4,11 @@ FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.7` 各有一份独立指南。先用�
 
 | 你现在要做什么 | 阅读入口 |
 |---|---|
-| 按界面效果查图文代码（全套 16 种主题控件 + 背景映射） | [按界面效果查图与代码](Ext-Plugin-API-v2.7.zh-CN.md#ui-cookbook) · [主题控件完全图鉴](Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [背景映射完全指南](Ext-Plugin-API-v2.7.zh-CN.md#backdrop) |
+| 按界面效果查图文代码（全套主题控件、自由组合布局、文字配色、进度环与背景映射） | [按界面效果查图与代码](Ext-Plugin-API-v2.7.zh-CN.md#ui-cookbook) · [主题控件完全图鉴](Ext-Plugin-API-v2.7.zh-CN.md#themed-controls) · [背景映射完全指南](Ext-Plugin-API-v2.7.zh-CN.md#backdrop) |
+| 搭工作台自由布局、自定义前缀/正文配色、加进度环或表格行内说明 | [自由组合布局](Ext-Plugin-API-v2.7.zh-CN.md#box-layout) · [自定义文字颜色与字号](Ext-Plugin-API-v2.7.zh-CN.md#text-appearance) · [进度环](Ext-Plugin-API-v2.7.zh-CN.md#progress-ring) · [表格增强与右键命中](Ext-Plugin-API-v2.7.zh-CN.md#row-details) |
 | 5 分钟跑通第一个主题界面插件 | [C# 最小设置页](Ext-Plugin-API-v2.7.zh-CN.md#first) · [VB.NET 背景开关页](Ext-Plugin-API-v2.7.zh-CN.md#vb) · [文件名预览工程](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md) |
 | 保留现有 WinForms 或第三方界面，只接入宿主背景 | [给已有界面换底板](Ext-Plugin-API-v2.7.zh-CN.md#custom-background) · [混排第三方控件与防黑块](Ext-Plugin-API-v2.7.zh-CN.md#third-party) |
-| 让预设管理也能展示插件参数 | [用途备注的写入、恢复和总览](Ext-Plugin-API-v2.7.zh-CN.md#preset) |
+| 让预设管理展示插件参数，或在参数面板读未保存快照、打开临时子页 | [用途备注的写入、恢复和总览](Ext-Plugin-API-v2.7.zh-CN.md#preset) · [未保存快照与临时子页](Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage) |
 | 对照宿主样式做 UI | [插件 UI 设计规范](Plugin-UI-Guidelines.zh-CN.md) · [发布前验收清单](Plugin-UI-Guidelines.zh-CN.md#review) |
 
 ---
@@ -19,7 +20,7 @@ FFmpegFreeUI Ext Plugin API `v2.2` 至 `v2.7` 各有一份独立指南。先用�
 
 | API 版本 | 指南入口 | 对应宿主版本范围 | SDK 包 / 引用方式 | 本版本核心能力与变更 |
 |---|---|---|---|---|
-| **v2.7**（开发版） | [Ext Plugin API v2.7 开发指南](Ext-Plugin-API-v2.7.zh-CN.md) | `v6.6.20-ext.1+v2.7` | 项目 / DLL / 本地包 `2.7.0` | [主题控件](Ext-Plugin-API-v2.7.zh-CN.md#themed-controls)、[背景映射](Ext-Plugin-API-v2.7.zh-CN.md#backdrop)、恢复预设时的静默更新和原生菜单目标 `LocateInput`。 |
+| **v2.7**（开发版） | [Ext Plugin API v2.7 开发指南](Ext-Plugin-API-v2.7.zh-CN.md) | `v6.6.20-ext.1+v2.7` | 项目 / DLL / 本地包 `2.7.0` | [主题控件](Ext-Plugin-API-v2.7.zh-CN.md#themed-controls)、[自由组合布局](Ext-Plugin-API-v2.7.zh-CN.md#box-layout)、[自定义文字配色](Ext-Plugin-API-v2.7.zh-CN.md#text-appearance)、[进度环](Ext-Plugin-API-v2.7.zh-CN.md#progress-ring)、[表格增强与命中](Ext-Plugin-API-v2.7.zh-CN.md#row-details)、[未保存参数快照与临时子页](Ext-Plugin-API-v2.7.zh-CN.md#parameter-subpage)、[背景映射](Ext-Plugin-API-v2.7.zh-CN.md#backdrop)、[静默更新](Ext-Plugin-API-v2.7.zh-CN.md#silent-restore)与 `LocateInput`。 |
 | **v2.6** | [Ext Plugin API v2.6 开发指南](Ext-Plugin-API-v2.6.zh-CN.md) | `v6.6.3-ext.1+v2.6` ～ `v6.6.16-ext.1+v2.6` | NuGet `2.6.0` / 项目 / DLL | 新增编码队列右键菜单（`host.ContextMenus`）、插件详情元数据（`plugin-metadata.json`）；手动放入的新插件默认禁用，首次启用显示安全提示。 |
 | **v2.5** | [Ext Plugin API v2.5 开发指南](Ext-Plugin-API-v2.5.zh-CN.md) | `v6.1.40-ext.1+v2.5` ～ `v6.6.3-ext.1+v2.5` | NuGet `2.5.0` / 项目 / DLL | 新增统一预设总览行提供器（`host.PresetOverview`）；涵盖 6.5+ 宿主迁移至 .NET 11、LakeUI 5.x GPU 合成规则、6.5.1 导航区域调整与双入口降级逻辑。 |
 | **v2.4** | [Ext Plugin API v2.4 开发指南](Ext-Plugin-API-v2.4.zh-CN.md) | `v6.1.39-ext.3+v2.4` | NuGet `2.4.0` / 项目 / DLL | 新增主导航/参数导航页面入口（`host.PageEntries`）、编码队列顶栏控件（`host.EncodingQueueToolbar`）与插件管理内设置页（`host.PluginSettings`）。 |

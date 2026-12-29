@@ -17,6 +17,9 @@ public partial interface IExtPluginControlFactory
     /// <summary>创建进度条，数值从 0 到 maximum。</summary>
     IExtProgressBar CreateProgressBar(int maximum = 100)
         => throw new NotSupportedException();
+
+    /// <summary>创建无确定进度的忙碌指示器。默认静止。请在工作开始和结束时设置 IsRunning。</summary>
+    IExtProgressRing CreateProgressRing(int diameter = 24) => throw new NotSupportedException();
 }
 
 /// <summary>文本视图的用途。</summary>
@@ -33,7 +36,7 @@ public enum ExtTextViewerStyle
 }
 
 /// <summary>只读文本视图设置。</summary>
-public sealed class ExtTextViewerOptions
+public sealed class ExtTextViewerOptions : ExtTextAppearanceOptions
 {
     /// <summary>默认显示纯文本。</summary>
     public ExtTextViewerStyle Style { get; set; }
@@ -60,7 +63,7 @@ public enum ExtOverviewCategory
 public sealed record ExtOverviewLine(string Text, ExtOverviewCategory Category = ExtOverviewCategory.General);
 
 /// <summary>可选取和复制的只读视图。通过属性更新数据，用户不能直接编辑。</summary>
-public interface IExtTextViewer : IExtEditor
+public interface IExtTextViewer : IExtEditor, IExtTextAppearance
 {
     /// <summary>创建时指定的用途。</summary>
     ExtTextViewerStyle Style { get; }
@@ -107,4 +110,13 @@ public interface IExtProgressBar : IExtEditor
     int Maximum { get; }
     /// <summary>当前进度。</summary>
     int Value { get; set; }
+}
+
+/// <summary>不确定时长的进度环。隐藏或禁用时暂停动画，重新显示后按请求状态恢复。</summary>
+public interface IExtProgressRing : IExtEditor
+{
+    /// <summary>是否需要播放动画。与 Visible 分开控制。</summary>
+    bool IsRunning { get; set; }
+    /// <summary>创建时设置的逻辑直径。</summary>
+    int Diameter { get; }
 }

@@ -747,6 +747,9 @@ Public Class 插件管理
                         "ExtPluginEncodingQueueMenuContext", "ExtPluginEncodingQueueMenuTask", "ExtFFmpegFreeUIEncodingQueueMenuTargets"
                     }
                     Dim v27Types = New HashSet(Of String)(StringComparer.Ordinal) From {
+                        "IExtParameterPanel", "IExtParameterPanelProvider", "ExtParameterPanelExtensions", "IExtParameterSubPage",
+                        "IExtLayout", "IExtBoxLayout", "IExtGridLayout", "ExtLayoutOptions", "ExtLayoutItemOptions", "ExtLayoutAlignment",
+                        "ExtTextAppearanceOptions", "IExtTextAppearance", "IExtInputAppearance", "IExtProgressRing", "ExtTableDetail",
                         "IExtPluginControlFactory", "IExtPluginBackdropService", "IExtBackdropPanel", "ExtBackdropMode",
                         "IExtControl", "IExtValueNotificationScope", "IExtEditor", "ExtButtonStyle", "ExtControlTone",
                         "ExtFieldWidth", "ExtButtonOptions", "IExtButton", "ExtLabelOptions", "IExtLabel", "ExtTextBoxOptions",

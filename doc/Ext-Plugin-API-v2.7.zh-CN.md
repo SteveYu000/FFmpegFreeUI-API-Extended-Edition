@@ -9,9 +9,9 @@
 **v2.7 最大的变化是什么？**
 以前想让插件界面长得像 FFmpegFreeUI 原生页面、支持深浅主题切换和毛玻璃/图片背景映射，插件必须手动引用 LakeUI 5 并自己维护 `ModernPanel1` 与 `BackgroundSource` GPU 采样链，踩坑成本很高。
 从 **v2.7** 开始，只需引用轻量的 `FFmpegFreeUI.Ext.PluginSdk`（**零 LakeUI 依赖**），即可通过两项独立可选服务搞定界面：
-1. **`host.ControlFactory`（主题控件工厂）**：直接创建与 3FUI 原生一致的页面、圆角卡片分区、自动换行字段组、带前缀文本框/下拉框、分组禁用选择框、复选框、按钮、标签、开关、滑块、进度条、单列列表、多列表格、语法高亮文本视图、二级侧栏导航与多级弹出菜单——**字体、深浅主题、DPI/应用缩放、控件动画和背景映射全部由宿主接管**。
+1. **`host.ControlFactory`（主题控件与组合布局工厂）**：直接创建与 3FUI 原生一致的页面、圆角卡片分区、横排/竖排/二维网格组合布局、自动换行字段组、文本框、下拉框、分组禁用选择框、复选框、按钮、标签、开关、滑块、进度条、不确定进度环、单列列表、多列表格（支持行内说明、原位更新与点击命中）、语法高亮文本视图、二级侧栏导航与多级弹出菜单——**字体、深浅主题（含自定义文字/前缀色的浅色自动转换）、DPI/应用缩放、控件动画和背景映射全部由宿主接管**。
 2. **`host.Backdrop`（独立背景映射服务）**：如果你已有现成的 WinForms 或自定义布局，不想重写控件，也可以只向宿主申请一块可映射背景的底板，在保留原界面的同时接入宿主个性化背景，并支持单页独立切换纯色。
-3. **其余 v2.7 增强**：恢复预设或批量重置时可用的 `SuppressValueNotifications()` 静默范围；编码队列右键菜单新增第 5 个原生目标 `ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput`（定位输入）。
+3. **其余 v2.7 增强**：参数面板即时未保存预设快照与可往返临时子页（`context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()`）；恢复预设或批量重置时可用的 `SuppressValueNotifications()` 静默范围；编码队列右键菜单新增第 5 个原生目标 `ExtFFmpegFreeUIEncodingQueueMenuTargets.LocateInput`（定位输入）。
 
 ---
 
@@ -28,14 +28,16 @@
 | 搞懂整页如何组装（页面 → 分区 → 字段 → 控件） | `CreatePage` → `CreateSection` → `AddFieldGroup` | [整页结构解剖图](#layout) |
 | 透明分区、淡卡片、标准圆角卡片、高对比底板、自定义半透明底色 | `CreateSection` + `Surface` / `SurfaceColor` | [分区与四种圆角底板](#surfaces) |
 | 一排字段按宽度自动排布、窄窗自动整组换行、输入框左右挂按钮 | `AddFieldGroup` + `ExtFieldWidth` + `AddTrailingAction` | [字段宽度、换行与同行按钮](#width) |
-| 单行输入框、带**紫色常驻前缀**的参数框、多行编辑框、只读框 | `CreateTextBox`（`PrefixText` / `Placeholder` / `Multiline`） | [文本框 4 种用法](#textbox) |
-| 普通下拉框、**橙色常驻前缀** vs **灰色空值提示**、可自由输入下拉 | `CreateComboBox`（`PrefixText` / `Placeholder` / `Editable`） | [下拉框与框内前缀](#control-prefix) |
+| 标题居中、按比例分列、表格自动填满剩余高度（横排 / 竖排 / 网格） | `CreateHorizontalLayout` / `CreateVerticalLayout` / `CreateGridLayout` + `page.SetLayout` | [自由组合布局](#box-layout) |
+| 单行输入框、带**常驻前缀**的参数框、多行编辑框、只读框 | `CreateTextBox`（`PrefixText` / `Placeholder` / `Multiline`） | [文本框 4 种用法](#textbox) |
+| 普通下拉框、**常驻前缀** vs **灰色空值提示**、可自由输入下拉 | `CreateComboBox`（`PrefixText` / `Placeholder` / `Editable`） | [下拉框与框内前缀](#control-prefix) |
 | 带**蓝色分组标题**、**灰色禁用项**、逐项悬浮提示和稳定业务值的下拉框 | `CreateChoiceBox` + `ExtChoice` | [带业务值与分组的下拉框](#choice-box) |
 | 普通复选框、**大号总开关**复选框（带双行说明），并联动禁用整组字段 | `CreateCheckBox`（`Master`）+ `group.Enabled` | [复选框与主控联动](#checkbox) |
+| 滑动开关、带数值气泡的滑块、确定进度条与**未知耗时进度环** | `CreateSwitch` / `CreateSlider` / `CreateProgressBar` / `CreateProgressRing` | [开关、滑块与进度](#monitor) · [进度环](#progress-ring) |
 | 6 种语义色按钮（默认/主操作/成功/警告/危险/次要）与 3 种位置样式 | `CreateButton`（`ExtButtonStyle` × `ExtControlTone`） | [按钮样式与六种语义色](#tones) |
-| 纯文本自动换行说明、语义着色状态行、带圈 `i` 信息图标 | `CreateLabel`（`Tone` / `ToolTip`） | [标签与信息图标](#label) |
-| 滑动开关、带数值气泡的滑块、进度条同排联动 | `CreateSwitch` / `CreateSlider` / `CreateProgressBar` | [开关、滑块与进度条](#monitor) |
-| 单列预设/尺寸选择列表、多列表格（圆角 `Default` / 透明 `Flat` / 多选） | `CreateListBox` / `CreateTable` | [单列列表](#listbox) · [多列表格](#tables) |
+| 纯文本自动换行说明、左右居中对齐、语义着色状态行、带圈 `i` 信息图标 | `CreateLabel`（`TextAlign` / `Tone` / `ToolTip`） | [标签、对齐与信息图标](#label) |
+| 自定义正文颜色、框内前缀色、复选框说明色、字号并一键恢复默认 | `ForeColor` / `PrefixForeColor` / `DescriptionForeColor` / `FontSizeInPoints` | [自定义文字颜色与字号](#text-appearance) |
+| 单列选择列表、多列表格（圆角/透明、**单元格语义色、行内说明、原位更新、右键命中**） | `CreateListBox` / `CreateTable`（`CellTones` / `Details` / `UpdateRow` / `HitTest`） | [单列列表](#listbox) · [多列表格](#tables) · [行内说明与命中](#row-details) |
 | 只读纯文本、带行号分类着色的总览、FFmpeg 高亮命令行、自动滚底日志 | `CreateTextViewer`（4 种 `ExtTextViewerStyle`） | [四种只读文本视图](#text-viewer) |
 | 在一个插件入口内提供左侧二级导航和多个子页 | `CreateTabList` + `AddPage` | [二级侧栏导航](#secondary-tabs) |
 | 点击按钮弹出带分组标题、分割线、勾选标记与二级子菜单的悬浮菜单 | `CreatePopupMenu` + `ExtPopupMenuItem` | [多级弹出菜单](#menus) |
@@ -43,6 +45,7 @@
 | 让页面透出宿主图片/毛玻璃背景，或只关闭本页映射切换纯色 | `IExtBackdropPanel`（`Mode` / `EffectiveMode` / `Color`） | [主题页背景开关与三态图](#page-background) |
 | 保留现有 WinForms / 自定义布局，只套一层宿主背景底板 | `host.Backdrop.CreatePanel()` / `AddCustomControl` | [给已有界面换底板](#custom-background) |
 | 把主题控件插进宿主原生参数页，随预设保存并在预设管理总览显示 | `host.Ui.Register` + `StateJson` + `host.PresetOverview` | [用途备注实战闭环](#preset) |
+| 在参数面板即时读取未保存的完整预设 JSON，或打开可往返临时子页 | `context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()` | [未保存快照与临时子页](#parameter-subpage) |
 | 在编码队列顶部按钮旁插主题按钮，或在队列右键「定位输入」旁插操作 | `host.EncodingQueueToolbar` / `host.ContextMenus` | [队列顶栏](#encoding-queue-toolbar) · [队列右键菜单](#encoding-queue-context-menu) |
 
 ### 完整目录
@@ -54,11 +57,11 @@
 - **第 3 部分：按需选读的能力模块**
   - [模块 A：页面入口、队列交互、主题控件与背景映射](#module-a-navigation-menus)
     - [A.1 页面入口 (`host.PageEntries`)](#page-entries) · [A.2 编码队列顶栏 (`host.EncodingQueueToolbar`)](#encoding-queue-toolbar) · [A.3 编码队列右键菜单 (`host.ContextMenus`)](#encoding-queue-context-menu) · [A.4 插件管理内设置页 (`host.PluginSettings`)](#plugin-settings-page)
-    - **[A.5 主题控件与自动布局完全图鉴 (`host.ControlFactory`)](#themed-controls)**（核心）
+    - **[A.5 主题控件与自动布局完全图鉴 (`host.ControlFactory`)](#themed-controls)**（核心：含[自由组合布局](#box-layout) · [文字配色与字号](#text-appearance) · [进度环](#progress-ring) · [表格增强与命中](#row-details)）
     - **[A.6 背景映射完全指南 (`host.Backdrop` 与 `IExtBackdropPanel`)](#backdrop)**（核心）
     - [A.7 直接使用 LakeUI 5.608 的 GPU 合成规则](#lakeui5-rendering)
   - [模块 B：参数面板扩展、预设状态与统一预设总览](#module-b-parameters)
-    - [B.1 实战：主题分区写入预设并在总览显示](#preset-overview) · [B.2 参数面板目录与原生控件访问](#parameter-panel-catalog) · [B.3 安全下拉选项 (`RegisterChoice`)](#safe-choice-extension) · [B.4 状态持久化与安全修改 `PresetJson`](#preset-json)
+    - [B.1 实战：主题分区写入预设并在总览显示](#preset-overview) · [B.2 参数面板目录与原生控件访问](#parameter-panel-catalog) · [B.3 安全下拉选项 (`RegisterChoice`)](#safe-choice-extension) · [B.4 未保存参数快照与临时子页](#parameter-subpage) · [B.5 状态持久化与安全修改 `PresetJson`](#preset-json)
   - [模块 C：声明式 FFmpeg 参数与队列托管外部步骤](#module-c-commands)
     - [C.1 声明式 FFmpeg 参数](#declarative-arguments) · [C.2 队列托管外部命令步骤](#declarative-steps)
   - [模块 D：任务处理链、生命周期、进度结果与并发控制](#module-d-pipeline)
@@ -106,8 +109,10 @@
 | **导航与队列** | 只需要插件设置页，不占最左侧导航 | `host.PluginSettings.RegisterPage` | [模块 A · A.4](#plugin-settings-page) |
 | **主题界面 (v2.7)** | 创建整页、圆角卡片分区、自动换行字段组、常规输入与按钮 | `host.ControlFactory`（`CreatePage`/`CreateSection`/`AddFieldGroup` 等） | [模块 A · A.5](#themed-controls) |
 | **主题界面 (v2.7)** | 下拉框带稳定业务值、分组标题、禁用项或逐项提示 | `ui.CreateChoiceBox` + `ExtChoice` | [带值下拉框](#choice-box) |
-| **主题界面 (v2.7)** | 展示单列列表、多列表格，或纯文本/总览/FFmpeg 命令/日志视图 | `ui.CreateListBox`、`CreateTable`、`CreateTextViewer` | [列表](#listbox) · [表格](#tables) · [文本视图](#text-viewer) |
-| **主题界面 (v2.7)** | 开关、数值滑块、进度条、二级侧栏导航、多级弹出菜单 | `CreateSwitch`/`CreateSlider`/`CreateProgressBar`/`CreateTabList`/`CreatePopupMenu` | [数值控件](#monitor) · [导航](#secondary-tabs) · [菜单](#menus) |
+| **主题界面 (v2.7)** | 展示单列列表、多列表格（含行内说明、原位更新与右键定位），或只读文本视图 | `ui.CreateListBox`、`CreateTable`（`Details`/`UpdateRow`/`HitTest`）、`CreateTextViewer` | [列表](#listbox) · [表格与命中](#tables) · [文本视图](#text-viewer) |
+| **主题界面 (v2.7)** | 开关、滑块、进度条、不确定进度环、二级侧栏导航、多级弹出菜单 | `CreateSwitch`/`CreateSlider`/`CreateProgressBar`/`CreateProgressRing`/`CreateTabList`/`CreatePopupMenu` | [数值与进度](#monitor) · [导航](#secondary-tabs) · [菜单](#menus) |
+| **组合布局与外观 (v2.7)** | 按权重横排/竖排/网格布局、填满整页剩余高度、自定义文字/前缀配色与字号 | `CreateHorizontalLayout`/`CreateVerticalLayout`/`CreateGridLayout`、`ForeColor`/`PrefixForeColor`/`FontSizeInPoints` | [自由组合布局](#box-layout) · [文字配色与字号](#text-appearance) |
+| **参数面板 (v2.7)** | 保存前即时捕获完整未保存预设 JSON，或在参数面板打开可往返临时子页 | `context.GetParameterPanel()` → `CapturePresetJson()` / `CreateSubPage()` | [未保存快照与临时子页](#parameter-subpage) |
 | **主题界面 (v2.7)** | 恢复预设或批量重置时避免控件事件回写 | `SuppressValueNotifications()` | [静默恢复值](#silent-restore) |
 | **背景映射 (v2.7)** | 主题页跟随宿主背景或单页切纯色；或给现有 WinForms 页面加可映射底板 | `IExtBackdropPanel` / `host.Backdrop.CreatePanel()` | [模块 A · A.6](#backdrop) |
 | **自绘 LakeUI** | 自行引用 LakeUI 5.608 并接入 `ModernPanel1` GPU 合成链 | `ModernPanel1` + `BackgroundSource` | [模块 A · A.7](#lakeui5-rendering) |
@@ -509,7 +514,7 @@ End Class
 仓库的 `Samples` 目录提供了两个开箱即用的 v2.7 插件工程，均可单独编译部署：
 
 - **[FFmpegFreeUI.Ext.NamePreview（文件名预览）](../Samples/FFmpegFreeUI.Ext.NamePreview/README.md)**：精简实战示例，覆盖左侧主页面、纯 WinForms 接入背景底板的设置页，以及原生视频质量页的「用途备注」+ 预设总览闭环。
-- **[FFmpegFreeUI.Ext.ThemedControls（全套主题控件示例）](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md)**：控件全家福，通过二级侧栏（参数设置 / 文件与列表 / 输出与日志）演示几乎全部 16 种主题控件，同时覆盖队列顶栏按钮、设置页底板与质量备注。
+- **[FFmpegFreeUI.Ext.ThemedControls（全套主题控件示例）](../Samples/FFmpegFreeUI.Ext.ThemedControls/README.md)**：控件全家福，通过二级侧栏演示「参数设置」「文件与列表」「输出与日志」「组合布局」4 个子页，同时覆盖进度环、文字与前缀配色、表格行内说明与右键命中、队列顶栏按钮、设置页底板、质量备注以及临时参数快照子页。
 
 如果还没有现成的 v2.7 测试程序，可在仓库根目录先打包一份框架依赖单文件宿主（注意该脚本会重建 `artifacts\FrameworkDependentSingleFile\win-x64` 目录，请确保里面没有需要保留的配置）：
 
@@ -999,7 +1004,7 @@ CreatePage（整页根容器：负责外边距 20、纵向滚动、整页背景�
 **动手写之前，牢记这 4 条黄金法则**：
 1. **组装传包装对象，交付才取 `.Control`**：`page.AddSection(section)`、`section.AddEditor(textBox)`、`group.AddField(combo)`、`field.AddTrailingAction(button)` 一律传 SDK 接口对象；**只有最后返回给 `RegisterPage` / `RegisterControl` / `host.Ui.Register` 时，才返回 `page.Control` / `tabs.Control` / `section.Control` / `button.Control`**。
 2. **一个控件实例只能挂载一次**：不能把同一个按钮或分区同时加到两个地方，也不能缓存旧控件在下次打开设置页时复用——抽出创建函数按需新建即可。
-3. **全部在 UI 线程创建与修改**：不要在后台线程直接改 `label.Text` 或 `progress.Value`（后台任务更新界面的安全写法见[第 ⑧ 节](#monitor)）。挂载后的控件随父容器自动释放；外部事件订阅记得在 `Cleanup` 或 `page.Control.Disposed` 解绑。
+3. **全部在 UI 线程创建与修改**：不要在后台线程直接改 `label.Text` 或 `progress.Value`（后台任务更新界面的安全写法见[第 ⑨ 节](#monitor)）。挂载后的控件随父容器自动释放；外部事件订阅记得在 `Cleanup` 或 `page.Control.Disposed` 解绑。
 4. **不要破坏宿主渲染链**：不要强转内部 LakeUI 类型，不要手工改写 `Dock`/`Size`/`Location`，更不要在主题控件外包一层透明的原生 WinForms `Panel` / `FlowLayoutPanel` / `TableLayoutPanel`（宿主会在挂载时直接拦截报错）。
 
 ---
@@ -1185,16 +1190,142 @@ group.Visible = false;  // 彻底隐藏并折叠所占空间，不留空白行
 
 ---
 
+<a id="box-layout"></a>
+<a id="grid-layout"></a>
+
+###### ③ 自由组合布局：横排、竖排与二维网格 (`CreateHorizontalLayout` / `CreateVerticalLayout` / `CreateGridLayout`)
+
+**什么时候用 `CreateSection + AddFieldGroup`，什么时候用自由组合布局？**
+- 常规参数表单（从上到下分段、字段按四档宽度换行）：用 `CreateSection` + `AddFieldGroup()` 最省事；
+- **工作台 / 工具页**（例如顶部三栏「左按钮 + 绝对居中标题 + 右按钮」、中间按 `44 : 56` 比例分配宽度的两列参数、下方表格自动**吃满整页剩余高度**、最底端贴着状态栏与进度环）：用自由组合布局！你只声明**嵌套顺序、拉伸权重和最小/最大逻辑像素约束**，宿主负责测量文字、换算一次 DPI/缩放和响应窗口拉伸。
+
+先看完整实拍图（来自 [`ThemedControlsPlugin.cs`](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs) 的「组合布局」页）与它的布局骨架解剖：
+
+![自由组合布局实机效果：顶部三等分网格放置左按钮、绝对居中的 13pt 标题与右按钮，中间按 44:56 权重并排两个可换行输入控件，下方多列表格自动填满剩余高度，底部为状态提示栏](images/plugin-ui/auto-layout.png)
+
+*图 A-6　`page.SetLayout(root)` 搭配竖排、三列网格、权重横排与表格弹性占满剩余高度的实机效果。*
+
+```text
+root = CreateVerticalLayout(Padding = 20, Spacing = 10)  ← 通过 page.SetLayout(root) 填满整页
+ │
+ ├─ header = CreateGridLayout()                          ← 默认 3 列等分，左右按钮字长不同也不会把标题推偏！
+ │   ├─ (0,0) [演示进度环]   HorizontalAlignment = Start
+ │   ├─ (0,1)  样本对比      TextAlign = Center, FontSize = 13pt
+ │   └─ (0,2) [恢复配色]     HorizontalAlignment = End
+ │
+ ├─ options = CreateHorizontalLayout(Wrap = true)        ← 宽时按 44:56 分宽，窄到低于 MinimumWidth 整块换行
+ │   ├─ 评分指标 [VMAF]      stretch = 44, MinimumWidth = 190
+ │   └─ 目标分数 [95]        stretch = 56, MinimumWidth = 170
+ │
+ ├─ more = CreateCheckBox("显示行内说明")                 ← stretch = 0（按内容首选高度）
+ ├─ table = CreateTable(...)                             ← stretch = 1, MinimumHeight = 140（自动吃满剩余高度！）
+ └─ footer = CreateHorizontalLayout()                    ← 紧贴底部：进度环 + stretch = 1 状态标签
+```
+
+**完全对应图 A-6 布局结构的代码**（颜色定制详解见[第 ⑫ 节](#text-appearance)，表格行内说明与进度环交互见[第 ⑮ 节](#row-details)）：
+
+```csharp
+var page = ui.CreatePage();
+var root = ui.CreateVerticalLayout(new() { Padding = new Padding(20), Spacing = 10 });
+
+// 1. 顶部三等分网格：无论左右按钮多长，中间标题始终严格居中
+var header = ui.CreateGridLayout();
+var toggle = ui.CreateButton("演示进度环", new() { ForeColor = Color.CornflowerBlue });
+var title  = ui.CreateLabel("样本对比", new() { FontSizeInPoints = 13, TextAlign = HorizontalAlignment.Center });
+var reset  = ui.CreateButton("恢复配色");
+header.Add(toggle, row: 0, column: 0, options: new() { HorizontalAlignment = ExtLayoutAlignment.Start });
+header.Add(title,  row: 0, column: 1);
+header.Add(reset,  row: 0, column: 2, options: new() { HorizontalAlignment = ExtLayoutAlignment.End });
+root.Add(header);
+
+// 2. 按 44:56 分配宽度的可换行横排（窄窗低于最小宽度时自动整项换行）
+var options = ui.CreateHorizontalLayout(new() { Wrap = true });
+var mode = ui.CreateComboBox(["VMAF", "XPSNR"], new() { PrefixText = "评分指标", PrefixForeColor = Color.DeepSkyBlue });
+mode.SelectedIndex = 0;
+var score = ui.CreateTextBox(new() { PrefixText = "目标分数", PrefixForeColor = Color.Orange, ForeColor = Color.PaleGreen });
+score.Text = "95";
+options.Add(mode,  stretch: 44, options: new() { MinimumWidth = 190 });
+options.Add(score, stretch: 56, options: new() { MinimumWidth = 170 });
+root.Add(options);
+
+// 3. 普通高度行 + stretch = 1 弹性吃满整页剩余高度的表格
+var more = ui.CreateCheckBox("显示行内说明", new()
+{
+    Checked = true, Description = "示例数据，不会执行编码",
+    ForeColor = Color.LightSkyBlue, DescriptionForeColor = Color.Silver
+});
+root.Add(more);
+
+var table = ui.CreateTable([new("文件", Fill: true), new("状态"), new("分数")], new() { MultiSelect = true });
+table.SetRows([
+    new("demo", ["片头.mkv", "已完成", "95.3"])
+    {
+        CellTones = new Dictionary<int, ExtControlTone> { [1] = ExtControlTone.Success },
+        Details = [new("预计 16 秒，输出 12 MB", ExtControlTone.Secondary)]
+    },
+    new("waiting", ["正片.mkv", "等待", "—"])
+]);
+root.Add(table, stretch: 1, options: new() { MinimumHeight = 140 });
+
+// 4. 底部横排状态栏
+var footer = ui.CreateHorizontalLayout();
+var ring = ui.CreateProgressRing();
+ring.Visible = false;
+var status = ui.CreateLabel("右键点击任务行查看文件名", new() { ForeColor = Color.LightSteelBlue });
+footer.Add(ring);
+footer.Add(status, stretch: 1);
+root.Add(footer, options: new() { MinimumHeight = 28 });
+
+page.SetLayout(root); // 填满整页客户区；窗口过矮时保住 MinimumHeight 并自动滚动
+return page.Control;
+```
+
+**常用微模式：两端推开 (`AddStretch`) 与跨列网格 (`SetColumnStretch` / `columnSpan`)**：
+
+```csharp
+// A. 把“返回”推到最左、“开始”推到最右，中间留弹性空白（不会多创建一个控件）
+var bar = ui.CreateHorizontalLayout();
+bar.Add(ui.CreateButton("返回"));
+bar.AddStretch();                                   // 弹性空位，默认 stretch = 1
+bar.Add(ui.CreateButton("开始", new() { Tone = ExtControlTone.Success }));
+
+// B. 1:2 不等宽两列网格 + 第二行跨两列提示（隐藏整行所有项时该行自动收起，不留空隙）
+var grid = ui.CreateGridLayout();
+grid.SetColumnStretch(0, 1);
+grid.SetColumnStretch(1, 2);
+grid.Add(ui.CreateLabel("评分模型"), 0, 0);
+grid.Add(ui.CreateComboBox(["Auto", "vmaf_v0.6.1neg"], new() { Editable = true }), 0, 1);
+grid.Add(ui.CreateLabel("该设置只影响样本对比任务"), row: 1, column: 0, columnSpan: 2);
+section.AddLayout(grid); // 也可以直接嵌进常规分区卡片里！
+```
+
+**4 种挂载方式怎么选**：
+
+| 想要的效果 | 挂载写法 | 高度与留白规则 |
+|---|---|---|
+| 整页工作台，让表格/日志自动占满窗口剩余高度 | `page.SetLayout(root)` | **必须用于空白页**，且不能与 `AddSection`/`AddLayout` 混用；页面清空自带 20px 外边距，改由 `root.Padding` 自行留白；窗口极矮放不下固定项和 `MinimumHeight` 时自动开启纵向滚动 |
+| 在可滚动的常规页面里插一段自定义排布 | `page.AddLayout(layout)` | 与 `AddSection` 按顺序混排，沿用页面 20px 外边距，高度按内容计算 |
+| 在圆角卡片分区里放一组精细对齐的控件 | `section.AddLayout(layout)` | 沿用分区内边距，按调用顺序排版，高度按内容计算 |
+| 直接插入原生参数页插槽 (`host.Ui.Register`) | 工厂直接返回 `layout.Control` | 可通过 `Padding` 控制顶部留白（如 `new Padding(0, 10, 0, 0)`） |
+
+**配置项、约束与边界速查**：
+- **放什么进布局**：可放 `IExtEditor`、`IExtButton`、`IExtLabel` 或嵌套子 `IExtLayout`（组合布局本身也是 `IExtControl` + `IExtValueNotificationScope`，支持整块隐藏/禁用/静默）；**不能**把 `IExtSection`、`IExtPage`、`IExtTabList` 放进布局（反过来可把布局放进页面或分区），原生控件请走 `section.AddCustomControl`。
+- **`ExtLayoutOptions`**：`Spacing`（默认 `10` 逻辑像素，运行时可改）、`Padding`（默认无留白，运行时可改）、`Wrap`（**仅横向布局支持**，给竖排设 `Wrap = true` 会抛 `ArgumentException`）。需要额外固定间距可调用 `AddSpacing(size)`。
+- **`ExtLayoutItemOptions`（加入时做快照复制，改原对象不影响已加入项）**：`Width` / `Height`（固定正逻辑像素）、`MinimumWidth` / `MinimumHeight`（默认 `0`）、`MaximumWidth` / `MaximumHeight`、`HorizontalAlignment` / `VerticalAlignment`（`Fill` 默认 / `Start` / `Center` / `End`；注意对齐文字内容本身请用标签的 `TextAlign`）。
+- **网格规则**：`row`、`column` 从 `0` 起，`rowSpan`/`columnSpan >= 1`，单元格不可重叠（否则抛 `ArgumentException`）；未调用 `SetColumnStretch` 时默认所有可见列等宽；一旦对任意列设置了权重，其余未设权重的列改为按内容宽度计算，剩余空间按权重分配；行高默认按内容计算，用 `SetRowStretch` 分配剩余高度。所有尺寸均为 100% 逻辑像素，切勿再手动乘 DPI。
+
+---
+
 <a id="tabs"></a>
 <a id="secondary-tabs"></a>
 
-###### ③ 二级侧栏导航：一个入口容纳多个子页 (`CreateTabList`)
+###### ④ 二级侧栏导航：一个入口容纳多个子页 (`CreateTabList`)
 
-如果你的插件功能较多（例如分为「参数设置」「文件与列表」「输出与日志」），不要在宿主主导航上塞一堆入口，直接用 `ui.CreateTabList()` 在自己页面里建一个和 3FUI 参数面板完全同款的二级侧栏：
+如果你的插件功能较多（例如分为「参数设置」「文件与列表」「输出与日志」「组合布局」），不要在宿主主导航上塞一堆入口，直接用 `ui.CreateTabList()` 在自己页面里建一个和 3FUI 参数面板完全同款的二级侧栏：
 
 ![主题控件示例的实机效果：左侧是二级侧栏（参数设置 / 文件与列表 / 输出与日志），右侧是当前子页内容区](images/plugin-ui/secondary-nav.png)
 
-*图 A-6　`CreateTabList()` 的实机效果（同时展示了右侧子页中的圆角表格、`Subtle` 分区卡片、`ListBox`、`ChoiceBox`、`Compact` 按钮与带 `(i)` 图标的 `Label`）。*
+*图 A-7　`CreateTabList()` 的实机效果（同时展示了右侧子页中的圆角表格、`Subtle` 分区卡片、`ListBox`、`ChoiceBox`、`Compact` 按钮与带 `(i)` 图标的 `Label`）。*
 
 ```csharp
 // 在 RegisterPage 或 PluginSettings 的 createPage 回调里直接返回 tabs.Control
@@ -1241,7 +1372,7 @@ private static Control CreateWorkbench(IExtPluginControlFactory ui)
 
 <a id="textbox"></a>
 
-###### ④ 文本框：单行、紫色前缀、多行与只读 (`CreateTextBox`)
+###### ⑤ 文本框：单行、前缀、多行与只读 (`CreateTextBox`)
 
 `CreateTextBox` 覆盖 4 种常见输入形态（单行前缀外观见[图 2-1](#first) 和 [图 A-2](#layout) 的「`片名` 夏日片段」，无前缀输入框见[图 A-4](#width) 的「`沿用片名`」）：
 
@@ -1289,7 +1420,7 @@ SyncSummary();
 page.AddSection(section);
 ```
 
-- **前缀特性**：单行模式下的 `PrefixText` 在当前深色主题下显示为紫色，**不会拼进 `Text` 属性里**，动态修改 `threads.PrefixText = ""` 清除前缀也**不会触发 `TextChanged`**；多行模式下不参与单行前缀布局，请用框外 `Caption`。
+- **前缀特性**：单行模式下的 `PrefixText` 默认在深色主题下显示为紫色（可用 `PrefixForeColor` 覆盖深色设计值，详见[第 ⑫ 节](#text-appearance)），**不会拼进 `Text` 属性里**，动态修改 `threads.PrefixText = ""` 或改色都**不会触发 `TextChanged`**；多行模式下不参与单行前缀布局，请用框外 `Caption`。
 - **只读文本框 vs `CreateTextViewer`**：只需要简单的可复制结果预览，用 `ReadOnly = true` 的文本框即可；如果需要**行号、参数总览流分类着色、FFmpeg 命令语法高亮或日志自动滚底**，直接用 [CreateTextViewer](#text-viewer)。
 
 ---
@@ -1297,7 +1428,7 @@ page.AddSection(section);
 <a id="control-prefix"></a>
 <a id="combo"></a>
 
-###### ⑤ 下拉框：常驻橙色前缀、空值水印与可编辑输入 (`CreateComboBox`)
+###### ⑥ 下拉框：常驻前缀、空值水印与可编辑输入 (`CreateComboBox`)
 
 很多开发者分不清 `Caption`、`PrefixText` 和 `Placeholder` 的视觉效果，直接看下面两张实拍对比一目了然：
 
@@ -1305,9 +1436,9 @@ page.AddSection(section);
 |---|---|
 | ![选择前：左框内橙色“编码标准”常驻，右框内灰色“元数据选项”作水印提示](images/plugin-ui/combo-empty.png) | ![选择后：左框保留橙色“编码标准”并紧跟“AV1”，右框水印消失只显示“保留”](images/plugin-ui/combo-picked.png) |
 
-*图 A-7　`PrefixText`（常驻前缀）与 `Placeholder`（空值提示）在选中前后的实际区别。*
+*图 A-8　`PrefixText`（常驻前缀）与 `Placeholder`（空值提示）在选中前后的实际区别。*
 
-**完全对应图 A-7 的代码**：
+**完全对应图 A-8 的代码**：
 
 ```csharp
 var boxes = ui.CreateSection("两种下拉框");
@@ -1357,15 +1488,15 @@ fps.SetItems(["23.976", "24", "25", "30", "50", "60"]);
 <a id="edit"></a>
 <a id="choice-box"></a>
 
-###### ⑥ 带业务值、分组标题与禁用项的下拉框 (`CreateChoiceBox`)
+###### ⑦ 带业务值、分组标题与禁用项的下拉框 (`CreateChoiceBox`)
 
 当下拉框需要**把「给用户看的中文文案」和「写入预设/命令的稳定值」分开**，或者需要**蓝色分组标题、灰色不可选项、逐项悬浮提示**时，用 `CreateChoiceBox` 替代 `CreateComboBox`：
 
 ![四宫格实拍：CreateChoiceBox 在 DX11 普通深浅色与 DX12 图片深浅色中的展开效果，蓝色为不可选的“视频编码”分组标题，灰色为不可选的“硬件编码”禁用项](images/plugin-ui/choices.png)
 
-*图 A-8　`CreateChoiceBox` 在四种背景与主题组合下的实机展开效果。*
+*图 A-9　`CreateChoiceBox` 在四种背景与主题组合下的实机展开效果。*
 
-**完全对应图 A-8 的代码**：
+**完全对应图 A-9 的代码**：
 
 ```csharp
 var section = ui.CreateSection("编码设备选择");
@@ -1414,7 +1545,7 @@ page.AddSection(section);
 <a id="checkbox"></a>
 <a id="link-fields"></a>
 
-###### ⑦ 复选框与主控开关联动 (`CreateCheckBox`)
+###### ⑧ 复选框与主控开关联动 (`CreateCheckBox`)
 
 `CreateCheckBox` 支持两种外观：`ExtCheckBoxStyle.Default`（普通 22px 勾选框）和 `ExtCheckBoxStyle.Master`（略大的 24px 组总开关），并可选配第二行 `Description` 说明文字。
 
@@ -1422,9 +1553,9 @@ page.AddSection(section);
 |---|---|
 | ![Master 复选框勾选，下方命名标记与封装格式处于启用状态，预览为旅行日记-archive.mkv](images/plugin-ui/field-edited.png) | ![Master 复选框取消勾选，下方字段组整体变暗禁用，预览回退为旅行日记.mp4](images/plugin-ui/field-disabled.png) |
 
-*图 A-9　`ExtCheckBoxStyle.Master` 总开关与下方 `AddFieldGroup()` 联动启用/禁用的实机对比。*
+*图 A-10　`ExtCheckBoxStyle.Master` 总开关与下方 `AddFieldGroup()` 联动启用/禁用的实机对比。*
 
-**完全对应图 A-9 的代码**：
+**完全对应图 A-10 的代码**：
 
 ```csharp
 var names = ui.CreateSection("输出文件名", new()
@@ -1494,13 +1625,13 @@ RefreshName();
 <a id="monitor"></a>
 <a id="value-controls"></a>
 
-###### ⑧ 滑动开关、数值滑块与进度条 (`CreateSwitch` / `CreateSlider` / `CreateProgressBar`)
+###### ⑨ 滑动开关、数值滑块、进度条与不确定进度环 (`CreateSwitch` / `CreateSlider` / `CreateProgressBar` / `CreateProgressRing`)
 
 ![卡片分区“界面状态 (i)”内，记录日志开关、值为 65 的蓝色滑块和绿色进度条同行排列，下方显示“进度 65%  正在处理片头.mp4”](images/plugin-ui/monitor.png)
 
-*图 A-10　`CreateSwitch`、`CreateSlider` 与 `CreateProgressBar` 同行组合的实机效果。*
+*图 A-11　`CreateSwitch`、`CreateSlider` 与 `CreateProgressBar` 同行组合的实机效果。*
 
-**完全对应图 A-10 的代码**：
+**完全对应图 A-11 的代码**：
 
 ```csharp
 var section = ui.CreateSection("界面状态", new()
@@ -1552,14 +1683,58 @@ UpdateProgress();
   }
   ```
 
+<a id="progress-ring"></a>
+
+**耗时未知时改用不确定进度环 (`CreateProgressRing`)**
+
+扫描目录、探测硬件编码器、连接远端接口等**无法预先知道百分比**的工作，不要硬凑假进度条，直接用 `ui.CreateProgressRing(diameter)`（默认逻辑直径 `24`，实机旋转效果见[图 A-16](#row-details) 左下角蓝色圆环）：
+
+```csharp
+var row   = ui.CreateHorizontalLayout();
+var busy  = ui.CreateProgressRing(diameter: 24); // 默认 IsRunning = false（静止）
+var state = ui.CreateLabel("等待扫描");
+busy.Visible = false;                            // 平时隐藏并折叠占位
+row.Add(busy);
+row.Add(state, stretch: 1);
+section.AddLayout(row);
+
+async Task RunScanAsync(Func<Task> scanAsync)
+{
+    busy.Visible = true;
+    busy.IsRunning = true;
+    state.Text = "正在扫描硬件编码器……";
+    try
+    {
+        await scanAsync();
+        if (!state.Control.IsDisposed) state.Text = "扫描完成";
+    }
+    catch
+    {
+        if (!state.Control.IsDisposed) state.Text = "扫描失败";
+        throw;
+    }
+    finally
+    {
+        if (!busy.Control.IsDisposed)
+        {
+            busy.IsRunning = false;
+            busy.Visible = false;
+        }
+    }
+}
+```
+
+- **`IsRunning` 与 `Visible` 相互独立**：`IsRunning` 表达是否需要播放旋转动画，`Visible` 表达是否留在布局中占位。
+- **自动节能暂停**：当进度环自身隐藏/禁用、所在祖先布局或面板禁用、或主窗口最小化时，宿主会自动停止底层动画；恢复显示和启用后，按 `IsRunning` 自动续播，无需插件手动管理定时器。
+
 ---
 
-##### A.5.3 按钮、说明标签与多级弹出菜单
+##### A.5.3 按钮、说明标签、文字配色与多级弹出菜单
 
 <a id="tones"></a>
 <a id="button-styles"></a>
 
-###### ⑨ 按钮：3 种位置样式 × 6 种语义色 (`CreateButton`)
+###### ⑩ 按钮：3 种位置样式 × 6 种语义色 (`CreateButton`)
 
 在 v2.7 中，**`Style` 决定按钮放在哪儿（尺寸与底板形态），`Tone` 表达按钮的业务含义（由宿主自动适配深浅主题配色）**。
 
@@ -1567,9 +1742,9 @@ UpdateProgress();
 |---|---|
 | ![深色主题下六种语义按钮：取消、应用设置、开始、暂停、停止、查看说明](images/plugin-ui/tones-dark.png) | ![浅色图片背景下同样的六种语义按钮](images/plugin-ui/tones-light.png) |
 
-*图 A-11　全部 6 种 `ExtControlTone` 在深色（左）与浅色图片背景（右）中的实机对比。*
+*图 A-12　全部 6 种 `ExtControlTone` 在深色（左）与浅色图片背景（右）中的实机对比。*
 
-**完全对应图 A-11 的代码**：
+**完全对应图 A-12 的代码**：
 
 ```csharp
 var section = ui.CreateSection("按钮", new()
@@ -1606,8 +1781,8 @@ page.AddSection(section);
 
 | `ExtButtonStyle` | 高度/圆角参考 | 用在什么地方 | 实机图参考 |
 |---|---|---|---|
-| `Default`（默认） | 最小高 32，圆角 10，半透明实底 | 分区底部的常规操作（`section.AddAction`） | [图 A-11](#tones) |
-| `Compact` | 最小高 30，圆角 8，更紧凑 | 字段左右的短按钮（`field.AddLeadingAction` / `AddTrailingAction`） | [图 A-6](#secondary-tabs) 中的「后缀」按钮 |
+| `Default`（默认） | 最小高 32，圆角 10，半透明实底 | 分区底部的常规操作（`section.AddAction`） | [图 A-12](#tones) |
+| `Compact` | 最小高 30，圆角 8，更紧凑 | 字段左右的短按钮（`field.AddLeadingAction` / `AddTrailingAction`） | [图 A-7](#secondary-tabs) 中的「后缀」按钮 |
 | `Toolbar` | 最小高 35，圆角 10，11pt，常态透明底板 | 编码队列顶栏（`host.EncodingQueueToolbar.RegisterControl`） | [图 A-1](#encoding-queue-toolbar) 中的「标记」按钮 |
 
 | `ExtControlTone` | 典型语义 | 示例按钮 |
@@ -1623,9 +1798,9 @@ page.AddSection(section);
 
 <a id="label"></a>
 
-###### ⑩ 说明标签与信息图标 (`CreateLabel`)
+###### ⑪ 说明标签、文字对齐与信息图标 (`CreateLabel`)
 
-`CreateLabel` 创建可自动换行的纯文本说明标签（见[图 A-2](#layout) 绿色 `预览 夏日片段-review.mp4` 与[图 A-6](#secondary-tabs) 左下角带 `(i)` 图标的 `请选择设备和输出后缀`）：
+`CreateLabel` 创建可自动换行的纯文本说明标签（见[图 A-2](#layout) 绿色 `预览 夏日片段-review.mp4`、[图 A-6](#box-layout) 居中 13pt 标题 `样本对比` 与[图 A-7](#secondary-tabs) 左下角带 `(i)` 图标的 `请选择设备和输出后缀`）：
 
 ```csharp
 var section = ui.CreateSection("状态提示");
@@ -1634,7 +1809,14 @@ var section = ui.CreateSection("状态提示");
 var tip = ui.CreateLabel("输出模板支持 <输入文件名> 占位符，将按纯文本原样显示。",
     new() { Tone = ExtControlTone.Secondary });
 
-// 2. 带圈 (i) 信息图标的语义状态标签
+// 2. 居中大字号标题（配合组合布局或分区整行使用，TextAlign 支持 Left / Center / Right）
+var heading = ui.CreateLabel("样本对比", new()
+{
+    FontSizeInPoints = 13,
+    TextAlign = HorizontalAlignment.Center
+});
+
+// 3. 带圈 (i) 信息图标的语义状态标签
 var state = ui.CreateLabel("等待检查 FFmpeg 环境", new()
 {
     Tone = ExtControlTone.Warning,
@@ -1642,9 +1824,10 @@ var state = ui.CreateLabel("等待检查 FFmpeg 环境", new()
 });
 
 section.AddLabel(tip);
+section.AddLabel(heading);
 section.AddLabel(state);
 
-// 运行时更新文字、语义色或动态移除 (i) 图标（长度变化会自动触发重排）
+// 运行时更新文字、语义色、对齐方式或动态移除 (i) 图标（长度变化会自动触发重排）
 state.Text = "环境检查通过：支持 libsvtav1";
 state.Tone = ExtControlTone.Success;
 state.ToolTip = null; // 设为 null 或空字符串即可移除带圈 (i) 图标
@@ -1656,17 +1839,95 @@ page.AddSection(section);
 
 ---
 
+<a id="text-appearance"></a>
+
+###### ⑫ 自定义文字颜色、框内前缀色与字号 (`IExtTextAppearance` / `IExtInputAppearance`)
+
+默认情况下，建议优先使用宿主主题与 `ExtControlTone`。当页面里需要区分不同字段前缀、强调特定数值或放大居中标题时，可以直接设置**深色主题设计值**——切换到浅色主题或禁用状态时，宿主会自动完成对比度映射，**你不需要为深浅主题各写一套配色**：
+
+| 深色主题（按你设定的深色基准色显示） | 浅色主题（同一段代码，由宿主自动转换为可读浅色） |
+|---|---|
+| ![深色主题下的青蓝色评分指标前缀、橙色目标分数前缀、浅绿输入值与浅蓝复选框](images/plugin-ui/auto-layout.png) | ![浅色主题下同一组自定义设计色被宿主自动调整明暗以保持高对比度](images/plugin-ui/auto-layout-light.png) |
+
+*图 A-13　同一组深色设计值（`DeepSkyBlue`、`Orange`、`PaleGreen`、`LightSkyBlue`、`CornflowerBlue`）在深浅主题下的自动映射实机对比。*
+
+**完全对应图 A-13 配色的代码**（需引入 `using System.Drawing;`）：
+
+```csharp
+// 1. 框内前缀与正文分别着色（前缀、输入值、空值提示三者互不干扰）
+var metric = ui.CreateComboBox(["VMAF", "XPSNR"], new()
+{
+    PrefixText = "评分指标",
+    PrefixForeColor = Color.DeepSkyBlue
+});
+var score = ui.CreateTextBox(new()
+{
+    PrefixText = "目标分数",
+    PrefixForeColor = Color.Orange,
+    ForeColor = Color.PaleGreen,
+    Placeholder = "自动"
+});
+score.Text = "95";
+
+// 2. 标签字号、居中对齐与按钮/复选框自定义文字色
+var title = ui.CreateLabel("样本对比", new()
+{
+    FontSizeInPoints = 13,
+    TextAlign = HorizontalAlignment.Center
+});
+var action = ui.CreateButton("演示进度环", new() { ForeColor = Color.CornflowerBlue });
+var check = ui.CreateCheckBox("显示行内说明", new()
+{
+    ForeColor = Color.LightSkyBlue,
+    Description = "示例数据，不会执行编码",
+    DescriptionForeColor = Color.Silver
+});
+var plain = ui.CreateTextViewer(new() { Style = ExtTextViewerStyle.Plain, ForeColor = Color.Wheat });
+
+// 3. 随时恢复宿主默认样式：将对应属性设为 null（VB 为 Nothing）或 Color.Empty
+metric.PrefixForeColor = null;    // 下拉框前缀恢复默认橙色
+score.PrefixForeColor  = null;    // 文本框前缀恢复默认紫色
+score.ForeColor        = null;    // 正文恢复主题默认前景色
+check.ForeColor        = null;
+check.DescriptionForeColor = null;
+title.FontSizeInPoints = null;    // 恢复宿主预设字号
+
+// 按钮/标签：ForeColor 优先级高于 Tone；把 ForeColor 清为 null 后立刻恢复当前 Tone！
+action.Tone = ExtControlTone.Success;
+action.ForeColor = null;          // 此时按钮立刻显示 Success 绿色
+```
+
+**各控件支持的外观属性与清除后恢复行为总表**：
+
+| 控件类型 | 支持的外观属性（创建选项与运行时属性同名） | 设为 `null` / `Color.Empty` 后恢复为 |
+|---|---|---|
+| 单行文本框 (`IExtTextBox`) | `PrefixForeColor`、`ForeColor`、`FontSizeInPoints` | 前缀恢复 `MediumPurple`，正文与字号恢复主题默认 |
+| 多行 / 只读文本框 (`IExtTextBox`) | `ForeColor`、`FontSizeInPoints` | 正文与字号恢复主题默认（多行框不绘制前缀） |
+| 下拉框 / 带值选择框 (`IExtComboBox` / `IExtChoiceBox`) | `PrefixForeColor` | 前缀恢复 `Orange`（下拉正文与弹层始终由宿主着色） |
+| 按钮 (`IExtButton`) | `ForeColor`、`FontSizeInPoints` | 正文恢复当前 `Tone`（`Toolbar` 按钮按下边框同步跟随） |
+| 标签 (`IExtLabel`) | `ForeColor`、`FontSizeInPoints`、`TextAlign` | 正文恢复当前 `Tone`，字号恢复预设 10pt |
+| 复选框 (`IExtCheckBox`) | `ForeColor`、`DescriptionForeColor`、`FontSizeInPoints` | 主文字、第二行说明和字号各自恢复默认 |
+| 只读文本视图 (`IExtTextViewer`) | `FontSizeInPoints`；**仅 `Plain` 模式支持 `ForeColor`** | 恢复主题默认（给 `Overview`/`CommandLine`/`Log` 设 `ForeColor` 会抛 `InvalidOperationException`） |
+
+**4 条关键约束**：
+1. **读回永远是原始设计色**：切到浅色主题后读取 `score.PrefixForeColor`，返回的仍是你设置的 `Color.Orange`（避免再次保存或切主题时发生二次映射失真）。
+2. **改外观零副作用**：修改颜色、字号或对齐不会改变输入文本、选区索引，也**绝不触发** `TextChanged` / `SelectedValueChanged` 等值事件。
+3. **字号范围 `1`～`96` 磅**：仅改字号，字体家族、DPI 与应用缩放仍统一由宿主管理；非法值（`<= 0`、`> 96`、`NaN`）抛 `ArgumentOutOfRangeException`。
+4. **表单校验提示建议**：SDK 不提供专用校验红框，校验失败时在输入框附近放一个 `Tone = ExtControlTone.Danger` 的 `CreateLabel` 说明如何修改即可。
+
+---
+
 <a id="menus"></a>
 
-###### ⑪ 点击按钮弹出多级菜单 (`CreatePopupMenu`)
+###### ⑬ 点击按钮弹出多级菜单 (`CreatePopupMenu`)
 
 当某个按钮点击后需要展开一组「选完立刻执行」的快捷动作（如输出后缀菜单、预设快速动作）时，使用 `CreatePopupMenu`。弹层的圆角、毛玻璃模糊、深浅主题配色与字体全部自动跟随宿主：
 
 ![普通深色与图片浅色两种背景下的多级弹出菜单：包含分组说明“选择输出容器”、MP4/MKV、分割线和展开 WebM/MOV 的二级子菜单“更多格式”](images/plugin-ui/popup.png)
 
-*图 A-12　`CreatePopupMenu` 在普通深色（左）与图片浅色（右）背景下的实机效果，含一级与二级子菜单。*
+*图 A-14　`CreatePopupMenu` 在普通深色（左）与图片浅色（右）背景下的实机效果，含一级与二级子菜单。*
 
-**完全对应图 A-12 的代码**：
+**完全对应图 A-14 的代码**：
 
 ```csharp
 var section = ui.CreateSection("输出格式");
@@ -1715,9 +1976,9 @@ page.AddSection(section);
 <a id="recipes"></a>
 <a id="listbox"></a>
 
-###### ⑫ 单列选择列表 (`CreateListBox`)
+###### ⑭ 单列选择列表 (`CreateListBox`)
 
-当用户只需要从一列名称里单选一项（如预设名、分辨率档位）时，`CreateListBox` 比表格更简洁（实机外观见[图 A-6](#secondary-tabs) 下方 `输出选项` 卡片左侧的「尺寸」列表）：
+当用户只需要从一列名称里单选一项（如预设名、分辨率档位）时，`CreateListBox` 比表格更简洁（实机外观见[图 A-7](#secondary-tabs) 下方 `输出选项` 卡片左侧的「尺寸」列表）：
 
 ```csharp
 var section = ui.CreateSection("输出选项", new() { Surface = ExtSurfaceStyle.Subtle });
@@ -1743,7 +2004,7 @@ page.AddSection(section);
 <a id="table"></a>
 <a id="tables"></a>
 
-###### ⑬ 多列表格 (`CreateTable`)
+###### ⑮ 多列表格 (`CreateTable`)
 
 需要让用户同时对比多列属性（如文件名、编码格式、文件大小、状态）并支持单选/多选与双击操作时，使用 `CreateTable`。表格内置两种风格：
 - **`ExtTableStyle.Default`（默认）**：圆角半透明底板，类似 3FUI 的「准备文件」页；
@@ -1751,9 +2012,9 @@ page.AddSection(section);
 
 ![浅色图片背景下两张表格对比：上方为圆角 Default 风格，下方为透明 Flat 风格，均选中了“正片.mkv”](images/plugin-ui/tables.png)
 
-*图 A-13　`ExtTableStyle.Default`（上）与 `ExtTableStyle.Flat`（下）两种表格外观实机对比。*
+*图 A-15　`ExtTableStyle.Default`（上）与 `ExtTableStyle.Flat`（下）两种表格外观实机对比。*
 
-**完全对应图 A-13 的代码**：
+**完全对应图 A-15 的代码**：
 
 ```csharp
 var files = ui.CreateSection("文件和任务");
@@ -1812,18 +2073,70 @@ page.AddSection(files);
 
 ---
 
+<a id="row-details"></a>
+
+**进阶：单元格语义色 (`CellTones`)、跨列行内说明 (`Details`)、原位更新 (`UpdateRow`) 与右键定位 (`HitTest`)**
+
+做任务列表或检测结果表时，经常需要把状态列标绿/标红、在行下方展示跨列耗时或输出详情、高频刷新单行进度而不打断用户选区，以及在用户右键某一行时精准知道点中了哪一行：
+
+![实机效果：表格第一行“片头.mkv”保持选中，状态列为绿色“已完成”且下方带一行跨列灰色说明“预计 16 秒，输出 12 MB”；右键点击选区外的第二行“正片.mkv”后，底部进度环旁显示“点击了 正片.mkv”而原选区不变](images/plugin-ui/row-hit-ring.png)
+
+*图 A-16　`CellTones`、`Details` 行内说明、`UpdateRow` 与右键 `HitTest`（搭配左下角旋转中的 `CreateProgressRing`）的实机效果。*
+
+**完全对应图 A-16 的代码**（顺带演示了把 `HitTest` 与 `CreatePopupMenu.ShowAt` 组合做右键菜单的标准写法）：
+
+```csharp
+var table = ui.CreateTable(
+    [new("文件", Fill: true), new("状态"), new("分数")],
+    new() { MultiSelect = true });
+
+var demoRow = new ExtTableRow("demo", ["片头.mkv", "已完成", "95.3"])
+{
+    // 1. 按 0 起列号覆盖语义色（第 1 列“状态”标为 Success 绿色）
+    CellTones = new Dictionary<int, ExtControlTone> { [1] = ExtControlTone.Success },
+    // 2. 跨列显示在行下方的纯文本附加说明（可多条）
+    Details = [new("预计 16 秒，输出 12 MB", ExtControlTone.Secondary)]
+};
+table.SetRows([demoRow, new("waiting", ["正片.mkv", "等待", "—"])]);
+table.SelectedKeys = ["demo"];
+
+// 3. 按 Key 原位更新单行（不破坏当前选区、不触发 SelectionChanged，也不重建其他行）
+//    提示：传入完整新行，省略 Details 即清除原行内说明；键不存在则抛 KeyNotFoundException
+void ToggleDetails(bool showDetails) =>
+    table.UpdateRow(showDetails ? demoRow : demoRow with { Details = null });
+
+// 4. 右键命中查询（HitTest 接收表格客户区像素坐标，不需要乘 DPI）
+var status = ui.CreateLabel("右键点击任务行查看文件名");
+table.Control.MouseUp += (_, e) =>
+{
+    if (e.Button != MouseButtons.Right) return;
+    // 点击行本体或下方的 Details 说明区都会返回该行；点表头或空白区返回 null，且绝不改变选区
+    if (table.HitTest(e.Location) is not { } row) return;
+
+    status.Text = $"点击了 {row.Cells[0]}";
+
+    // 如需弹出自定义右键菜单，直接把同一坐标传给 menu.ShowAt(table, e.Location)：
+    // 若菜单面向多选操作，可先判断 table.SelectedKeys.Contains(row.Key) 决定操作当前多选还是单行！
+};
+```
+
+- **什么时候用 `SetRows`，什么时候用 `UpdateRow`？** 新增、删除或重排行时用 `SetRows`；单行状态/进度/说明刷新一律用 `UpdateRow`（高频进度请先去重或节流后再更新；更新前读出的 `table.Rows` 仍保持原有快照不变）。
+- **非法参数校验**：`CellTones` 传入越界列号或非法枚举、或 `Details` 含 `null` 项会抛 `ArgumentException`，且失败前不污染已有行数据。
+
+---
+
 <a id="viewer"></a>
 <a id="text-viewer"></a>
 
-###### ⑭ 只读文本视图：纯文本 / 总览 / FFmpeg 命令行 / 日志 (`CreateTextViewer`)
+###### ⑯ 只读文本视图：纯文本 / 总览 / FFmpeg 命令行 / 日志 (`CreateTextViewer`)
 
 `CreateTextViewer` 提供与 3FUI 原生参数总览、命令行模板、任务日志完全一致的只读可选取复制视图，内置 4 种预设样式 (`ExtTextViewerStyle`)：
 
 ![四种只读文本视图全家福：左上为 Plain 纯文本，右上为带行号和蓝绿紫分类着色的 Overview 参数总览，中间为 FFmpeg 语法高亮的 CommandLine，底部为实时高亮输出进度的 Log](images/plugin-ui/text-viewers.png)
 
-*图 A-14　全部 4 种 `ExtTextViewerStyle` 实机效果对比。*
+*图 A-17　全部 4 种 `ExtTextViewerStyle` 实机效果对比。*
 
-**完全对应图 A-14 的代码**（顺带演示了把两个 `TextViewer` 放进 `AddFieldGroup()` 并排显示的写法）：
+**完全对应图 A-17 的代码**（顺带演示了把两个 `TextViewer` 放进 `AddFieldGroup()` 并排显示的写法）：
 
 ```csharp
 var section = ui.CreateSection("文本视图");
@@ -1914,7 +2227,7 @@ void ResetToDefaults()
 ```
 
 **4 条使用规则**：
-1. **粒度灵活且可嵌套**：`IExtPage`、`IExtTabList`、`IExtSection` 和任意 `IExtEditor` 都实现了 `IExtValueNotificationScope`。只改单个分区时用 `section.SuppressValueNotifications()` 即可，不必静默整页。
+1. **粒度灵活且可嵌套**：`IExtPage`、`IExtTabList`、`IExtSection`、`IExtLayout`（横排/竖排/网格）和任意 `IExtEditor` 都实现了 `IExtValueNotificationScope`。只改单个分区或子布局时，局部静默即可，不必静默整页。
 2. **禁止跨 `await` 持有**：请始终配合同步 `using (...)` 块在 UI 线程内完成赋值。
 3. **不抑制非值事件与原生控件**：按钮 `Click`、`page.BackgroundChanged` 或你自己挂的原生 WinForms 控件事件不在静默范围内。
 4. **下拉框延迟通知去重**：即使下拉框的底层索引事件在关闭动画后才到达，宿主也会按退出静默时的已确认文本/索引自动去重，不会误触发。
@@ -1931,20 +2244,22 @@ void ResetToDefaults()
 
 | 插件调用 | 当前宿主底层 LakeUI 控件 | 在 3FUI 原生界面中长什么样（对照参考） |
 |---|---|---|
-| [`ui.CreatePage(...)`](#layout) | 名为 `ModernPanel1` 的 `ModernPanel` | 参数面板单页底板，带 20px 外边距、纵向滚动与[背景映射](#backdrop) |
+| [`ui.CreatePage(...)`](#layout) | 名为 `ModernPanel1` 的 `ModernPanel` | 参数面板单页底板，带 20px 外边距、纵向滚动与[背景映射](#backdrop)（也支持 `SetLayout` 整页填充） |
+| [`ui.CreateHorizontalLayout` / `CreateVerticalLayout` / `CreateGridLayout`](#box-layout) | 透明 `ModernPanel` + Ext 布局轨道引擎 | 居中三栏顶栏、权重分栏、自动换行和表格吃满剩余高度的自由工作台布局 |
 | [`ui.CreateTabList()`](#secondary-tabs) | `ModernTabListControl` | 参数面板、设置、集成工具的左侧二级导航栏 |
 | [`ui.CreateSection(...)`](#surfaces) | `ModernPanel` + `HtmlColorLabel` | 透明参数分区，或带圆角底板的卡片区 |
-| [`ui.CreateTextBox(...)`](#textbox) | `ModernTextBox` | 「质量」的缓冲区框、「视频编码器」的 `-threads` 紫色前缀框，支持多行/只读 |
-| [`ui.CreateComboBox(...)`](#control-prefix) | `ModernComboBox` | 「视频编码器」的橙色前缀下拉框、「流控制」的灰色提示下拉框，支持自由输入 |
-| [`ui.CreateChoiceBox(...)`](#choice-box) | 增强 `ModernComboBox` | 同下拉框外观，增加蓝色分组标题、灰色禁用项、逐项提示与稳定业务值 |
-| [`ui.CreateCheckBox(...)`](#checkbox) | `ModernCheckBox` | `Default` 参考「保留创建时间」，`Master` 参考「动态模糊」总开关 |
+| [`ui.CreateTextBox(...)`](#textbox) | `ModernTextBox` | 「质量」的缓冲区框、「视频编码器」的 `-threads` 紫色前缀框（支持 `PrefixForeColor`/`ForeColor`/多行/只读） |
+| [`ui.CreateComboBox(...)`](#control-prefix) | `ModernComboBox` | 「视频编码器」的橙色前缀下拉框、「流控制」的灰色提示下拉框（支持 `PrefixForeColor`/自由输入） |
+| [`ui.CreateChoiceBox(...)`](#choice-box) | 增强 `ModernComboBox` | 同下拉框外观，增加蓝色分组标题、灰色禁用项、逐项提示、稳定业务值与 `PrefixForeColor` |
+| [`ui.CreateCheckBox(...)`](#checkbox) | `ModernCheckBox` | `Default` 参考「保留创建时间」，`Master` 参考「动态模糊」总开关（支持主字/说明自定义色） |
 | [`ui.CreateButton(...)`](#tones) | `ModernButton` | `Default` 参考「插入预制条目」，`Compact` 参考「添加文件」，`Toolbar` 参考编码队列「开始」 |
-| [`ui.CreateLabel(...)`](#label) | `HtmlColorLabel` | 参数说明与状态提示，按纯文本显示，支持语义色与带圈 `(i)` 信息图标 |
+| [`ui.CreateLabel(...)`](#label) | `HtmlColorLabel` | 纯文本说明与居中标题，支持 `TextAlign`、`FontSizeInPoints`、语义色、自定义色与 `(i)` 图标 |
 | [`ui.CreateSwitch(...)`](#monitor) | `BooleanSwitch` | 视频帧服务器中的 VapourSynth 滑动开关 |
 | [`ui.CreateSlider(...)`](#monitor) | `ExcellentTrackBar` | 「平滑断层」带数值气泡的滑块 |
-| [`ui.CreateProgressBar(...)`](#monitor) | `ExcellentProgressBar` | 调试播放器中的圆角进度条 |
+| [`ui.CreateProgressBar(...)`](#monitor) | `ExcellentProgressBar` | 调试播放器中的确定进度条 |
+| [`ui.CreateProgressRing(...)`](#progress-ring) | `ProgressRing` | 耗时未知的旋转忙碌指示环（隐藏/禁用/最小化自动暂停） |
 | [`ui.CreateListBox(...)`](#listbox) | `ModernListBox` | 「预设管理」中的单列预设列表 |
-| [`ui.CreateTable(...)`](#tables) | `UltraDetailListView` | `Default` 参考「准备文件」圆角表格，`Flat` 参考「编码队列」透明表格 |
+| [`ui.CreateTable(...)`](#tables) | `UltraDetailListView` | `Default` 参考「准备文件」圆角表格，`Flat` 参考「编码队列」透明表格（含 `CellTones`/`Details`/`UpdateRow`/`HitTest`） |
 | [`ui.CreateTextViewer(...)`](#text-viewer) | 只读 `ModernTextBox` | 参数总览、命令行模板和任务实时日志 |
 | [`ui.CreatePopupMenu(...)`](#menus) | `ModernContextMenu` | 输出文件设置的后缀菜单、质量页的预制条目多级菜单 |
 | [`host.Backdrop.CreatePanel()`](#custom-background) | 名为 `ModernPanel1` 的 `ModernPanel` | 纯背景映射底板，内部布局与控件完全交由插件自管 |
@@ -1955,24 +2270,27 @@ void ResetToDefaults()
 
 | 创建方法 | 主要配置选项 | 核心读写属性与方法 | 事件 |
 |---|---|---|---|
-| `CreatePage(options?)` | `AccessibleName` | `AddSection()`、`Mode`、`EffectiveMode`、`Color`、`SuppressValueNotifications()` | `BackgroundChanged` |
+| `CreatePage(options?)` | `AccessibleName` | `AddSection()`、`AddLayout()`、`SetLayout()`、`Mode`、`EffectiveMode`、`Color`、`SuppressValueNotifications()` | `BackgroundChanged` |
 | `CreateTabList()` | 无 | `AddPage(title, page)`、`SelectedIndex`、`Mode`、`EffectiveMode`、`Color` | `SelectedIndexChanged`、`BackgroundChanged` |
-| `CreateSection(title, options?)` | `Description`、`Help`、`ToolTip`、`Surface`、`SurfaceColor` | `AddEditor()`、`AddFieldGroup()`、`AddLabel()`、`AddAction()`、`AddCustomControl()` | 无 |
-| `CreateTextBox(options?)` | `PrefixText`、`Placeholder`、`Multiline`、`ReadOnly`、`PreferredLineCount`(1~100) | `Text`、`PrefixText`、`Placeholder`、`ReadOnly`、`Multiline` | `TextChanged` |
-| `CreateComboBox(items, options?)` | `PrefixText`、`Placeholder`、`Editable` | `Items`、`Text`、`PrefixText`、`Placeholder`、`SelectedIndex`、`SelectedItem`、`SetItems()` | `TextChanged`、`SelectedIndexChanged` |
-| `CreateChoiceBox(items, options?)` | `PrefixText`、`Placeholder`（禁止 `Editable`）+ `ExtChoice`(`Text`/`Value`/`ToolTip`/`Enabled`/`IsHeader`) | `Choices`、`SelectedValue`、`SetChoices()`（及 `IExtComboBox` 成员） | `SelectedValueChanged`（推荐）、`TextChanged`、`SelectedIndexChanged` |
-| `CreateCheckBox(text, options?)` | `Style`(`Default`/`Master`)、`Checked`、`Description` | `Text`、`Description`、`Checked` | `CheckedChanged` |
-| `CreateButton(text, options?)` | `Style`(`Default`/`Compact`/`Toolbar`)、`Tone`、`ToolTip` | `Text`、`Style`、`Tone` | `Click` |
-| `CreateLabel(text, options?)` | `Tone`、`ToolTip` | `Text`、`Tone`、`ToolTip` | 无 |
+| `CreateSection(title, options?)` | `Description`、`Help`、`ToolTip`、`Surface`、`SurfaceColor` | `AddEditor()`、`AddFieldGroup()`、`AddLabel()`、`AddAction()`、`AddLayout()`、`AddCustomControl()` | 无 |
+| `CreateHorizontalLayout` / `CreateVerticalLayout` | `Spacing`(默认 10)、`Padding`、`Wrap`（仅横排） | `Add()`、`AddStretch()`、`AddSpacing()`、`Spacing`、`Padding`、`SuppressValueNotifications()` | 无 |
+| `CreateGridLayout` | `Spacing`(默认 10)、`Padding` | `Add(item, row, col, rowSpan, colSpan, options)`、`SetColumnStretch()`、`SetRowStretch()` | 无 |
+| `CreateProgressRing(diameter = 24)` | 逻辑直径 `>= 1` | `IsRunning`、`Diameter` | 无 |
+| `CreateTextBox(options?)` | `PrefixText`、`PrefixForeColor`、`ForeColor`、`FontSizeInPoints`、`Placeholder`、`Multiline`、`ReadOnly`、`PreferredLineCount`(1~100) | `Text`、`PrefixText`、`PrefixForeColor`、`ForeColor`、`FontSizeInPoints`、`Placeholder`、`ReadOnly`、`Multiline` | `TextChanged` |
+| `CreateComboBox(items, options?)` | `PrefixText`、`PrefixForeColor`、`Placeholder`、`Editable` | `Items`、`Text`、`PrefixText`、`PrefixForeColor`、`Placeholder`、`SelectedIndex`、`SelectedItem`、`SetItems()` | `TextChanged`、`SelectedIndexChanged` |
+| `CreateChoiceBox(items, options?)` | `PrefixText`、`PrefixForeColor`、`Placeholder`（禁止 `Editable`）+ `ExtChoice`(`Text`/`Value`/`ToolTip`/`Enabled`/`IsHeader`) | `Choices`、`SelectedValue`、`SetChoices()`（及 `IExtComboBox` 成员） | `SelectedValueChanged`（推荐）、`TextChanged`、`SelectedIndexChanged` |
+| `CreateCheckBox(text, options?)` | `Style`(`Default`/`Master`)、`Checked`、`Description`、`ForeColor`、`DescriptionForeColor`、`FontSizeInPoints` | `Text`、`Description`、`Checked`、`ForeColor`、`DescriptionForeColor`、`FontSizeInPoints` | `CheckedChanged` |
+| `CreateButton(text, options?)` | `Style`(`Default`/`Compact`/`Toolbar`)、`Tone`、`ToolTip`、`ForeColor`、`FontSizeInPoints` | `Text`、`Style`、`Tone`、`ForeColor`、`FontSizeInPoints` | `Click` |
+| `CreateLabel(text, options?)` | `Tone`、`ToolTip`、`TextAlign`、`ForeColor`、`FontSizeInPoints` | `Text`、`Tone`、`ToolTip`、`TextAlign`、`ForeColor`、`FontSizeInPoints` | 无 |
 | `CreateSwitch(isChecked = false)` | 初始开关状态 | `Checked` | `CheckedChanged` |
 | `CreateSlider(min = 0, max = 100, step = 1)` | 有限递增范围、`step >= 0.001` | `Minimum`、`Maximum`、`Value`(`double`) | `ValueChanged` |
 | `CreateProgressBar(maximum = 100)` | `maximum >= 1` | `Maximum`、`Value`(`int`) | 无 |
 | `CreateListBox(items, height = 180)` | 选项数组、逻辑高度 | `Items`、`SelectedIndex`、`SelectedItem`、`SetItems()` | `SelectedIndexChanged` |
-| `CreateTable(columns, options?)` | `Style`(`Default`/`Flat`)、`Height`(默认 240)、`MultiSelect` | `Columns`、`Rows`、`SelectedKeys`、`SetRows()` | `SelectionChanged`、`RowDoubleClick` |
-| `CreateTextViewer(options?)` | `Style`(`Plain`/`Overview`/`CommandLine`/`Log`)、`PreferredLineCount`(1~100)、`WordWrap`、`ShowLineNumbers` | `Text`、`SetOverview()`、`AppendText()`、`AppendLine()`、`ScrollToTop()`、`ScrollToBottom()` | 无 |
+| `CreateTable(columns, options?)` | `Style`(`Default`/`Flat`)、`Height`(默认 240)、`MultiSelect` | `Columns`、`Rows`、`SelectedKeys`、`SetRows()`、`UpdateRow()`、`HitTest()` | `SelectionChanged`、`RowDoubleClick` |
+| `CreateTextViewer(options?)` | `Style`(`Plain`/`Overview`/`CommandLine`/`Log`)、`PreferredLineCount`(1~100)、`WordWrap`、`ShowLineNumbers`、`ForeColor`（仅 Plain）、`FontSizeInPoints` | `Text`、`ForeColor`（仅 Plain）、`FontSizeInPoints`、`SetOverview()`、`AppendText()`、`AppendLine()`、`ScrollToTop()`、`ScrollToBottom()` | 无 |
 | `CreatePopupMenu(items)` | `ExtPopupMenuItem`(`Text`/`Execute`/`Children`/`Enabled`/`Checked`/`IsHeader`/`IsSeparator`) | `ShowBelow()`、`ShowAt()`、`Close()`、`Dispose()` | 通过项 `Execute` 回调 |
 
-> SDK 源码契约：[`ControlFactoryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlFactoryContracts.cs) · [`ControlSelectionContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlSelectionContracts.cs) · [`ControlDisplayContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlDisplayContracts.cs) · [`ControlNavigationContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlNavigationContracts.cs) · [`BackdropContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/BackdropContracts.cs)。
+> SDK 源码契约：[`ControlFactoryContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlFactoryContracts.cs) · [`ControlLayoutContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlLayoutContracts.cs) · [`ControlAppearanceContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlAppearanceContracts.cs) · [`ParameterPanelContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ParameterPanelContracts.cs) · [`ControlSelectionContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlSelectionContracts.cs) · [`ControlDisplayContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlDisplayContracts.cs) · [`ControlNavigationContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/ControlNavigationContracts.cs) · [`BackdropContracts.cs`](../FFmpegFreeUI.Ext.PluginSdk/BackdropContracts.cs)。
 
 ---
 
@@ -2018,7 +2336,7 @@ void ResetToDefaults()
 |---|---|---|
 | ![开启跟随且宿主图片可用：卡片内外透出背景图，文字提示正在使用宿主背景](images/plugin-ui/mapping-on.png) | ![关闭跟随后：本页切为纯深色，卡片保留，宿主其他页面仍显示图片](images/plugin-ui/mapping-off.png) | ![宿主未启用个性化时：开关仍在开启位，文字说明已选择跟随、当前使用主题底色](images/plugin-ui/mapping-fallback.png) |
 
-*图 A-15　`Mode`（用户意愿）与 `EffectiveMode`（真实生效结果）的三种状态实拍对比。*
+*图 A-18　`Mode`（用户意愿）与 `EffectiveMode`（真实生效结果）的三种状态实拍对比。*
 
 **核心铁律（避免把用户开关写坏）**：
 - **`Mode` 代表「用户的选择意愿」**：用 `page.Mode == ExtBackdropMode.Inherit` 初始化和保存开关状态。
@@ -2031,7 +2349,7 @@ void ResetToDefaults()
 | 选择跟随，宿主已启用支持者毛玻璃/图片背景 | `Inherit` | `Inherit` | 正在使用宿主背景 |
 | 用户主动关闭本页映射 | `Solid` | `Solid` | 已选择纯色，仅本页生效 |
 
-**完全对应图 A-15 的代码**（来自 [`PreviewPage.cs`](../Samples/FFmpegFreeUI.Ext.NamePreview/PreviewPage.cs)）：
+**完全对应图 A-18 的代码**（来自 [`PreviewPage.cs`](../Samples/FFmpegFreeUI.Ext.NamePreview/PreviewPage.cs)）：
 
 ```csharp
 private static void AddBackgroundCard(IExtPluginControlFactory ui, IExtPage page)
@@ -2099,9 +2417,9 @@ private static void AddBackgroundCard(IExtPluginControlFactory ui, IExtPage page
 |---|---|
 | ![原生 WinForms 工具条使用系统实色，工具条下方区域透出宿主图片背景](images/plugin-ui/native-inherit.png) | ![取消跟随后，工具条下方底板切换为主题纯深色](images/plugin-ui/native-solid.png) |
 
-*图 A-16　`host.Backdrop.CreatePanel()` 的实机对比。刻意保留一条浅灰 WinForms 原生工具条，直观展示原生控件与宿主 GPU 底板的绘制边界。*
+*图 A-19　`host.Backdrop.CreatePanel()` 的实机对比。刻意保留一条浅灰 WinForms 原生工具条，直观展示原生控件与宿主 GPU 底板的绘制边界。*
 
-**完全对应图 A-16 的代码**（来自 [`SettingsPage.cs`](../Samples/FFmpegFreeUI.Ext.NamePreview/SettingsPage.cs)）：
+**完全对应图 A-19 的代码**（来自 [`SettingsPage.cs`](../Samples/FFmpegFreeUI.Ext.NamePreview/SettingsPage.cs)）：
 
 ```csharp
 // 在 Register(host) 中独立判断 host.Backdrop
@@ -2190,7 +2508,7 @@ page.AddSection(section);
 | 你的现有界面形态 | 推荐接入方式 | 哪里能透出宿主壁纸 |
 |---|---|---|
 | 单个原生图表 / 波形 / 自定义控件 | `section.AddCustomControl(view, preferredHeight: 180)` | 该控件独占一行使用自己的实色，外层分区与页面正常透图 |
-| 现有完整 WinForms 表单 / 工具条 | 放入 `backdrop.CreatePanel().Control` | 未被不透明子控件盖住的留白区透图（见[图 A-16](#custom-background)）；若子控件 `Dock = Fill` 且全不透明则会盖住全部底图 |
+| 现有完整 WinForms 表单 / 工具条 | 放入 `backdrop.CreatePanel().Control` | 未被不透明子控件盖住的留白区透图（见[图 A-19](#custom-background)）；若子控件 `Dock = Fill` 且全不透明则会盖住全部底图 |
 | 已直接引用 LakeUI 5.608 | 保持 `ModernPanel1` + `BackgroundSource` 链 | 按 GPU 采样链透图，见下一节 [A.7](#lakeui5-rendering) |
 
 > **黑块、残影与挂载报错速查**：
@@ -2376,13 +2694,23 @@ _registrations.Add(host.PresetOverview.RegisterRowProvider(
 
 <a id="parameter-panel-catalog"></a>
 
-#### B.2 参数面板目录、任意页插控件与原生控件访问
+#### B.2 参数面板目录、插入位置与原生控件访问
 
 `host.ParameterPanel` 暴露全部参数页与原生控件描述符：
 - `AvailablePages`：`PageId`、`DisplayName`、`TopAnchorId`、`BottomAnchorId`；
 - `AvailableControls`：`ControlId`、`PageId`、`ControlPath`、`ControlName`、`ControlTypeName`、`AnchorId`、`ResourceId`、`ValuePropertyName`。
 
 ID 规则由 `ExtFFmpegFreeUIParameterPanelIds` 定义；**始终枚举目录并使用描述符自带的 `AnchorId` 与 `ResourceId`**，不要手拼控件路径或搜索中文名。
+
+**参数页内怎么挑位置**：
+
+| 我想在原生参数页做什么 | 推荐做法 |
+|---|---|
+| 在目录中的任意参数页顶部/底部加一块插件设置 | 用 `AvailablePages` 的 `TopAnchorId` / `BottomAnchorId`（视频质量页另保留 [B.3 传统锚点](#safe-choice-extension)），返回 `section.Control` 或 `layout.Control` |
+| 在插件自己输入框左右加按钮（如「预览当前参数」） | 用 `section.AddEditor(note)` 返回的 `IExtField` 调用 `AddLeadingAction` / `AddTrailingAction`，窄窗自动折行 |
+| 读写、监听或独占替换某个原生控件 | 按 `AvailableControls` 的 `AnchorId` 装饰（返回 `null`），或配 `ReplaceAnchor` + `Exclusive` 租约替换 |
+
+> 组合布局仅管理插件自己的子控件；SDK 不提供往任意原生控件上下左右强行插控件并重排宿主表单的通用接口。
 
 **1）在任意参数页顶部或底部插入主题分区（或原生控件）：**
 
@@ -2447,7 +2775,7 @@ if (descriptor is not null)
 
 <a id="safe-choice-extension"></a>
 
-#### B.3 安全下拉选项 (`RegisterChoice`) 与 6 个传统锚点
+#### B.3 安全下拉选项 (`RegisterChoice`) 与质量页锚点
 
 ```csharp
 var choice = new ExtPluginUiChoiceExtension(
@@ -2473,9 +2801,106 @@ _registrations.Add(host.Ui.RegisterChoice(choice));
 
 ---
 
+<a id="parameter-subpage"></a>
+
+#### B.4 即时未保存预设快照与可往返临时子页 (`GetParameterPanel()`，v2.7 新增)
+
+当用户在参数面板里刚改完一堆参数、**还没有保存成预设**，而你的插件希望立即读取这一刻的完整参数（例如做编码预测、参数诊断、一键试算），或者需要在参数面板内部临时钻取一个整页工具（**不想多占一个左侧导航入口**，点「← 返回」能无缝回到原参数页并保留现场）时，使用扩展方法 `context.GetParameterPanel()`：
+
+![实机效果：在视频参数质量页的插件自有“质量备注”框右侧挂接“预览当前参数”按钮，点击后即用临时子页展示当前未保存的完整参数 JSON](images/plugin-ui/parameter-preview.png)
+
+*图 B-2　在原生质量页通过 `field.AddTrailingAction(...)` 挂接「预览当前参数」入口，点击后由 `CreateSubPage()` 推入临时整页视图。*
+
+**导航栈工作方式（保留页面与任务现场）**：
+
+```text
+参数面板原界面 (ModernTabListControl1)
+   │  detail.Show()  ← 首次 Show 才执行工厂创建控件，自动接入面板背景映射
+   ▼
+临时子页 1 (IExtParameterSubPage)       ← IsCurrent == true；切主导航再切回，子页仍在！
+   │  inner.Show()   ← 支持多层压栈；不可把已在下层的同一页重复 Show
+   ▼
+临时子页 2 (IExtParameterSubPage)
+   │  inner.Back()   ← 按后进先出返回上一层，不销毁子页实例（下次 Show 复用原状态）
+   ▼
+回到临时子页 1 → detail.Back() → 回到参数面板原界面
+```
+
+**完全对应图 B-2 的完整代码**（来自 [`ThemedControlsPlugin.cs`](../Samples/FFmpegFreeUI.Ext.ThemedControls/ThemedControlsPlugin.cs)）：
+
+```csharp
+host.Ui.Register(new ExtPluginUiExtension(
+    id: "policy",
+    anchorId: ExtFFmpegFreeUIUiAnchors.ParametersVideoQualityAfterGlobal,
+    createControl: context =>
+    {
+        var section = ui.CreateSection("质量备注", new() { Description = "随预设保存，不改变编码命令" });
+        var note = ui.CreateTextBox(new() { Placeholder = "输入本次测试的说明" });
+        var field = section.AddEditor(note);
+
+        // 仅在关联到真实参数面板实例时挂载「预览当前参数」按钮与临时子页
+        if (context.GetParameterPanel() is { } panel)
+        {
+            var inspect = ui.CreateButton("预览当前参数");
+            field.AddTrailingAction(inspect);
+
+            IExtParameterSubPage? detail = null;
+            IExtTextViewer? preview = null;
+
+            // 懒创建：首次 Show() 才执行工厂；Back() 隐藏保留状态，扩展卸载时自动释放
+            detail = panel.CreateSubPage(() =>
+            {
+                var page = ui.CreatePage();
+                var layout = ui.CreateVerticalLayout(new() { Padding = new Padding(20) });
+
+                var back = ui.CreateButton("← 返回");
+                back.Click += (_, _) => detail!.Back();
+
+                var header = ui.CreateHorizontalLayout();
+                header.Add(back);
+                header.Add(ui.CreateLabel("当前参数快照", new() { FontSizeInPoints = 13 }), stretch: 1);
+                layout.Add(header);
+
+                preview = ui.CreateTextViewer();
+                layout.Add(preview, stretch: 1, options: new() { MinimumHeight = 120 });
+
+                page.SetLayout(layout);
+                return page.Control;
+            });
+
+            inspect.Click += (_, _) =>
+            {
+                // 即时捕获当前面板尚未保存的完整 v6 预设 JSON（含原生参数和所有插件 StateJson）
+                var snapshot = panel.CapturePresetJson();
+                detail.Show();
+                preview!.Text = snapshot;
+            };
+        }
+
+        return section.Control;
+    }));
+```
+
+**不同场景下“去哪里读参数”一眼分清**：
+
+| 你要读什么数据 | 正确来源 | 说明 |
+|---|---|---|
+| 原生参数页与原生控件目录 | `host.ParameterPanel` | 枚举 `AvailablePages` / `AvailableControls` |
+| 本插件在当前面板的私有状态 | `context.StateJson` | 仅包含当前 `PluginId` 的隔离 JSON |
+| 用户在当前面板刚改完、**尚未保存**的完整 v6 预设 | `context.GetParameterPanel()?.CapturePresetJson()` | 同步执行捕获前后处理器，不写磁盘 |
+| 预设管理预览、命令模板或队列执行时的目标预设 | 对应回调自带的 `PresetJson` / `PluginStateJson` | 切勿在总览/命令回调里去读当前 UI |
+
+**4 条必须遵守的约束**：
+1. **扩展方法适用范围**：`GetParameterPanel()` 位于 `FFmpegFreeUI.Ext.PluginSdk` 命名空间，可用于 `IExtPluginUiContext` 和 `IExtPluginPageContext`（VB.NET 导入同一命名空间即可直接调用 `context.GetParameterPanel()`）。没有关联参数面板的主导航页或旧宿主会返回 `null`。
+2. **UI 线程且禁止递归捕获**：`CapturePresetJson()` 必须在参数面板 UI 线程、扩展仍挂载期间调用；因为它会执行 `ext.preset.before-capture` / `after-capture` 处理器，**禁止在捕获处理器内部递归调用**（会抛 `InvalidOperationException`）。后台线程需要参数时，请先在 UI 线程取完快照再传字符串给后台。
+3. **子页栈规则**：子页工厂必须返回新的未挂载子控件；仅栈顶当前页（`IsCurrent == true`）调用 `Back()` 才生效；禁止把已在下层的同一子页再次 `Show()`；不再需要时可提前在 UI 线程调用 `Dispose()`，扩展注销时宿主也会自动释放所有由它创建的子页。
+4. **配套版本**：该能力需配套更新 v2.7 主程序、`PluginHost` 与 `PluginSdk`；需兼容旧宿主时请先按 [2.3 节](#first) 做好版本判断与 `NoInlining` 隔离。
+
+---
+
 <a id="preset-json"></a>
 
-#### B.4 `IExtPluginUiContext`、原生控件状态持久化与安全修改 `PresetJson`
+#### B.5 `IExtPluginUiContext`、原生控件状态持久化与安全修改 `PresetJson`
 
 `IExtPluginUiContext` 提供：`PluginId`、`ExtensionId`、`AnchorId`、`SurfaceId`、`AnchorControl`、`ContainerControl`、`GetAnchorControl(anchorId)`、`StateJson`（按 `PluginId` 隔离存储于 `插件扩展数据[PluginId]`，默认 `{}`，非法 JSON 抛错）、`StateRestored` 与 `RequestParameterRefresh()`。
 
@@ -2859,7 +3284,12 @@ dotnet build .\MyCompany.MyPlugin.csproj -c Release -t:ExtDeployFFmpegFreeUIPlug
 | `CreateChoiceBox` 赋值 `SelectedValue` 抛异常 | 写入了不存在、分组标题（`IsHeader`）或已禁用（`Enabled == false`）的值。恢复旧配置前先检查 `Choices`（见[安全恢复写法](#choice-box)），清空请赋 `null`。 |
 | 点击按钮后弹出菜单没反应或抛 `ObjectDisposedException` | 检查是否在工厂方法里写了 `using var menu = ui.CreatePopupMenu(...)` 导致菜单提前销毁！应在 `page.Control.Disposed` 时才 `menu.Dispose()`。 |
 | `CreateTextViewer` 调 `AppendLine` 报错 | `AppendLine` 仅接受单行（禁止含 `\r` / `\n`）；含多行文本请改用 `AppendText`。 |
-| 恢复预设或点击「恢复默认」时重复触发保存/刷新 | 用 `using (page.SuppressValueNotifications())` 或 `section.SuppressValueNotifications()` 包裹批量赋值，退出后手动刷新一次界面。 |
+| 给 `Overview`/`CommandLine`/`Log` 文本视图设 `ForeColor` 报错 | 这三种视图由宿主专用语法高亮器着色，仅 `ExtTextViewerStyle.Plain` 允许自定义 `ForeColor`。 |
+| `page.SetLayout(...)` 报错或不能再调 `AddSection` | `SetLayout` 只能用于**空白页面**且独占整页，不可与 `AddSection` / `AddLayout` 混用；如需和分区混排，请改用 `page.AddLayout(...)` 或 `section.AddLayout(...)`。 |
+| `CreateVerticalLayout(new() { Wrap = true })` 或 `grid.Add` 报错 | `Wrap = true` 仅横向布局支持；网格 `Add` 不可与已有项的行列跨度重叠；布局内仅放编辑器/按钮/标签/子布局，不能把 `IExtSection` 放进布局。 |
+| `table.HitTest(e.Location)` 返回 `null`，或 `UpdateRow` 报错 | 点击表头、空白区或控件外侧时 `HitTest` 返回 `null`（传入 `MouseEventArgs.Location` 原像素即可，勿再乘 DPI）；`UpdateRow` 仅更新已有 `Key`，新增行请用 `SetRows`。 |
+| 调用 `panel.CapturePresetJson()` 抛 `InvalidOperationException` | 必须在参数面板 UI 线程调用，且不可在 `ext.preset.before-capture` / `after-capture` 处理器内部递归调用。 |
+| 恢复预设或点击「恢复默认」时重复触发保存/刷新 | 用 `using (page.SuppressValueNotifications())`、`layout.SuppressValueNotifications()` 或 `section.SuppressValueNotifications()` 包裹批量赋值，退出后手动刷新一次界面。 |
 | 页面出现黑块或文字拖影 | 排查是否夹入了原生透明容器，或自写 LakeUI 时 `ModernPanel1` / `BackgroundSource` 链断裂（见 [A.6 场景 5](#third-party) 与 [A.7](#lakeui5-rendering)）。 |
 
 #### 加载、兼容、参数与队列
@@ -2892,8 +3322,10 @@ dotnet build .\MyCompany.MyPlugin.csproj -c Release -t:ExtDeployFFmpegFreeUIPlug
 |---|---|---|---|
 | **入口与宿主** | `IExtFFmpegFreeUIPlugin`、`IExtFFmpegFreeUIHost`、`ExtPluginLogLevel`、`ExtFFmpegFreeUIPluginApi`（`2.7.0`） | 插件入口、宿主总入口、调试日志级别与 API 版本常量。 | [第 2 节](#minimal-skeleton) |
 | **主题基础控件 (v2.7)** | `IExtPluginControlFactory`、`IExtControl`、`IExtValueNotificationScope`、`IExtEditor`、`IExtButton`、`IExtLabel`、`IExtTextBox`、`IExtComboBox`、`IExtCheckBox`、`ExtButtonOptions`、`ExtLabelOptions`、`ExtTextBoxOptions`、`ExtComboBoxOptions`、`ExtCheckBoxOptions`、`ExtButtonStyle`、`ExtControlTone`、`ExtCheckBoxStyle` | 创建主题按钮、标签、文本框、下拉框、复选框及静默更新范围。 | [模块 A · A.5](#themed-controls) |
-| **选择、列表与表格 (v2.7)** | `ExtChoice`、`IExtChoiceBox`、`IExtListBox`、`ExtTableColumn`、`ExtTableRow`、`ExtTableOptions`、`ExtTableStyle`、`IExtTable`、`ExtTableRowEventArgs` | 带业务值/分组/禁用的下拉框、单列列表与多列表格。 | [选择框](#choice-box) · [列表](#listbox) · [表格](#tables) |
-| **文本视图与数值 (v2.7)** | `ExtTextViewerStyle`、`ExtTextViewerOptions`、`IExtTextViewer`、`ExtOverviewLine`、`ExtOverviewCategory`、`IExtSwitch`、`IExtSlider`、`IExtProgressBar` | 纯文本/总览/命令/日志只读视图，以及开关、滑块、进度条。 | [文本视图](#text-viewer) · [数值控件](#value-controls) |
+| **自由组合布局与文字外观 (v2.7)** | `IExtLayout`、`IExtBoxLayout`、`IExtGridLayout`、`ExtLayoutOptions`、`ExtLayoutItemOptions`、`ExtLayoutAlignment`、`ExtTextAppearanceOptions`、`IExtTextAppearance`、`IExtInputAppearance` | 横排/竖排/网格布局与对齐约束，自定义正文色、前缀色与字号。 | [组合布局](#box-layout) · [文字配色](#text-appearance) |
+| **参数面板快照与临时子页 (v2.7)** | `ExtParameterPanelExtensions`、`IExtParameterPanelProvider`、`IExtParameterPanel`、`IExtParameterSubPage` | 即时捕获未保存完整预设 JSON，以及可栈式往返的临时子页。 | [临时子页](#parameter-subpage) |
+| **选择、列表与表格 (v2.7)** | `ExtChoice`、`IExtChoiceBox`、`IExtListBox`、`ExtTableColumn`、`ExtTableRow`、`ExtTableDetail`、`ExtTableOptions`、`ExtTableStyle`、`IExtTable`、`ExtTableRowEventArgs` | 带业务值/分组/禁用的下拉框、单列列表，以及含行内说明、原位更新与点击命中的多列表格。 | [选择框](#choice-box) · [列表](#listbox) · [表格与命中](#tables) |
+| **文本视图与数值 (v2.7)** | `ExtTextViewerStyle`、`ExtTextViewerOptions`、`IExtTextViewer`、`ExtOverviewLine`、`ExtOverviewCategory`、`IExtSwitch`、`IExtSlider`、`IExtProgressBar`、`IExtProgressRing` | 纯文本/总览/命令/日志只读视图，以及开关、滑块、进度条与不确定进度环。 | [文本视图](#text-viewer) · [数值与进度环](#value-controls) |
 | **二级导航与菜单 (v2.7)** | `IExtTabList`、`IExtPopupMenu`、`ExtPopupMenuItem` | 插件内二级侧栏容器与多级弹出菜单。 | [二级导航](#secondary-tabs) · [弹出菜单](#menus) |
 | **页面、分区与字段 (v2.7)** | `ExtSurfaceStyle`、`IExtPage`、`IExtSection`、`IExtField`、`IExtFieldGroup`、`ExtPageOptions`、`ExtSectionOptions`、`ExtFieldOptions`、`ExtFieldWidth` | 整页滚动容器、四种圆角卡片底板、自适应换行字段组与同行按钮。 | [布局](#layout) · [分区](#surfaces) · [字段](#width) |
 | **背景映射 (v2.7)** | `IExtPluginBackdropService`、`IExtBackdropPanel`、`ExtBackdropMode` | 独立背景底板、`Mode` / `EffectiveMode` / `Color` 与 `BackgroundChanged`。 | [模块 A · A.6](#backdrop) |
